@@ -36,7 +36,7 @@ export function SubmissionForm({ campaignId }: { campaignId: string }) {
   );
 }
 
-// === 광고주: 반려 폼 (사유 입력) ======================================
+// === 운영자: 반려 폼 (사유 입력) ======================================
 export function RejectSubmissionForm({ submissionId }: { submissionId: string }) {
   const [state, formAction] = useFormActionState(rejectSubmissionAction, initialActionState);
   return (

@@ -13,7 +13,7 @@ export async function getCurrentUser(): Promise<Profile | null> {
   if (!claims) return null;
   const db = getDb();
   const user = db.profiles.find((p) => p.id === claims.userId) ?? null;
-  if (!user || user.status === "suspended" || user.status === "withdrawn") return null;
+  if (!user || user.role === "advertiser" || user.status === "suspended" || user.status === "withdrawn") return null;
   // 로그아웃·비밀번호 변경 이후 발급 전 토큰은 무효
   if ((user.session_version ?? 0) !== claims.version) return null;
   return user;

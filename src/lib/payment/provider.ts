@@ -6,7 +6,10 @@
 // 의존하지 않고 payments 레코드 상태(paid/failed)에만 반응한다.
 // ===========================================================================
 
+import type { PaymentMethod } from "./methods";
+
 export interface PaymentInit {
+  method: PaymentMethod;
   paymentId: string; // 내부 payments.id
   amount: number;
   orderName: string;
@@ -47,7 +50,7 @@ class MockPaymentProvider implements PaymentProvider {
       return { providerPaymentId: `mock_fail_${init.paymentId}`, success: false };
     }
     return {
-      providerPaymentId: `mock_${init.paymentId}`,
+      providerPaymentId: `mock_${init.method}_${init.paymentId}`,
       success: true,
       raw: { mock: true, confirmedAt: new Date().toISOString() },
     };
@@ -63,10 +66,7 @@ class MockPaymentProvider implements PaymentProvider {
  */
 export function paymentProviderReady(): boolean {
   const provider = process.env.PAYMENT_PROVIDER || "mock";
-  // 아직 구현된 실제 PG가 없으므로(getPaymentProvider 는 모르는 값이면 Mock 반환) Mock 외 값도 운영에서는 준비 안 됨
-  const implemented = new Set<string>([]);
-  if (provider !== "mock" && implemented.has(provider)) return true;
-  return process.env.NODE_ENV !== "production";
+  return process.env.NODE_ENV === "development" && provider === "mock";
 }
 
 export function getPaymentProvider(): PaymentProvider {

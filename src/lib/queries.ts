@@ -21,21 +21,8 @@ export function categoriesByPlatform(db: Database, platform: Platform) {
     .sort((a, b) => a.sort_order - b.sort_order);
 }
 
-export function adminStats() {
-  const db = getDb();
-  const members = db.profiles.filter((p) => p.role !== "admin");
-  const advertisers = members.filter((p) => p.role === "advertiser");
-  const sumPaid = (type: string) =>
-    db.payments
-      .filter((p) => p.status === "paid" && p.payment_type === type)
-      .reduce((s, p) => s + p.amount, 0);
-
-  const totalPointCharged = db.point_transactions
-    .filter((t) => t.type === "charge")
-    .reduce((s, t) => s + t.amount, 0);
-  const totalAdSpend = db.point_transactions
-    .filter((t) => t.type === "spend")
-    .reduce((s, t) => s - t.amount, 0); // spend는 음수
+export function adminStats(db = getDb()) {
+  const members = db.profiles.filter(p=>p.role==="creator");
   const pendingPayout = db.wallets.reduce((s, w) => s + w.available_balance, 0);
   const totalPayments = db.payments
     .filter((p) => p.status === "paid")
@@ -43,14 +30,7 @@ export function adminStats() {
 
   return {
     totalMembers: members.length,
-    creators: members.filter((p) => p.role === "creator").length,
-    buyers: members.filter((p) => false /* buyer role removed */).length,
-    advertisers: advertisers.length,
-    executionCompanies: advertisers.filter((p) => p.advertiser_type === "execution_company").length,
-    agencies: advertisers.filter((p) => p.advertiser_type === "agency").length,
     totalPayments,
-    totalPointCharged,
-    totalAdSpend,
     pendingPayout,
     activeCampaigns: db.ad_campaigns.filter((c) =>
       ["published", "recruiting", "in_progress", "submitted"].includes(c.status)

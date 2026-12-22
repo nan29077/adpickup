@@ -36,6 +36,7 @@ export const PLATFORM_LABELS: Record<string, string> = {
   instagram: "Instagram",
   tiktok: "TikTok",
   facebook: "Facebook",
+  blog: "블로그",
 };
 
 export const SOCIAL_PLATFORM_LABELS: Record<string, string> = {
@@ -43,17 +44,19 @@ export const SOCIAL_PLATFORM_LABELS: Record<string, string> = {
   instagram: "Instagram",
   tiktok: "TikTok",
   facebook: "Facebook",
+  blog: "블로그",
 };
 
 export const SOCIAL_PLATFORM_COLORS: Record<string, { color: string; bg: string }> = {
   youtube:   { color: "#FF0000", bg: "#FFF0F0" },
   instagram: { color: "#C13584", bg: "#FFF0F8" },
   tiktok:    { color: "#010101", bg: "#F0F0F0" },
+  blog: { color: "#078950", bg: "#E6F9F0" },
   facebook:  { color: "#1877F2", bg: "#F0F5FF" },
 };
 
-export const ALL_SOCIAL_PLATFORMS: Array<"youtube" | "instagram" | "tiktok" | "facebook"> = [
-  "youtube", "instagram", "tiktok", "facebook",
+export const ALL_SOCIAL_PLATFORMS: SocialPlatform[] = [
+  "youtube", "instagram", "tiktok", "facebook", "blog",
 ];
 
 // 6.1 profiles ------------------------------------------------------------
@@ -154,7 +157,7 @@ export interface VideoPricingTier {
 // 플랫폼별 배포 단가
 export type Platform = "youtube" | "instagram" | "tiktok";
 /** SNS 계정 전용 플랫폼 (배포 플랫폼 + Facebook) */
-export type SocialPlatform = Platform | "facebook";
+export type SocialPlatform = Platform | "facebook" | "blog";
 export interface DistributionRate {
   platform: SocialPlatform;
   label: string;
@@ -347,6 +350,8 @@ export interface Payment {
   id: string;
   user_id: string;
   payment_type: PaymentType;
+  method?: import("./payment/methods").PaymentMethod;
+  deposit?: import("./payment/methods").Deposit;
   amount: number;
   status: PaymentStatus;
   provider: string; // mock | toss ...
@@ -442,6 +447,8 @@ export type CampaignType =
   | "create_and_distribute"
   | "distribute_own_video"
   | "distribute_existing_video"
+  | "blog_post"
+  | "instagram_post"
   | "create_only";
 
 export type CampaignStatus =

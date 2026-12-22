@@ -16,6 +16,8 @@ const M: Record<string, LabelDef> = {
   suspended: { label: "정지", tone: "red" },
   withdrawn: { label: "탈퇴", tone: "gray" },
 
+  waiting_deposit: {label:"입금 대기",tone:"yellow"},
+  deposit_expired: {label:"기한 만료",tone:"gray"},
   // payment
   paid: { label: "결제완료", tone: "green" },
   failed: { label: "결제실패", tone: "red" },
@@ -126,6 +128,8 @@ export const PAYMENT_TYPE_LABELS: Record<string, string> = {
 
 export const CAMPAIGN_TYPE_LABELS: Record<string, string> = {
   create_and_distribute: "영상 제작 + 배포",
+  blog_post: "블로그 배포",
+  instagram_post: "Instagram 피드 배포",
   distribute_own_video: "자체 영상 배포",
   distribute_existing_video: "기존 영상 기반 배포",
   create_only: "단순 영상 제작",

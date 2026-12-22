@@ -60,6 +60,7 @@ export function defaultSettings(): AppSettings {
       { key: "custom", label: "직접 입력", max_seconds: null, amount: 0, advertiser_charge: 0 },
     ],
     distribution_rates: [
+      { platform: "blog", label: "블로그 배포", creator_payout: 10000, advertiser_charge: 15000 },
       {
         platform: "youtube",
         label: "YouTube Shorts",
@@ -68,7 +69,7 @@ export function defaultSettings(): AppSettings {
       },
       {
         platform: "instagram",
-        label: "Instagram Reels",
+        label: "Instagram 피드 · 릴스",
         creator_payout: 10000,
         advertiser_charge: 15000,
       },
@@ -368,42 +369,6 @@ export function seedDatabase(): Database {
     updated_at: now,
   };
 
-  const advertiserTest: Profile = {
-    id: genId(),
-    email: "advertiser_test@sellerclip.test",
-    password_hash: hashPassword("Test1234!"),
-    name: "박수진 광고 (실행사)",
-    phone: "010-3456-7890",
-    role: "advertiser",
-    advertiser_type: "execution_company",
-    parent_advertiser_id: null,
-    referral_code: genReferralCode(),
-    referred_by_user_id: null,
-    status: "active",
-    avatar_url: null,
-    pro_member_at: null,
-    created_at: daysAgo(60),
-    updated_at: now,
-  };
-
-  const agencyTest: Profile = {
-    id: genId(),
-    email: "agency_test@sellerclip.test",
-    password_hash: hashPassword("Test1234!"),
-    name: "미디어픽스 대행사",
-    phone: "010-4567-8901",
-    role: "advertiser",
-    advertiser_type: "agency",
-    parent_advertiser_id: advertiserTest.id,
-    referral_code: genReferralCode(),
-    referred_by_user_id: null,
-    status: "active",
-    avatar_url: null,
-    pro_member_at: null,
-    created_at: daysAgo(45),
-    updated_at: now,
-  };
-
   const creator2: Profile = {
     id: genId(),
     email: "creator2@sellerclip.test",
@@ -471,7 +436,7 @@ export function seedDatabase(): Database {
     pro_member_at: null,
     created_at: now,
   };
-  const profiles = [admin, creatorTest, advertiserTest, agencyTest, creator2, creator3, suspendedUser, starter];
+  const profiles = [admin, creatorTest, creator2, creator3, suspendedUser, starter];
   for (const p of [creatorTest, creator2, creator3]) p.pro_member_at = p.created_at;
   suspendedUser.pro_member_at = null;
 
@@ -482,7 +447,7 @@ export function seedDatabase(): Database {
 
   const campaign1: AdCampaign = {
     id: genId(),
-    advertiser_id: advertiserTest.id,
+    advertiser_id: admin.id,
     title: "봄 시즌 뷰티 브랜드 YouTube 광고 캠페인",
     description: "20~30대 여성 타겟 뷰티 제품 YouTube Shorts 배포 캠페인.",
     campaign_type: "create_and_distribute",
@@ -496,7 +461,7 @@ export function seedDatabase(): Database {
     start_date: daysAgo(10),
     end_date: new Date(Date.now() + 20 * 86400000).toISOString(),
     total_cost: 750000,
-    point_spent: 750000,
+    point_spent: 0,
     status: "in_progress",
     admin_memo: null,
     created_at: daysAgo(15),
@@ -508,7 +473,7 @@ export function seedDatabase(): Database {
 
   const campaign2: AdCampaign = {
     id: genId(),
-    advertiser_id: advertiserTest.id,
+    advertiser_id: admin.id,
     title: "TikTok 챌린지 바이럴 캠페인 - 음료 브랜드",
     description: "MZ 세대 타겟 TikTok 바이럴 챌린지.",
     campaign_type: "distribute_existing_video",
@@ -523,7 +488,7 @@ export function seedDatabase(): Database {
     start_date: daysAgo(5),
     end_date: new Date(Date.now() + 25 * 86400000).toISOString(),
     total_cost: 450000,
-    point_spent: 450000,
+    point_spent: 0,
     status: "recruiting",
     admin_memo: null,
     created_at: daysAgo(8),
@@ -535,7 +500,7 @@ export function seedDatabase(): Database {
 
   const campaign3: AdCampaign = {
     id: genId(),
-    advertiser_id: agencyTest.id,
+    advertiser_id: admin.id,
     title: "식품 브랜드 Instagram Reels 캠페인",
     description: "식품 건강 브랜드 인스타그램 릴스 배포. 20~40대 타겟.",
     campaign_type: "create_and_distribute",
@@ -543,6 +508,7 @@ export function seedDatabase(): Database {
     category_id: igCat?.id ?? null,
     video_required: true,
     uploaded_video_url: null,
+    video_production_count: 3,
     distribution_count: 20,
     target_keywords: "건강식품,다이어트,건강",
     reference_links: null,
@@ -550,17 +516,17 @@ export function seedDatabase(): Database {
     end_date: null,
     total_cost: 300000,
     point_spent: 0,
-    status: "admin_review",
-    admin_memo: "심사 중",
+    status: "recruiting",
+    admin_memo: null,
     created_at: daysAgo(2),
     updated_at: daysAgo(1),
     approved_at: null,
-    published_at: null,
+    published_at: now,
   };
 
   const campaign4: AdCampaign = {
     id: genId(),
-    advertiser_id: advertiserTest.id,
+    advertiser_id: admin.id,
     title: "게임 앱 출시 홍보 YouTube Shorts",
     description: "신규 모바일 게임 앱 출시 홍보 영상.",
     campaign_type: "create_only",
@@ -574,7 +540,7 @@ export function seedDatabase(): Database {
     start_date: null,
     end_date: null,
     total_cost: 200000,
-    point_spent: 200000,
+    point_spent: 0,
     status: "completed",
     admin_memo: null,
     created_at: daysAgo(40),
@@ -587,7 +553,7 @@ export function seedDatabase(): Database {
 
   const campA: AdCampaign = {
     id: genId(),
-    advertiser_id: advertiserTest.id,
+    advertiser_id: admin.id,
     title: "여름 신상 스니커즈 멀티플랫폼 런칭 캠페인",
     description: "MZ세대 타겟 신상 스니커즈 출시. 제작부터 4개 플랫폼 동시 배포까지 진행합니다.",
     campaign_type: "create_and_distribute",
@@ -636,7 +602,7 @@ export function seedDatabase(): Database {
   // 광고주 — 자체 영상 배포
   const campB: AdCampaign = {
     id: genId(),
-    advertiser_id: agencyTest.id,
+    advertiser_id: admin.id,
     title: "프랜차이즈 카페 신메뉴 릴스 배포",
     description: "본사 제작 영상을 크리에이터 채널에 배포하는 캠페인입니다.",
     campaign_type: "distribute_own_video",
@@ -667,7 +633,7 @@ export function seedDatabase(): Database {
   // 광고주 — 기존 영상 기반 배포 (TikTok)
   const campC: AdCampaign = {
     id: genId(),
-    advertiser_id: advertiserTest.id,
+    advertiser_id: admin.id,
     title: "러닝화 TikTok 숏폼 배포",
     description: "기존 제작 영상 URL을 기반으로 틱톡 배포 진행.",
     campaign_type: "distribute_existing_video",
@@ -698,7 +664,7 @@ export function seedDatabase(): Database {
   // 광고주 — 단순 영상 제작
   const campD: AdCampaign = {
     id: genId(),
-    advertiser_id: agencyTest.id,
+    advertiser_id: admin.id,
     title: "스타트업 앱 소개 60초 AI 영상 제작",
     description: "배포 없이 제작만 의뢰합니다. 60초 분량 앱 소개 영상.",
     campaign_type: "create_only",
@@ -732,8 +698,8 @@ export function seedDatabase(): Database {
 
   // 미리보기에서만 생성되는 공개 모집 예시. 실제 캠페인과 동일한 참여·마감 규칙을 쓴다.
   const featured = [
-    ["serum", "글로우랩", "뷰티", "로즈 수분 세럼 사용 루틴", "아침 스킨케어 루틴에 세럼을 더해 보세요. 한 방울의 제형과 바른 뒤 피부 표현을 담아 주세요.", "instagram", 3],
-    ["burger", "버거하우스", "푸드", "더블 치즈버거 신메뉴 리뷰", "두 장의 패티와 녹아내리는 치즈를 클로즈업하고, 첫 한입의 느낌을 소개해 주세요.", "youtube", 5],
+    ["serum", "글로우랩", "뷰티", "로즈 수분 세럼 사용 루틴", "Instagram 피드에 세럼의 제형과 사용 순서를 사진으로 소개하세요. 첫 줄에 광고 표시를 넣고 공개 게시물 링크를 제출해 주세요.", "instagram", 3],
+    ["burger", "버거하우스", "푸드", "더블 치즈버거 신메뉴 리뷰", "블로그에 단면 사진과 함께 신메뉴의 맛과 가격을 소개하세요. 첫 문단에 광고 표시를 넣고 공개 글 주소를 제출해 주세요.", "blog", 5],
     ["sneaker", "페이스온", "패션", "에어 메쉬 러닝화 데일리룩", "러닝화에 어울리는 코디를 제안해 주세요. 걷거나 달릴 때의 착용감을 영상으로 전해 주세요.", "tiktok", 7],
     ["audio", "웨이브사운드", "디지털", "무선 헤드폰 언박싱", "첫 개봉부터 기기 연결까지 보여 주세요. 출퇴근길에 유용한 기능을 하나 골라 소개해 주세요.", "instagram", 10],
     ["lip", "디어무드", "뷰티", "소프트 코랄 립 컬러 발색", "자연광과 실내에서 달라지는 립 컬러를 비교해 주세요.", "youtube", 8],
@@ -742,11 +708,12 @@ export function seedDatabase(): Database {
     ["puppy", "멜로우펫", "리빙", "반려견과 함께하는 산책 준비", "산책 전 반려견에게 스카프를 착용하는 모습을 촬영해 주세요.", "youtube", 15],
   ] as const;
   const showcase: AdCampaign[] = featured.map(([cover_key, brand_name, industry, title, description, platform, days], index) => ({
-    id: genId(), advertiser_id: index % 2 ? agencyTest.id : advertiserTest.id,
+    id: genId(), advertiser_id: admin.id,
     title, description, brand_name, industry, cover_key,
-    campaign_type: "create_and_distribute", platforms: [platform],
-    video_required: true, video_duration_tier: index % 2 ? "60s" : "30s",
-    video_production_count: 5, distribution_count: 10, participation_limit: 15,
+    campaign_type: cover_key === "serum" ? "instagram_post" : platform === "blog" ? "blog_post" : "create_and_distribute", platforms: [platform],
+    video_required: index >= 2, video_duration_tier: index < 2 ? null : index % 2 ? "60s" : "30s",
+    video_production_count: index < 2 ? 0 : 5, distribution_count: 10, participation_limit: index < 2 ? 10 : 15,
+    platform_distributions: { [platform]: 10 },
     uploaded_video_url: null, category_id: null, reference_links: null,
     target_keywords: industry, total_cost: 0, point_spent: 0, admin_memo: null,
     status: "recruiting", start_date: now, end_date: daysAgo(-days),
@@ -897,7 +864,9 @@ export function seedDatabase(): Database {
     updated_at: daysAgo(5),
   };
 
-  const social_accounts: SocialAccount[] = [social1, social2, social3, social4];
+  const social_accounts: SocialAccount[] = [social1, social2, social3, social4, {
+    ...social2, id: genId(), platform: "blog", account_name: "지현의 기록", channel_url: "https://blog.naver.com/sellerclip_demo", follower_count: 1530,
+  }];
 
   const wallet1: Wallet = {
     id: genId(),
@@ -988,111 +957,8 @@ export function seedDatabase(): Database {
 
   const wallet_transactions: WalletTransaction[] = [walletTx1, walletTx2, walletTx3, walletTx4, walletTx5];
 
-  const pointWallet1: PointWallet = {
-    id: genId(),
-    advertiser_id: advertiserTest.id,
-    point_balance: 500000,
-    created_at: daysAgo(60),
-    updated_at: now,
-  };
-
-  const pointWallet2: PointWallet = {
-    id: genId(),
-    advertiser_id: agencyTest.id,
-    point_balance: 150000,
-    created_at: daysAgo(45),
-    updated_at: now,
-  };
-
-  const point_wallets: PointWallet[] = [pointWallet1, pointWallet2];
-
-  const ptTx1: PointTransaction = {
-    id: genId(),
-    advertiser_id: advertiserTest.id,
-    type: "charge",
-    amount: 1000000,
-    balance_after: 1000000,
-    payment_id: null,
-    campaign_id: null,
-    memo: "포인트 충전 (신용카드)",
-    created_at: daysAgo(55),
-  };
-
-  const ptTx2: PointTransaction = {
-    id: genId(),
-    advertiser_id: advertiserTest.id,
-    type: "spend",
-    amount: -750000,
-    balance_after: 250000,
-    payment_id: null,
-    campaign_id: campaign1.id,
-    memo: "봄 시즌 뷰티 캠페인 집행",
-    created_at: daysAgo(15),
-  };
-
-  const ptTx3: PointTransaction = {
-    id: genId(),
-    advertiser_id: advertiserTest.id,
-    type: "charge",
-    amount: 500000,
-    balance_after: 750000,
-    payment_id: null,
-    campaign_id: null,
-    memo: "포인트 추가 충전",
-    created_at: daysAgo(10),
-  };
-
-  const ptTx4: PointTransaction = {
-    id: genId(),
-    advertiser_id: advertiserTest.id,
-    type: "spend",
-    amount: -450000,
-    balance_after: 300000,
-    payment_id: null,
-    campaign_id: campaign2.id,
-    memo: "TikTok 챌린지 캠페인 집행",
-    created_at: daysAgo(5),
-  };
-
-  const ptTx5: PointTransaction = {
-    id: genId(),
-    advertiser_id: agencyTest.id,
-    type: "charge",
-    amount: 500000,
-    balance_after: 500000,
-    payment_id: null,
-    campaign_id: null,
-    memo: "초기 포인트 충전",
-    created_at: daysAgo(40),
-  };
-
-  const ptTx6: PointTransaction = {
-    id: genId(),
-    advertiser_id: agencyTest.id,
-    type: "spend",
-    amount: -350000,
-    balance_after: 150000,
-    payment_id: null,
-    campaign_id: campaign3.id,
-    memo: "식품 브랜드 캠페인 예약",
-    created_at: daysAgo(2),
-  };
-
-  // 실행사 지갑 잔액(500,000P)과 원장 합계가 일치하도록 최근 충전 1건을 추가 (원장 정합성)
-  const ptTx7: PointTransaction = {
-    id: genId(),
-    advertiser_id: advertiserTest.id,
-    type: "charge",
-    amount: 200000,
-    balance_after: 500000,
-    payment_id: null,
-    campaign_id: null,
-    memo: "포인트 충전",
-    created_at: daysAgo(1),
-  };
-
-  const point_transactions: PointTransaction[] = [ptTx1, ptTx2, ptTx3, ptTx4, ptTx5, ptTx6, ptTx7];
-
+  const point_wallets: PointWallet[] = [];
+  const point_transactions: PointTransaction[] = [];
   const payout1: PayoutRequest = {
     id: genId(),
     user_id: creatorTest.id,
@@ -1173,6 +1039,7 @@ export function seedDatabase(): Database {
     settings: defaultSettings(),
     referral_rewards: [],
     referral_relations: [
+      { id: genId(), referrer_id: creatorTest.id, referee_id: starter.id, referral_type: "signup", created_at: starter.created_at },
       {
         id: genId(),
         referrer_id: creatorTest.id,

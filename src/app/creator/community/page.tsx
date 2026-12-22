@@ -80,6 +80,7 @@ function PlatformIcon({ platform, size = 14 }: { platform: SocialPlatform; size?
       </svg>
     );
   }
+  if (platform === "blog") return <strong style={{fontSize:size}}>B</strong>;
   // facebook
   return (
     <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

@@ -268,6 +268,12 @@ function applyMigrations(db: Database): void {
       advertiser_charge: 15000,
     });
   }
+  const rates = db.settings.distribution_rates;
+  if (!rates.some(r => r.platform === "blog")) {
+    rates.push({ platform: "blog", label: "블로그 배포", creator_payout: 10000, advertiser_charge: 15000 });
+  }
+  const instagram = rates.find(r => r.platform === "instagram");
+  if (instagram?.label === "Instagram Reels") instagram.label = "Instagram 피드 · 릴스";
   // 배포용 영상 풀(campaign_videos) 백필 (제작 승인분 / 레거시 단일 영상)
   let __videosDirty = false;
   try { __videosDirty = syncAllCampaignVideos(db); } catch { /* ignore */ }

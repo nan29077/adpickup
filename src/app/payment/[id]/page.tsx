@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { Card, LinkButton } from "@/components/ui";
+import { activeDeposit } from "@/lib/payment/methods";
 import { MockCheckout } from "@/components/mock-checkout";
 import { paymentProviderReady } from "@/lib/payment/provider";
 import { PAYMENT_TYPE_LABELS } from "@/lib/labels";
@@ -60,7 +61,7 @@ export default async function CheckoutPage({
               <span className="block text-xs text-gray-400">1크레딧 = 10원 · AI 숏츠 제작 전용 · 현금 출금 불가</span>
             </Card>
           )}
-          <MockCheckout paymentId={payment.id} amount={payment.amount} orderName={orderName} ready={paymentProviderReady()} />
+          <MockCheckout key={payment.deposit?.reference ?? payment.id} deposit={activeDeposit(payment)} paymentId={payment.id} amount={payment.amount} orderName={orderName} ready={paymentProviderReady()} />
         </>
       )}
 

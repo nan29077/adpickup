@@ -10,6 +10,31 @@ declare module 'lucide-react' {
   export type LucideIcon = FC<LucideProps>;
 
   // Icons used in SellerClip
+  export const BookOpen: LucideIcon;
+  export const Landmark: LucideIcon;
+  export const Gift: LucideIcon;
+  export const Receipt: LucideIcon;
+  export const Wallet: LucideIcon;
+  export const LogOut: LucideIcon;
+  export const LayoutDashboard: LucideIcon;
+  export const Home: LucideIcon;
+  export const ExternalLink: LucideIcon;
+  export const Bell: LucideIcon;
+  export const CreditCard: LucideIcon;
+  export const FileText: LucideIcon;
+  export const Settings: LucideIcon;
+  export const Tag: LucideIcon;
+  export const Package: LucideIcon;
+  export const Globe: LucideIcon;
+  export const CalendarDays: LucideIcon;
+  export const SlidersHorizontal: LucideIcon;
+  export const Zap: LucideIcon;
+  export const Star: LucideIcon;
+  export const Copy: LucideIcon;
+  export const Banknote: LucideIcon;
+  export const Cpu: LucideIcon;
+  export const Inbox: LucideIcon;
+  export const PanelLeft: LucideIcon;
   export const ArrowRight: LucideIcon;
   export const ArrowUpRight: LucideIcon;
   export const ArrowLeft: LucideIcon;

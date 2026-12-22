@@ -3,17 +3,15 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowUpRight, Building2, Film, Megaphone, ShieldCheck, UserRound } from "lucide-react";
-import { loginAction, testLoginAdmin, testLoginCreator, testLoginStarter, testLoginAdvertiser, testLoginAgency } from "@/lib/actions/auth-actions";
+import { ArrowUpRight, Film, ShieldCheck, UserRound } from "lucide-react";
+import { loginAction, testLoginAdmin, testLoginCreator, testLoginStarter } from "@/lib/actions/auth-actions";
 import { Field, Input } from "@/components/ui";
 import { SubmitButton, FormMessage, FieldError, initialActionState, useFormActionState } from "@/components/form";
 
 const accounts = process.env.NODE_ENV === "development" ? [
   { label: "프로 크리에이터", hint: "캠페인 참여와 수익 관리", action: testLoginCreator, Icon: Film },
   { label: "일반 크리에이터", hint: "가입 직후와 프로 전환", action: testLoginStarter, Icon: UserRound },
-  { label: "광고주 · 실행사", hint: "캠페인 등록과 대행사 관리", action: testLoginAdvertiser, Icon: Megaphone },
-  { label: "광고주 · 대행사", hint: "광고 집행과 포인트 관리", action: testLoginAgency, Icon: Building2 },
-  { label: "최고관리자", hint: "회원, 캠페인, 정산과 사이트 설정", action: testLoginAdmin, Icon: ShieldCheck },
+  { label: "최고관리자", hint: "일거리 등록, 선발, 검수와 정산", action: testLoginAdmin, Icon: ShieldCheck },
 ] : [];
 
 function CampaignInput() {

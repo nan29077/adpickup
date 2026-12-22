@@ -84,6 +84,7 @@ export function SubmitButton({
   confirmMessage,
   confirmLabel = "확인",
   successMessage,
+  disabled = false,
 }: {
   children: React.ReactNode;
   variant?: "primary" | "secondary" | "outline" | "ghost" | "danger";
@@ -93,6 +94,7 @@ export function SubmitButton({
   confirmLabel?: string;
   /** 제출 처리가 끝나면 화면 하단에 잠시 띄울 안내 (예: "저장되었습니다") */
   successMessage?: string;
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   const wasPending = React.useRef(false);
@@ -136,7 +138,7 @@ export function SubmitButton({
 
   return (
     <>
-      <Button ref={ref} type="submit" variant={variant} size={size} className={className} disabled={pending} onClick={onClick}>
+      <Button ref={ref} type="submit" variant={variant} size={size} className={className} disabled={pending || disabled} onClick={onClick}>
         {pending ? "처리 중..." : children}
       </Button>
       {toast && (

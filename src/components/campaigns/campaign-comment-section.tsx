@@ -26,7 +26,7 @@ export function CampaignCommentSection({
   const roleLabel: Record<string, string> = {
     admin: "관리자",
     creator: "크리에이터",
-    advertiser: "광고주",
+    advertiser: "운영자",
   };
 
   const roleColor: Record<string, string> = {

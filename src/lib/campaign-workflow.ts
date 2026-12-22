@@ -1,5 +1,5 @@
 // ===========================================================================
-// 캠페인 참여/검수/정산 공용 워크플로우 (광고주 ↔ 관리자 ↔ 크리에이터)
+// 캠페인 참여/검수/정산 공용 워크플로우 (운영자 ↔ 관리자 ↔ 크리에이터)
 // ---------------------------------------------------------------------------
 // API 라우트와 서버 액션이 같은 규칙을 쓰도록 비즈니스 로직을 한 곳에 모았다.
 // 모든 함수는 db 스냅샷을 직접 수정하므로 반드시 tx() 내부에서 호출한다.
@@ -99,7 +99,7 @@ export function hasLegacyDelivery(db: Database, campaignId: string, creatorId: s
   );
 }
 
-/** 이 역할(크리에이터·광고주)이 이 참여에 이미 분쟁을 신청했는지 (예전 데이터는 감사 로그로 판정) */
+/** 이 역할(크리에이터·운영자)이 이 참여에 이미 분쟁을 신청했는지 (예전 데이터는 감사 로그로 판정) */
 export function hasDisputed(db: Database, participation: CampaignParticipation, role: "creator" | "advertiser"): boolean {
   if (participation.disputed_by?.includes(role)) return true;
   return (db.audit_logs ?? []).some((l) => {
@@ -129,19 +129,19 @@ export function notifyAdmins(db: Database, params: { title: string; message: str
 /** 수신자 역할에 맞는 캠페인 링크 */
 export function campaignLinkFor(db: Database, recipientId: string, campaignId: string): string {
   const role = db.profiles.find((p) => p.id === recipientId)?.role;
-  if (role === "admin") return "/admin/campaigns";
+  if (role === "admin") return "/admin/campaigns?tab=all#job-" + campaignId;
   if (role === "advertiser") return `/advertiser/campaigns/${campaignId}`;
   return "/creator/campaigns";
 }
 
-/** 캠페인 소유 광고주에게 알림 (계정이 없으면 관리자에게 전달) */
+/** 캠페인 소유 운영자에게 알림 (계정이 없으면 관리자에게 전달) */
 function notifyCampaignOwner(
   db: Database,
   campaign: AdCampaign,
   params: { title: string; message: string; category?: NotificationCategory }
 ): void {
   const owner = db.profiles.find((p) => p.id === campaign.advertiser_id);
-  if (owner) {
+  if (owner?.role === "admin") {
     notifyUser(db, { recipientId: owner.id, ...params, link: campaignLinkFor(db, owner.id, campaign.id) });
   } else {
     notifyAdmins(db, { title: params.title, message: params.message, link: "/admin/campaigns" });
@@ -336,6 +336,33 @@ export function submitParticipationWork(
     if (!valid) return fail(400, "유효한 http(s) 작업물 URL이 필요합니다.");
   }
 
+  if (type === "deploy" && (campaign.campaign_type === "instagram_post" || campaign.campaign_type === "blog_post")) {
+    const post = new URL(url);
+    const isInstagram = /^(www\.|m\.)?instagram\.com$/.test(post.hostname);
+    if (post.username || post.password || post.port || post.protocol !== "https:") return fail(400, "공개된 HTTPS 게시물 주소를 제출하세요.");
+    if (campaign.campaign_type === "instagram_post") {
+      if (!isInstagram || !/^\/(?:[\w.]+\/)?p\/[A-Za-z0-9_-]+\/?$/.test(post.pathname)) return fail(400, "Instagram 피드의 게시물 주소를 입력해 주세요.");
+    } else {
+      const channels = db.social_accounts.filter(a => a.creator_id === user.id && a.platform === "blog" && a.verified_status === "verified");
+      const matches = channels.some(a => {
+        try {
+          const channel = new URL(a.channel_url);
+          const host = (u: URL) => u.hostname.replace(/^(?:www|m)\./, "");
+          if (host(post) !== host(channel)) return false;
+          const base = channel.pathname.replace(/\/+$/, "");
+          const path = post.pathname.replace(/\/+$/, "");
+          if (host(post) === "blog.naver.com") {
+            const id = channel.searchParams.get("blogId") || base.split("/")[1];
+            return !!id && ((path.startsWith("/" + id + "/") && /^\d+$/.test(path.split("/")[2])) ||
+              (path === "/PostView.naver" && post.searchParams.get("blogId") === id && /^\d+$/.test(post.searchParams.get("logNo") || "")));
+          }
+          return path.startsWith(base + "/") || (path === base && !!post.searchParams.get("p"));
+        } catch { return false; }
+      });
+      if (!matches || isInstagram) return fail(400, "인증한 블로그에 게시한 개별 글의 주소를 입력해 주세요.");
+    }
+  }
+
   const note = input.note?.trim() || undefined;
   participation.rejection_reason = undefined;
   participation.updated_at = now();
@@ -365,7 +392,7 @@ function payParticipationReward(db: Database, campaign: AdCampaign, p: CampaignP
     userId: p.creator_id,
     type: "campaign_reward",
     // 배포: 플랫폼별 건수로 결제된 캠페인은 배정 플랫폼 단가로 지급.
-    // 그 외(플랫폼 평균 단가로 결제된 캠페인·플랫폼 정보 없는 구버전 참여)는 대상 플랫폼 평균 단가 — 광고주 청구 기준과 일치
+    // 그 외(플랫폼 평균 단가로 결제된 캠페인·플랫폼 정보 없는 구버전 참여)는 대상 플랫폼 평균 단가 — 운영자 청구 기준과 일치
     amount: isVideo
       ? creatorVideoPayout(db, campaign.video_duration_tier, campaign)
       : creatorDeployPayout(db, p.platform && platformTargets(campaign) && campaign.platforms.includes(p.platform) ? [p.platform] : campaign.platforms, campaign),
@@ -377,7 +404,7 @@ function payParticipationReward(db: Database, campaign: AdCampaign, p: CampaignP
 }
 
 /**
- * 광고주(본인 캠페인)·관리자의 참여 선발/작업 검수.
+ * 운영자(본인 캠페인)·관리자의 참여 선발/작업 검수.
  * - applied → accepted | application_rejected
  * - video_submitted/video_approved → completed(지급) | video_rejected
  * - deploy_submitted → completed(지급) | deploy_rejected
@@ -393,7 +420,7 @@ export function reviewParticipation(
   if (decision !== "approve" && decision !== "reject") return fail(400, "decision은 approve 또는 reject여야 합니다.");
   const campaign = db.ad_campaigns.find((c) => c.id === participation.campaign_id);
   if (!campaign) return fail(404, "캠페인을 찾을 수 없습니다.");
-  if (actor.role !== "admin" && !(actor.role === "advertiser" && campaign.advertiser_id === actor.id)) {
+  if (actor.role !== "admin") {
     return fail(403, "본인 캠페인만 승인할 수 있습니다.");
   }
   const type = participationTypeOf(participation);
@@ -445,13 +472,13 @@ export function reviewParticipation(
     }
   } else if (["accepted", "video_rejected", "deploy_rejected"].includes(participation.status) && decision === "reject") {
     // 선발 취소: 선발 후 작업하지 않는(또는 반려 뒤 재제출하지 않는) 크리에이터를 내보내 자리를 비운다
-    // 배정 영상을 이미 내려받은(배포 작업을 시작했을 수 있는) 크리에이터는 광고주가 일방적으로 내보낼 수 없다 → 관리자 판단
+    // 배정 영상을 이미 내려받은(배포 작업을 시작했을 수 있는) 크리에이터는 운영자가 일방적으로 내보낼 수 없다 → 관리자 판단
     if (actor.role !== "admin" && hasDownloadedVideo(db, participation.id)) {
       return fail(409, "크리에이터가 배정 영상을 이미 내려받아 선발을 취소할 수 없습니다. 작업이 진행되지 않으면 관리자에게 요청해 주세요.");
     }
     participation.status = "cancelled";
     participation.cancelled_by = "reviewer";
-    participation.rejection_reason = trimmedReason || "광고주가 선발을 취소했습니다.";
+    participation.rejection_reason = trimmedReason || "운영자가 선발을 취소했습니다.";
     releaseVideo(db, participation.id); // 배정 영상을 풀에 반납
   } else {
     return fail(409, `현재 상태(${statusLabel(participation.status)})에서는 처리할 수 없습니다.`);
@@ -508,7 +535,7 @@ export function openDispute(
     if (user.role === "creator" && participation.status === "completed") {
       return fail(409, "이미 완료·정산된 작업입니다. 이의가 있으면 고객센터로 문의해 주세요.");
     }
-    // 회원 분쟁은 역할별(크리에이터·광고주 각각) 참여당 1회 — 처리 후 반복 신청으로 마감 정산을 계속 막는 것 방지
+    // 회원 분쟁은 역할별(크리에이터·운영자 각각) 참여당 1회 — 처리 후 반복 신청으로 마감 정산을 계속 막는 것 방지
     const role = user.role as "creator" | "advertiser";
     if (hasDisputed(db, participation, role)) {
       return fail(409, "이 참여에 대한 분쟁은 이미 한 번 신청하셨습니다. 추가 이의는 고객센터로 문의해 주세요.");
@@ -601,7 +628,7 @@ export function parentAdvertiserOf(db: Database, agencyId: string): string | nul
 
 /**
  * 실행사 수수료를 실행사 "포인트 지갑"에 적립(+) 또는 회수(-)한다.
- * (광고주 계정은 출금 기능이 없으므로 광고 집행에 바로 쓸 수 있는 포인트로 지급)
+ * (운영자 계정은 출금 기능이 없으므로 광고 집행에 바로 쓸 수 있는 포인트로 지급)
  */
 export function applyAgencyCommission(
   db: Database,
@@ -759,7 +786,7 @@ export function campaignProgress(db: Database, campaign: AdCampaign) {
 /** 완료 작업량 기준 소진 포인트 (등록 시 결제 금액을 제작/배포 비율로 안분) */
 export function consumedCampaignPoints(db: Database, campaign: AdCampaign): number {
   const prog = campaignProgress(db, campaign);
-  // 등록 시점 광고주 단가로 계산 (관리자가 이후 단가를 바꿔도 정산·환불액이 달라지지 않게)
+  // 등록 시점 운영자 단가로 계산 (관리자가 이후 단가를 바꿔도 정산·환불액이 달라지지 않게)
   const priceDb = pricingDbForCampaign(db, campaign);
   const cost = computeCampaignCost(priceDb, {
     campaign_type: campaign.campaign_type,
@@ -808,12 +835,12 @@ export function consumedCampaignPoints(db: Database, campaign: AdCampaign): numb
 }
 
 /**
- * 캠페인 전액 취소·환불 (광고주 본인 또는 관리자). 제출·완료된 작업이 있으면 정산(settleCampaign)을 써야 한다.
+ * 캠페인 전액 취소·환불 (운영자 본인 또는 관리자). 제출·완료된 작업이 있으면 정산(settleCampaign)을 써야 한다.
  */
 export function cancelCampaign(db: Database, actor: Profile, campaignId: string): WorkflowResult<AdCampaign> {
   const campaign = db.ad_campaigns.find((c) => c.id === campaignId);
   if (!campaign) return fail(404, "캠페인을 찾을 수 없습니다.");
-  if (actor.role !== "admin" && !(actor.role === "advertiser" && campaign.advertiser_id === actor.id)) {
+  if (actor.role !== "admin") {
     return fail(403, "본인 캠페인만 취소할 수 있습니다.");
   }
   if (["completed", "refunded", "rejected", "cancelled"].includes(campaign.status)) {
@@ -833,7 +860,7 @@ export function cancelCampaign(db: Database, actor: Profile, campaignId: string)
   if (hasWork) {
     return fail(409, "제출 또는 완료된 작업이 있어 전액 취소할 수 없습니다. 관리자에게 부분 정산(완료 처리)을 요청하세요.");
   }
-  // 배정 영상을 내려받은 진행 중 참여가 있으면 광고주는 전액 취소할 수 없다 (크리에이터가 이미 게시했을 수 있음 → 관리자 정산)
+  // 배정 영상을 내려받은 진행 중 참여가 있으면 운영자는 전액 취소할 수 없다 (크리에이터가 이미 게시했을 수 있음 → 관리자 정산)
   if (actor.role !== "admin" && (db.campaign_participations ?? []).some((p) => p.campaign_id === campaign.id && OPEN_PARTICIPATION_STATUSES.includes(p.status) && hasDownloadedVideo(db, p.id))) {
     return fail(409, "배정 영상을 이미 내려받은 크리에이터가 있어 전액 취소할 수 없습니다. 관리자에게 정산(완료 처리)을 요청하세요.");
   }
@@ -857,14 +884,14 @@ export function cancelCampaign(db: Database, actor: Profile, campaignId: string)
   if (actor.role === "admin") {
     notifyCampaignOwner(db, campaign, { title: "관리자가 캠페인을 취소했습니다", message: `${campaign.title} · 포인트 전액 환불`, category: "campaign_status" });
   } else if (wasPublished) {
-    notifyAdmins(db, { title: "광고주가 캠페인을 취소했습니다", message: campaign.title, link: "/admin/campaigns" });
+    notifyAdmins(db, { title: "운영자가 캠페인을 취소했습니다", message: campaign.title, link: "/admin/campaigns" });
   }
   audit(db, { actorId: actor.id, action: "cancel_and_refund_campaign", targetTable: "ad_campaigns", targetId: campaign.id });
   return { ok: true, status: 200, body: campaign, message: "캠페인이 취소되고 포인트가 환불되었습니다." };
 }
 
 /**
- * 캠페인 완료(정산). 완료된 작업분만 소진 처리하고 나머지 포인트는 광고주에게 환불한다.
+ * 캠페인 완료(정산). 완료된 작업분만 소진 처리하고 나머지 포인트는 운영자에게 환불한다.
  * - 검토 대기(제출됨/분쟁) 건이 있으면 먼저 처리해야 한다.
  * - 진행 중(선발·반려 후 재제출 대기) 참여는 종료(cancelled) 처리 + 배정 영상 반납.
  */

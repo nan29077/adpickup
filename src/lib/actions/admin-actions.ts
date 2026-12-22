@@ -93,8 +93,8 @@ export async function updateVideoPricingAction(fd: FormData): Promise<void> {
   tx((db) => {
     const next = db.settings.video_pricing_tiers.map((t) => {
       const amount = fd.has(`tier_${t.key}`) ? readAmount(fd, `tier_${t.key}`, `${t.label} 크리에이터 제작 단가`, errors) : t.amount;
-      const charge = fd.has(`tier_${t.key}_charge`) ? readAmount(fd, `tier_${t.key}_charge`, `${t.label} 광고주 청구 단가`, errors) : t.advertiser_charge ?? 0;
-      if (t.max_seconds !== null && charge < amount) warnings.push(`${t.label}: 광고주 청구 단가가 크리에이터 제작 단가보다 낮습니다`);
+      const charge = fd.has(`tier_${t.key}_charge`) ? readAmount(fd, `tier_${t.key}_charge`, `${t.label} 내부 기준액`, errors) : t.advertiser_charge ?? 0;
+      if (t.max_seconds !== null && charge < amount) warnings.push(`${t.label}: 내부 기준액이 크리에이터 제작 단가보다 낮습니다`);
       return { ...t, amount, advertiser_charge: charge };
     });
     if (errors.length) return;
@@ -115,12 +115,12 @@ export async function updateDistributionAction(fd: FormData): Promise<void> {
   tx((db) => {
     const rates = db.settings.distribution_rates.map((r) => {
       const creator_payout = fd.has(`${r.platform}_payout`) ? readAmount(fd, `${r.platform}_payout`, `${r.label} 크리에이터 지급액`, errors) : r.creator_payout;
-      const advertiser_charge = fd.has(`${r.platform}_charge`) ? readAmount(fd, `${r.platform}_charge`, `${r.label} 광고주 청구액`, errors) : r.advertiser_charge;
-      if (advertiser_charge < creator_payout) warnings.push(`${r.label}: 광고주 청구액이 크리에이터 지급액보다 낮습니다`);
+      const advertiser_charge = fd.has(`${r.platform}_charge`) ? readAmount(fd, `${r.platform}_charge`, `${r.label} 내부 기준액`, errors) : r.advertiser_charge;
+      if (advertiser_charge < creator_payout) warnings.push(`${r.label}: 내부 기준액이 크리에이터 지급액보다 낮습니다`);
       return { ...r, creator_payout, advertiser_charge };
     });
     const extraPayout = fd.has("extra_creation_creator_payout") ? readAmount(fd, "extra_creation_creator_payout", "추가 제작비 크리에이터 지급액", errors) : db.settings.extra_creation_creator_payout;
-    const extraCharge = fd.has("extra_creation_advertiser_charge") ? readAmount(fd, "extra_creation_advertiser_charge", "추가 제작비 광고주 청구액", errors) : db.settings.extra_creation_advertiser_charge;
+    const extraCharge = fd.has("extra_creation_advertiser_charge") ? readAmount(fd, "extra_creation_advertiser_charge", "추가 제작비 내부 기준액", errors) : db.settings.extra_creation_advertiser_charge;
     if (errors.length) return;
     db.settings.distribution_rates = rates;
     db.settings.extra_creation_creator_payout = extraPayout;

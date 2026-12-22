@@ -4,9 +4,73 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import ts from "typescript";
 
 const root = process.cwd();
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
+
+// 형식 전용 import를 사용하는 순수 모듈은 Next.js 없이 실제 구현을 실행한다.
+async function loadPureModule(file) {
+  const { outputText } = ts.transpileModule(read(file), {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  });
+  return import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"));
+}
+
+test("활성 프로회원은 멘티인 상태에서도 다른 회원의 멘토가 될 수 있다", async () => {
+  const { canBeMentor } = await loadPureModule("src/lib/membership.ts");
+  const db = { settings: { fees: { creator: { signup_fee_enabled: true, signup_fee_amount: 990000 } } } };
+  const member = { role: "creator", status: "active", referred_by_user_id: "mentor", pro_member_at: null };
+  assert.equal(canBeMentor(db, member), false);
+  member.pro_member_at = "2026-12-01T00:00:00Z";
+  assert.equal(canBeMentor(db, member), true);
+  assert.equal(canBeMentor(db, { ...member, status: "suspended" }), false);
+  assert.equal(canBeMentor(db, { ...member, role: "admin" }), true);
+  assert.equal(canBeMentor(db, { ...member, role: "advertiser" }), false);
+  const signup = read("src/lib/actions/auth-actions.ts");
+  assert.match(signup, /role: z\.literal\("creator"\)/);
+  assert.match(signup, /db\.referral_relations\.push\([\s\S]*?referrer_id: referredBy\.id,[\s\S]*?referee_id: user\.id/);
+  assert.match(read("src/lib/seed.ts"), /referrer_id: creatorTest\.id, referee_id: starter\.id/);
+});
+
+test("가상계좌는 입금 대기 상태이면서 만료 직전까지만 유효하다", async () => {
+  const { activeDeposit, paymentStage } = await loadPureModule("src/lib/payment/methods.ts");
+  const deposit = { reference: "TEST-1234", expiresAt: "2020-01-01T00:00:00Z" };
+  const time = Date.parse(deposit.expiresAt);
+  const payment = { method: "virtual_account", status: "pending", deposit };
+  assert.equal(activeDeposit(payment, time - 1), deposit);
+  assert.equal(activeDeposit(payment, time), null);
+  assert.equal(activeDeposit({ ...payment, status: "paid" }, time - 1), null);
+  assert.equal(activeDeposit({ ...payment, method: "gift_certificate" }, time - 1), null);
+  assert.equal(paymentStage(payment), "deposit_expired");
+  assert.equal(paymentStage({ ...payment, status: "paid" }), "paid");
+});
+
+test("개발 결제는 주문별 상품권 코드와 가상계좌만 허용한다", async () => {
+  const { isPaymentMethod, previewVoucher } = await loadPureModule("src/lib/payment/methods.ts");
+  assert.equal(isPaymentMethod("gift_certificate"), true);
+  assert.equal(isPaymentMethod("virtual_account"), true);
+  assert.equal(isPaymentMethod("card"), false);
+  assert.notEqual(previewVoucher("order-12345678"), previewVoucher("order-87654321"));
+  const actions = read("src/lib/actions/payment-actions.ts");
+  assert.match(actions, /formData\.get\("voucher"\)\s*!==\s*previewVoucher\(paymentId\)/);
+  assert.match(actions, /deposit\.reference\s*!==\s*formData\.get\("reference"\)/);
+  assert.match(read("src/lib/payment/provider.ts"), /NODE_ENV === "development" && provider === "mock"/);
+});
+
+test("최고관리자가 일거리를 직접 모집하며 계정별 별도 등록 경로를 노출하지 않는다", () => {
+  assert.match(read("src/app/admin/campaigns/new/page.tsx"), /await requireAdmin\(\)/);
+  const source = read("src/lib/actions/campaign-actions.ts");
+  const create = source.slice(source.indexOf("async function createCampaignAction"), source.indexOf("async function reviewCampaignAction"));
+  assert.match(create, /await requireRole\("admin"\)/);
+  assert.match(create, /status: "recruiting"/);
+  assert.match(create, /creatorRateSnapshot\(/);
+  assert.match(create, /"blog_post" \? "blog".*"instagram_post" \? "instagram"/);
+  assert.doesNotMatch(create, /addPointTx\(/);
+  for (const file of ["src/app/advertiser/page.tsx", "src/app/api/advertiser/campaigns/[id]/review/route.ts"]) {
+    assert.equal(fs.existsSync(path.join(root, file)), false);
+  }
+});
 
 test("production test-login actions are disabled", () => {
   const source = read("src/lib/actions/auth-actions.ts");
@@ -39,7 +103,6 @@ test("participation review uses idempotent wallet rewards via the shared workflo
   assert.match(read("src/lib/campaign-workflow.ts"), /addWalletTxOnce/);
   for (const file of [
     "src/app/api/participations/[id]/review/route.ts",
-    "src/app/api/advertiser/campaigns/[id]/review/route.ts",
     "src/lib/actions/campaign-actions.ts",
   ]) {
     assert.match(read(file), /reviewParticipation\(/);
@@ -450,9 +513,9 @@ test("policy amounts are validated instead of silently clamped", () => {
   assert.match(admin, /readAmount\(fd, "commission_rate", "실행사 수수료율\(%\)", errors, 100\)/);
 });
 
-test("payout minimum, 1,000-won point charges and IP-unknown rate limits", () => {
+test("payout minimum, admin publication without point charges and IP-unknown rate limits", () => {
   assert.match(read("src/lib/actions/payout-actions.ts"), /d\.amount < minPayout/);
-  assert.match(read("src/lib/actions/point-actions.ts"), /amount % 1000 !== 0/);
+  assert.match(read("src/lib/actions/campaign-actions.ts"), /point_spent: 0,/);
   const rl = read("src/lib/rate-limit.ts");
   assert.match(rl, /export async function rateLimitIp\(/);
   assert.match(rl, /if \(!isKnownIp\(ip\)\) return 0/);
@@ -505,20 +568,19 @@ test("legal: terms/privacy/refund pages, business info in footer, signup consent
   assert.match(auth, /agreements: \{/);
   assert.match(read("src/app/signup/page.tsx"), /name=\{name\}[\s\S]*required/);
   assert.match(read("src/app/page.tsx"), /<LegalFooter/);
-  assert.match(read("src/app/for-advertisers/page.tsx"), /<LegalFooter/);
+  assert.match(read("src/components/marketing/revenue-guide.tsx"), /<LegalFooter/);
   assert.match(read("src/lib/actions/site-actions.ts"), /export async function updateLegalSettingsAction[\s\S]*requireAdmin/);
 });
 
-test("marketing pages show no fabricated results: example scenarios are labeled, advertiser stats come from data", () => {
+test("marketing pages show no fabricated results: example scenarios are labeled, dashboard stats use real data", () => {
   const home = read("src/app/page.tsx");
   assert.doesNotMatch(home, /이번 달 안에 첫 수익/);
   assert.doesNotMatch(home, /박도현|정재원|이민준/);
   assert.doesNotMatch(home, /TESTIMONIALS|월 68만원/);
   assert.match(home, /publicCampaigns\(db\)/);
   assert.doesNotMatch(home, /크리에이터 평균 월 수익", value: "148"/);
-  const adv = read("src/app/for-advertisers/page.tsx");
-  assert.doesNotMatch(adv, /12,000|98%|8,420건|2\.4억/);
-  assert.match(adv, /function liveStats\(db/);
+  assert.doesNotMatch(home, /for-advertisers|광고주/);
+  assert.match(read("src/app/admin/page.tsx"), /db.ad_campaigns/);
   assert.doesNotMatch(read("src/lib/seed.ts"), /value: "1,200"/);
 });
 
@@ -541,7 +603,7 @@ test("daily DB backups and orphan upload cleanup run in the background (AI resul
 });
 
 test("UI fixes: grids shrink on mobile, payout label, rejected campaign without points makes no 0P refund", () => {
-  assert.match(read("src/app/advertiser/page.tsx"), /grid grid-cols-1 gap-5 lg:grid-cols-2/);
+  assert.match(read("src/app/admin/console.css"), /repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(read("src/app/creator/page.tsx"), /payoutStatusLabel\(p\.status\)\.label/);
   assert.match(read("src/lib/actions/campaign-actions.ts"), /if \(c\.point_spent > 0\) \{\s*addPointTxOnce/);
   assert.match(read("src/components/site/site-content.tsx"), /const isMainBanner = index === 0/);

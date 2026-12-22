@@ -7,7 +7,7 @@ export function blocksReapply(p: Pick<CampaignParticipation, "status" | "cancell
   return !!p.cancelled_by && p.cancelled_by !== "creator";
 }
 
-/** 선발 취소(광고주·관리자 결정)로 끝난 참여인지 — 캠페인 종료(system)는 제외 */
+/** 선발 취소(운영자·관리자 결정)로 끝난 참여인지 — 캠페인 종료(system)는 제외 */
 export function cancelledByReviewer(p: Pick<CampaignParticipation, "status" | "cancelled_by">): boolean {
   return p.status === "cancelled" && (p.cancelled_by === "reviewer" || p.cancelled_by === "admin");
 }

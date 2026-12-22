@@ -33,7 +33,7 @@ function roleBubbleStyle(role: ParticipationComment["author_role"], isMine: bool
 }
 
 function roleLabel(role: ParticipationComment["author_role"]) {
-  if (role === "advertiser") return "광고주";
+  if (role === "advertiser") return "운영자";
   if (role === "creator") return "크리에이터";
   return "관리자";
 }
@@ -102,7 +102,7 @@ export function ParticipationCommentThread({
       <div className="flex flex-col gap-2 max-h-56 overflow-y-auto rounded-xl bg-gray-50 border border-gray-100 p-3">
         {comments.length === 0 ? (
           <p className="text-center text-xs text-gray-400 py-4">
-            댓글을 남겨 광고주와 소통해보세요.
+            댓글을 남겨 운영자와 소통해보세요.
           </p>
         ) : (
           comments.map((c) => {

@@ -28,7 +28,7 @@ export async function updateSiteImageAction(fd: FormData): Promise<void> {
     db.settings.updated_by = admin.id;
   });
   revalidatePath("/admin/site");
-  revalidatePath(slot.id === "advertiser-margin" ? "/for-advertisers" : "/");
+  revalidatePath("/");
 }
 
 // === 약관·개인정보처리방침·환불정책 · 사업자 정보 ==========================

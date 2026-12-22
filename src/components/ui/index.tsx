@@ -1,5 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
+import { Inbox } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { TableScroll } from "./table-scroll";
 import { statusLabel, statusTone, type BadgeTone } from "@/lib/labels";
@@ -13,7 +14,7 @@ type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 
 const btnBase =
-  "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus:ring-2 focus:ring-brand-purple/40";
+  "ui-button inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus:ring-2 focus:ring-brand-purple/40";
 const btnVariants: Record<ButtonVariant, string> = {
   primary:
     "bg-gradient-to-r from-brand-purple to-brand-pink text-white shadow-sm hover:opacity-90",
@@ -75,7 +76,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm",
+        "ui-card rounded-2xl border border-gray-200 bg-white p-5 shadow-sm",
         className
       )}
     >
@@ -102,7 +103,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-gray-200 bg-gradient-to-br p-5 shadow-sm",
+        "ui-stat rounded-2xl border border-gray-200 bg-gradient-to-br p-5 shadow-sm",
         ring[accent]
       )}
     >
@@ -285,7 +286,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-6 py-14 text-center">
-      <div className="text-3xl">🪄</div>
+      <div className="ui-empty"><Inbox size={30} strokeWidth={1.6} /></div>
       <h3 className="mt-3 text-base font-semibold text-gray-800">{title}</h3>
       {description && <p className="mt-1 max-w-sm text-sm text-gray-500">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -304,7 +305,7 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="ui-heading mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="text-2xl font-extrabold text-gray-900">{title}</h1>
         {description && <p className="mt-1 text-sm text-gray-500">{description}</p>}

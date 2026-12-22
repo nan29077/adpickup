@@ -6,7 +6,7 @@ import { tx, getDb } from "../db";
 import { genId, genReferralCode, hashPassword, verifyPassword } from "../crypto";
 import { setSession, clearSession, getSessionUserId } from "../session";
 import { audit } from "../services";
-import type { AdvertiserType, Payment, Profile, Role } from "../schema";
+import type { Payment, Profile, Role } from "../schema";
 import type { ActionState } from "@/components/form";
 import { roleHome } from "../routes";
 import { randomProfileAvatar } from "../profile-avatars";
@@ -41,11 +41,8 @@ const signupSchema = z.object({
   password: z.string().min(8, "비밀번호는 8자 이상이어야 합니다."),
   password_confirm: z.string().min(1, "비밀번호 확인을 입력하세요."),
   name: z.string().trim().min(1, "이름을 입력하세요.").max(30, "이름은 30자 이내로 입력하세요."),
-  role: z.enum(["creator", "advertiser"]),
-  advertiser_type: z.enum(["execution_company", "agency"]).optional(),
+  role: z.literal("creator"),
   referral_code: z.string().optional(),
-  // 대행사 가입 시 추천인 없음 선택 여부
-  no_referral_agency: z.boolean().optional(),
 }).refine((value) => value.password === value.password_confirm, {
   path: ["password_confirm"],
   message: "비밀번호가 일치하지 않습니다.",
@@ -61,10 +58,8 @@ export async function signupAction(
     password_confirm: formData.get("password_confirm"),
     name: formData.get("name"),
     role: formData.get("role"),
-    advertiser_type: formData.get("advertiser_type") || undefined,
     // 추천인 코드는 대소문자 구분 없이 받는다 (코드는 대문자로 발급)
     referral_code: (formData.get("referral_code") as string)?.trim().toUpperCase() || undefined,
-    no_referral_agency: formData.get("no_referral_agency") === "true",
   });
 
   if (!parsed.success) {
@@ -86,12 +81,6 @@ export async function signupAction(
 
   const data = parsed.data;
   const role = data.role as Role;
-  const advertiserType = (data.advertiser_type as AdvertiserType | undefined) ?? null;
-
-  if (role === "advertiser" && !advertiserType) {
-    return { ok: false, message: "광고주 유형(실행사/대행사)을 선택하세요." };
-  }
-
   // 가입 시도 제한: 같은 IP 1시간 60회 (설명회 등 같은 와이파이에서 여러 명이 가입하는 경우 고려)
   const signupWait = await rateLimitIp("signup-ip", 60, 60 * 60 * 1000);
   if (signupWait > 0) return { ok: false, message: `가입 시도가 너무 많습니다. ${formatWait(signupWait)} 후 다시 시도하세요.` };
@@ -145,44 +134,6 @@ export async function signupAction(
       }
       referredBy = mentor;
     }
-    // 광고주: 추천인은 "대행사 → 실행사" 연결만 사용한다(아래). 실행사 가입에는 추천인 코드가 없다.
-    // (예전에는 추천인 제도 ON/OFF 에 따라 대행사의 추천인 기록이 들쭉날쭉했다)
-
-    // 대행사의 실행사 코드는 추천인 제도 ON/OFF 와 무관하게 확인한다
-    // (이전: 추천인 제도가 꺼져 있으면 실행사 코드가 무시되어 대행사 가입이 항상 실패함)
-    const executionCompany =
-      role === "advertiser" && advertiserType === "agency" && data.referral_code
-        ? db.profiles.find(
-            (p) => p.referral_code === data.referral_code && p.role === "advertiser" && p.advertiser_type === "execution_company" && p.status === "active"
-          ) ?? null
-        : null;
-
-    // 대행사는 실행사 코드로만 가입 가능 (추천인 없음 선택 시 예외 허용)
-    if (role === "advertiser" && advertiserType === "agency") {
-      const hasNoReferral = Boolean(data.no_referral_agency);
-      if (!data.referral_code && !hasNoReferral) {
-        return {
-          ok: false,
-          message: "실행사 추천인 코드를 입력하거나 '추천인 없음'을 선택하세요.",
-          fieldErrors: { referral_code: "추천인 코드 입력 또는 추천인 없음 선택 필요" } as Record<string, string>,
-        };
-      }
-      if (data.referral_code && !executionCompany) {
-        return {
-          ok: false,
-          message: "유효한 실행사 코드가 아닙니다. 실행사로부터 추천 코드를 받아 입력하세요.",
-          fieldErrors: { referral_code: "실행사 코드만 사용 가능" } as Record<string, string>,
-        };
-      }
-    }
-
-    // 대행사가 실행사 코드로 가입한 경우 상위 실행사 연결 (추천인 표시도 실행사로 통일)
-    let parentAdvertiserId: string | null = null;
-    if (executionCompany) {
-      parentAdvertiserId = executionCompany.id;
-      referredBy = executionCompany;
-    }
-
     // 가입비 설정 확인
     const fee = db.settings.fees[role];
     const needsSignupFee = fee.signup_fee_enabled && fee.signup_fee_amount > 0;
@@ -198,8 +149,8 @@ export async function signupAction(
       name: data.name,
       phone: null,
       role,
-      advertiser_type: advertiserType,
-      parent_advertiser_id: parentAdvertiserId,
+      advertiser_type: null,
+      parent_advertiser_id: null,
       referral_code: uniqueReferralCode(db),
       referred_by_user_id: referredBy?.id ?? null,
       // 크리에이터는 항상 active(결제 전 = 일반회원). 그 밖의 역할: 가입비 없음 -> active / 있음 -> pending
@@ -220,7 +171,7 @@ export async function signupAction(
     db.profiles.push(user);
 
     // 추천 관계 저장 (수당은 가입비 결제가 완료된 뒤 한 번만 생성)
-    // 멘토-멘티 추천 관계는 크리에이터만 (광고주 계층은 아래 advertiser_hierarchy 로 따로 저장)
+    // 회원 가입 시 프로회원 또는 운영팀과 직접 연결한다.
     if (referredBy && isCreator) {
       db.referral_relations.push({
         id: genId(),
@@ -239,17 +190,6 @@ export async function signupAction(
         });
       }
     }
-    // 대행사-실행사 계층 관계 (추천인 제도와 별개로 항상 저장)
-    if (parentAdvertiserId) {
-      db.referral_relations.push({
-        id: genId(),
-        referrer_id: parentAdvertiserId,
-        referee_id: user.id,
-        referral_type: "advertiser_hierarchy",
-        created_at: now(),
-      });
-    }
-
     emailVerification.consumed_at = now();
 
     // 가입비 결제 대기 시 payment 레코드 생성
@@ -274,7 +214,7 @@ export async function signupAction(
       action: "signup",
       targetTable: "profiles",
       targetId: user.id,
-      after: { role, advertiserType },
+      after: { role },
     });
 
     newSession = { id: user.id, version: user.session_version ?? 0 };
@@ -327,7 +267,7 @@ export async function loginAction(
 
   const db = getDb();
   const user = db.profiles.find((p) => p.email === email);
-  if (!user || !verifyPassword(password, user.password_hash)) {
+  if (!user || user.role === "advertiser" || !verifyPassword(password, user.password_hash)) {
     recordHit(failKey, LOGIN_WINDOW_MS);
     recordHit(failAllKey, LOGIN_WINDOW_MS);
     if (isKnownIp(ip)) recordHit(`login-ip:${ip}`, LOGIN_WINDOW_MS);
@@ -382,7 +322,7 @@ export async function logoutAction(): Promise<void> {
 async function loginAs(email: string, form?: FormData): Promise<void> {
   if (process.env.NODE_ENV !== "development") return;
   const db = getDb();
-  const user = db.profiles.find((p) => p.email === email && p.status === "active");
+  const user = db.profiles.find((p) => p.email === email && p.status === "active" && p.role !== "advertiser");
   if (!user) redirect("/login?unavailable=1");
   await setSession(user.id, user.session_version ?? 0);
   redirect(form && user.role === "creator" ? creatorDestination(form) : roleHome(user.role));
@@ -401,14 +341,4 @@ export async function testLoginCreator(form: FormData): Promise<void> {
 
 export async function testLoginStarter(form: FormData): Promise<void> {
   await loginAs("starter@sellerclip.test", form);
-}
-
-export async function testLoginAdvertiser(): Promise<void> {
-  if (process.env.NODE_ENV === "production") return;
-  await loginAs("advertiser_test@sellerclip.test");
-}
-
-export async function testLoginAgency(): Promise<void> {
-  if (process.env.NODE_ENV === "production") return;
-  await loginAs("agency_test@sellerclip.test");
 }

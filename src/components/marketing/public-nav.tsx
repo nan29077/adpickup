@@ -11,10 +11,10 @@ export function PublicNav() {
       {open ? <X /> : <Menu />}
     </button>
     <nav aria-label="주 메뉴" id="site-menu" className={open ? "shown" : ""} onClick={() => setOpen(false)}>
-      <Link href="/#campaigns">캠페인</Link>
-      <Link href="/#income">수익 가이드</Link>
+      <Link href="/#campaigns">일거리 찾기</Link>
+      <Link href="/#income">수익 구조</Link>
       <Link href="/#guide">이용 방법</Link>
-      <Link href="/for-advertisers">광고주 센터 <ArrowUpRight size={15} strokeWidth={2.4}/></Link>
+      <Link href="/revenue/referral">멘토와 멘티 <ArrowUpRight size={15} strokeWidth={2.4}/></Link>
       <Link href="/#faq">자주 묻는 질문</Link>
     </nav>
   </div>;

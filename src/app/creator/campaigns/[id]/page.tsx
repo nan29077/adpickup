@@ -138,13 +138,13 @@ export default async function CreatorCampaignDetailPage({
 
       {(campaign.brief_product_name || campaign.brief_product_detail || campaign.brief_tone) && (
         <Card>
-          <div className="font-semibold text-gray-800 mb-3">영상 제작 브리프</div>
+          <div className="font-semibold text-gray-800 mb-3">콘텐츠 가이드</div>
           <div className="space-y-3 text-sm">
             {campaign.brief_product_name && <div><span className="text-gray-500">제품/서비스명</span><div className="font-medium">{campaign.brief_product_name}</div></div>}
             {campaign.brief_product_detail && <div><span className="text-gray-500">상세 설명</span><p className="mt-1 text-gray-700 whitespace-pre-wrap">{campaign.brief_product_detail}</p></div>}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {campaign.brief_tone && <div><span className="text-gray-500">톤앤매너</span><div className="font-medium">{campaign.brief_tone}</div></div>}
-              {campaign.brief_style && <div><span className="text-gray-500">영상 스타일</span><div className="font-medium">{campaign.brief_style}</div></div>}
+              {campaign.brief_style && <div><span className="text-gray-500">콘텐츠 형식</span><div className="font-medium">{campaign.brief_style}</div></div>}
               {campaign.brief_target_audience && <div><span className="text-gray-500">타겟 소비자층</span><div className="font-medium">{campaign.brief_target_audience}</div></div>}
             </div>
             {campaign.brief_key_messages && <div><span className="text-gray-500">핵심 메시지</span><p className="mt-1 text-gray-700 whitespace-pre-wrap">{campaign.brief_key_messages}</p></div>}
@@ -226,10 +226,10 @@ export default async function CreatorCampaignDetailPage({
 
                 {myDeployPt && (
                   <div className="mt-2 text-xs text-blue-700">
-                    {myDeployPt.status === "applied" && "참여 신청 완료. 광고주의 선발 승인을 기다리세요."}
-                    {myDeployPt.status === "accepted" && "참여 확정! 배정된 영상으로 배포 후 링크를 제출하세요. (영상은 캠페인 목록 화면에서 받을 수 있습니다)"}
+                    {myDeployPt.status === "applied" && "참여 신청 완료. 운영자의 선발 승인을 기다리세요."}
+                    {myDeployPt.status === "accepted" && (campaign.campaign_type === "blog_post" ? "인증한 블로그에 글을 게시하고 공개된 글 주소를 제출하세요." : campaign.campaign_type === "instagram_post" ? "Instagram 피드에 게시하고 공개 게시물 주소를 제출하세요." : "배정된 영상으로 배포 후 링크를 제출하세요. 영상은 캠페인 목록에서 받을 수 있습니다.")}
                     {myDeployPt.status === "application_rejected" && "이번 캠페인에는 선발되지 않았습니다."}
-                    {myDeployPt.status === "deploy_submitted" && "제출 완료. 광고주 검토 중입니다."}
+                    {myDeployPt.status === "deploy_submitted" && "제출 완료. 운영자 검토 중입니다."}
                     {myDeployPt.status === "deploy_approved" && "승인 완료!"}
                     {myDeployPt.status === "completed" && "완료! 수익이 지급되었습니다."}
                     {cancelledByReviewer(myDeployPt) && `선발이 취소되었습니다${myDeployPt.rejection_reason ? ` — ${myDeployPt.rejection_reason}` : ""}. 이 캠페인에는 다시 신청할 수 없습니다.`}
@@ -255,7 +255,7 @@ export default async function CreatorCampaignDetailPage({
                     <input type="hidden" name="campaign_id" value={campaign.id} />
                     <div>
                       <label className="text-xs font-medium text-blue-700 block mb-1">배포 링크 (SNS 게시물 URL)</label>
-                      <input name="deploy_link" type="url" placeholder="https://www.instagram.com/p/..." required
+                      <input name="deploy_link" type="url" placeholder={campaign.campaign_type === "blog_post" ? "https://blog.naver.com/아이디/글번호" : campaign.campaign_type === "instagram_post" ? "https://www.instagram.com/p/..." : "공개 게시물 주소"} required
                         className="w-full rounded-xl border border-blue-200 px-3 py-2 text-sm focus:border-brand-purple focus:outline-none" />
                     </div>
                     <div>
@@ -288,10 +288,10 @@ export default async function CreatorCampaignDetailPage({
 
                 {myVideoPt && (
                   <div className="mt-2 text-xs text-purple-700">
-                    {myVideoPt.status === "applied" && "참여 신청 완료. 광고주의 선발 승인을 기다리세요."}
+                    {myVideoPt.status === "applied" && "참여 신청 완료. 운영자의 선발 승인을 기다리세요."}
                     {myVideoPt.status === "accepted" && "선발되었습니다! 영상을 제작해 제출하세요."}
                     {myVideoPt.status === "application_rejected" && "이번 캠페인에는 선발되지 않았습니다."}
-                    {myVideoPt.status === "video_submitted" && "제출 완료. 광고주 검토 중입니다."}
+                    {myVideoPt.status === "video_submitted" && "제출 완료. 운영자 검토 중입니다."}
                     {myVideoPt.status === "video_approved" && "영상 승인 완료!"}
                     {myVideoPt.status === "completed" && "완료! 수익이 지급되었습니다."}
                     {cancelledByReviewer(myVideoPt) && `선발이 취소되었습니다${myVideoPt.rejection_reason ? ` — ${myVideoPt.rejection_reason}` : ""}. 이 캠페인에는 다시 신청할 수 없습니다.`}

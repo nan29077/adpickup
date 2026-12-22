@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { roleHome } from "@/lib/routes";
 import { ROLE_LABELS } from "@/lib/schema";
 import { Card, LinkButton } from "@/components/ui";
+import { activeDeposit } from "@/lib/payment/methods";
 import { MockCheckout } from "@/components/mock-checkout";
 import { paymentProviderReady } from "@/lib/payment/provider";
 import { SubmitButton } from "@/components/form";
@@ -97,7 +98,7 @@ export default async function ActivatePage() {
           <p className="mt-2 text-sm text-gray-500">
             {lastFailed && lastFailed.status === "failed"
               ? "이전 결제가 완료되지 않았습니다. 아래 버튼을 눌러 다시 결제할 수 있습니다."
-              : `가입비 ${formatKRW(currentFee)}을 결제하면 캠페인·쇼츠 커머스·AI 숏츠 등 수익 기능을 이용할 수 있습니다.`}
+              : `가상계좌 또는 상품권으로 가입비 ${formatKRW(currentFee)}을 결제하면 캠페인·쇼츠 커머스·AI 숏츠 등 수익 기능을 이용할 수 있습니다.`}
           </p>
           <form action={retrySignupPaymentAction} className="mt-5">
             <SubmitButton className="w-full">{lastFailed ? "가입비 결제 다시 하기" : "가입비 결제 시작하기"}</SubmitButton>
@@ -126,7 +127,7 @@ export default async function ActivatePage() {
       </p>
       <div className="mt-6">
         <MockCheckout
-          paymentId={payment.id}
+          key={payment.deposit?.reference ?? payment.id} deposit={activeDeposit(payment)} paymentId={payment.id}
           amount={payment.amount}
           orderName={`${roleName} 가입비`}
           ready={paymentProviderReady()}

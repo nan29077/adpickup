@@ -1,298 +1,119 @@
-import { PageHeader, StatCard, Card, LinkButton } from "@/components/ui";
-import { adminStats } from "@/lib/queries";
-import { formatKRW, formatPoint } from "@/lib/money";
-import { getDb } from "@/lib/db";
-import { statusLabel, statusTone, CAMPAIGN_TYPE_LABELS, POINT_TX_TYPE_LABELS } from "@/lib/labels";
-import {
-  IconUsers, IconMegaphone, IconBarChart,
-  IconShield, IconCheckCircle, IconTrendingUp, IconDollarSign,
-  IconCreditCard, IconClipboard, IconBuilding, IconZap,
-} from "@/components/icons";
+import Image from "next/image";
+import Link from "next/link";
+import { CalendarDays, ChevronRight, Users, Megaphone, Wallet, CreditCard, MessageSquare, ShieldCheck, ArrowUpRight, Settings } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { formatDateKo } from "@/lib/date";
+import { isProMember } from "@/lib/membership";
+import { adminStats } from "@/lib/queries";
+import { formatKRW } from "@/lib/money";
+import { CAMPAIGN_TYPE_LABELS, statusLabel } from "@/lib/labels";
+import { SOCIAL_PLATFORM_LABELS } from "@/lib/schema";
+import { isPastDeadline } from "@/lib/campaign-workflow";
 
-const toneClass: Record<string, string> = {
-  gray:   "bg-gray-100 text-gray-600",
-  green:  "bg-green-100 text-green-700",
-  yellow: "bg-yellow-100 text-yellow-700",
-  red:    "bg-red-100 text-red-700",
-  blue:   "bg-blue-100 text-blue-700",
-  purple: "bg-purple-100 text-purple-700",
-};
+const channels = [
+  ["instagram","#7554f6"], ["youtube","#48b4f8"], ["tiktok","#ff9676"],
+  ["blog","#30c69b"], ["facebook","#999cf2"],
+] as const;
+
+function PanelTitle({title,href,action="전체 보기"}:{title:string;href:string;action?:string}) {
+  return <div className="ops-panel-title"><h2>{title}</h2><Link href={href}>{action}<ChevronRight size={15}/></Link></div>;
+}
 
 export default async function AdminDashboard() {
   await requireAdmin();
-  const s = adminStats();
   const db = getDb();
-
-  // 최근 가입 회원 5명
-  const recentMembers = [...db.profiles]
-    .filter((p) => p.role !== "admin")
-    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-    .slice(0, 5);
-
-  // 처리 대기 항목
-  const pendingCampaigns = db.ad_campaigns.filter((c) => c.status === "admin_review");
-  const pendingPayouts   = db.payout_requests.filter((r) => ["requested","approved"].includes(r.status));
-  const pendingPayoutAmt = pendingPayouts.reduce((sum, r) => sum + r.amount, 0); // 신청+승인(지급 대기) 건 합계 — 건수와 같은 기준
-  const waitingInquiries = (db.support_threads ?? []).filter((t) => t.status === "waiting").length;
-
-  // 최근 캠페인 5건
-  const recentCampaigns = [...db.ad_campaigns]
-    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-    .slice(0, 5);
-
-  // 플랫폼별 캠페인 수
-  const platformCount: Record<string, number> = { youtube: 0, instagram: 0, tiktok: 0, facebook: 0 };
-  db.ad_campaigns.forEach((c) => c.platforms.forEach((p) => { platformCount[p] = (platformCount[p] ?? 0) + 1; }));
-
-  // 수익 요약
-  const totalCreatorEarnings = db.wallet_transactions
-    .filter((t) => t.amount > 0 && t.status !== "cancelled")
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const totalPointCharged = db.point_transactions
-    .filter((t) => t.type === "charge")
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const roleLabelMap: Record<string, string> = {
-    creator: "크리에이터", advertiser: "광고주",
-  };
-
-  const now = new Date();
-  function daysAgo(iso: string) {
-    const diff = now.getTime() - new Date(iso).getTime();
-    const days = Math.floor(diff / 86400000);
-    if (days === 0) return "오늘";
-    if (days === 1) return "어제";
-    return `${days}일 전`;
-  }
-
-  return (
-    <div className="space-y-8">
-      <PageHeader title="관리자 대시보드" description="플랫폼 전체 현황을 한눈에 확인하세요." />
-
-      {/* 처리 대기 알림 */}
-      {(pendingCampaigns.length > 0 || pendingPayouts.length > 0 || waitingInquiries > 0) && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {pendingCampaigns.length > 0 && (
-            <div className="flex items-center gap-3 rounded-xl border border-purple-200 bg-purple-50 px-4 py-3">
-              <IconMegaphone size={18} className="shrink-0 text-purple-600" />
-              <div className="flex-1">
-                <div className="text-sm font-bold text-purple-800">캠페인 검토 대기</div>
-                <div className="text-xs text-purple-600">{pendingCampaigns.length}건 심사 필요</div>
-              </div>
-              <LinkButton href="/admin/campaigns" size="sm" variant="outline">처리</LinkButton>
-            </div>
-          )}
-          {pendingPayouts.length > 0 && (
-            <div className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3">
-              <IconDollarSign size={18} className="shrink-0 text-green-600" />
-              <div className="flex-1">
-                <div className="text-sm font-bold text-green-800">출금 신청</div>
-                <div className="text-xs text-green-600">{pendingPayouts.length}건 · {formatKRW(pendingPayoutAmt)}</div>
-              </div>
-              <LinkButton href="/admin/payouts" size="sm" variant="outline">처리</LinkButton>
-            </div>
-          )}
-          {waitingInquiries > 0 && (
-            <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-              <IconUsers size={18} className="shrink-0 text-amber-600" />
-              <div className="flex-1">
-                <div className="text-sm font-bold text-amber-800">회원 문의 답변 대기</div>
-                <div className="text-xs text-amber-600">{waitingInquiries}건</div>
-              </div>
-              <LinkButton href="/admin/inquiries" size="sm" variant="outline">처리</LinkButton>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 회원 통계 */}
-      <div>
-        <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-gray-800">
-          <IconUsers size={16} className="text-brand-purple" />
-          회원 현황
-        </h2>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard label="총 회원 수" value={`${s.totalMembers}명`} accent="purple" />
-          <StatCard label="크리에이터" value={`${s.creators}명`} accent="pink" />
-          <StatCard label="광고주" value={`${s.advertisers}명`} accent="gray" />
-        </div>
-      </div>
-
-      {/* 콘텐츠 & 광고 통계 */}
-      <div>
-        <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-gray-800">
-          <IconMegaphone size={16} className="text-brand-pink" />
-          광고 캠페인
-        </h2>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard label="전체 캠페인" value={`${db.ad_campaigns.length}개`} accent="purple" />
-          <StatCard label="완료 캠페인" value={`${db.ad_campaigns.filter((c) => c.status === "completed").length}개`} accent="yellow" />
-          <StatCard label="진행중 캠페인" value={`${s.activeCampaigns}개`} accent="pink" />
-          <StatCard label="검토대기 캠페인" value={`${pendingCampaigns.length}개`} accent="gray" />
-        </div>
-      </div>
-
-      {/* 재무 현황 */}
-      <div>
-        <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-gray-800">
-          <IconBarChart size={16} className="text-green-600" />
-          재무 현황
-        </h2>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard label="광고주 포인트 충전" value={formatKRW(totalPointCharged)} accent="purple" />
-          <StatCard label="광고 총 집행액" value={formatKRW(s.totalAdSpend)} accent="pink" />
-          <StatCard label="크리에이터 수익 합산" value={formatKRW(totalCreatorEarnings)} accent="yellow" />
-          <StatCard label="정산 대기 금액" value={formatKRW(s.pendingPayout)} accent="gray" />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* 최근 가입 회원 */}
-        <Card>
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="flex items-center gap-2 font-bold text-gray-900">
-              <IconUsers size={15} className="text-brand-purple" />
-              최근 가입 회원
-            </h3>
-            <LinkButton href="/admin/members" size="sm" variant="ghost">전체 보기</LinkButton>
-          </div>
-          <div className="space-y-2.5">
-            {recentMembers.map((m) => (
-              <div key={m.id} className="flex items-center gap-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-purple to-brand-pink text-xs font-bold text-white">
-                  {m.name.slice(0, 1)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="truncate text-sm font-semibold text-gray-900">{m.name}</div>
-                  <div className="text-xs text-gray-400">{m.email}</div>
-                </div>
-                <div className="flex flex-col items-end gap-1">
-                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${toneClass[statusTone(m.status)]}`}>
-                    {roleLabelMap[m.role] ?? m.role}
-                  </span>
-                  <span className="text-xs text-gray-400">{daysAgo(m.created_at)}</span>
-                </div>
-              </div>
-            ))}
-            {recentMembers.length === 0 && (
-              <p className="text-sm text-gray-400">등록된 회원이 없습니다.</p>
-            )}
-          </div>
-        </Card>
-
-        {/* 최근 캠페인 */}
-        <Card>
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="flex items-center gap-2 font-bold text-gray-900">
-              <IconMegaphone size={15} className="text-brand-pink" />
-              최근 캠페인
-            </h3>
-            <LinkButton href="/admin/campaigns" size="sm" variant="ghost">전체 보기</LinkButton>
-          </div>
-          <div className="space-y-2.5">
-            {recentCampaigns.map((c) => (
-              <div key={c.id} className="flex items-start gap-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-yellow-50">
-                  <IconMegaphone size={14} className="text-yellow-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="truncate text-sm font-semibold text-gray-900">{c.title}</div>
-                  <div className="text-xs text-gray-400">{CAMPAIGN_TYPE_LABELS[c.campaign_type]} · {formatKRW(c.total_cost)}</div>
-                </div>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${toneClass[statusTone(c.status)]}`}>
-                  {statusLabel(c.status)}
-                </span>
-              </div>
-            ))}
-            {recentCampaigns.length === 0 && (
-              <p className="text-sm text-gray-400">등록된 캠페인이 없습니다.</p>
-            )}
-          </div>
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* 광고주 구성 */}
-        <Card>
-          <h3 className="mb-4 flex items-center gap-2 font-bold text-gray-900">
-            <IconBuilding size={15} className="text-brand-purple" />
-            광고주 구성
-          </h3>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between rounded-xl bg-yellow-50 px-4 py-3">
-              <div className="text-sm font-semibold text-yellow-800">실행사</div>
-              <div className="text-xl font-extrabold text-yellow-600">{s.executionCompanies}곳</div>
-            </div>
-            <div className="flex items-center justify-between rounded-xl bg-orange-50 px-4 py-3">
-              <div className="text-sm font-semibold text-orange-800">대행사</div>
-              <div className="text-xl font-extrabold text-orange-600">{s.agencies}곳</div>
-            </div>
-          </div>
-          <div className="mt-3">
-            <LinkButton href="/admin/members" size="sm" variant="outline" className="w-full">광고주 관리</LinkButton>
-          </div>
-        </Card>
-
-        {/* 플랫폼별 캠페인 */}
-        <Card>
-          <h3 className="mb-4 flex items-center gap-2 font-bold text-gray-900">
-            <IconZap size={15} className="text-brand-pink" />
-            플랫폼별 캠페인
-          </h3>
-          <div className="space-y-3">
-            {[
-              { key: "youtube", label: "YouTube Shorts", color: "bg-red-50 text-red-700 border-red-100" },
-              { key: "instagram", label: "Instagram Reels", color: "bg-pink-50 text-pink-700 border-pink-100" },
-              { key: "tiktok", label: "TikTok", color: "bg-gray-50 text-gray-700 border-gray-200" },
-            ].map(({ key, label, color }) => {
-              const count = platformCount[key] ?? 0;
-              const total = db.ad_campaigns.length || 1;
-              const pct = Math.round((count / total) * 100);
-              return (
-                <div key={key}>
-                  <div className="mb-1 flex items-center justify-between text-sm">
-                    <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${color}`}>{label}</span>
-                    <span className="font-bold text-gray-700">{count}건</span>
-                  </div>
-                  <div className="h-1.5 w-full rounded-full bg-gray-100">
-                    <div className="h-1.5 rounded-full bg-gradient-to-r from-brand-purple to-brand-pink" style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-
-        {/* 빠른 실행 */}
-        <Card>
-          <h3 className="mb-4 flex items-center gap-2 font-bold text-gray-900">
-            <IconShield size={15} className="text-brand-purple" />
-            빠른 실행
-          </h3>
-          <div className="space-y-2">
-            {[
-              { href: "/admin/campaigns",label: "캠페인 심사",      Icon: IconMegaphone, badge: pendingCampaigns.length },
-              { href: "/admin/payouts",  label: "출금 정산 처리",  Icon: IconCreditCard,badge: pendingPayouts.length },
-              { href: "/admin/members",  label: "회원 관리",        Icon: IconUsers,     badge: 0 },
-              { href: "/admin/settings", label: "정책 설정",        Icon: IconClipboard, badge: 0 },
-            ].map(({ href, label, Icon, badge }) => (
-              <a
-                key={href}
-                href={href}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-              >
-                <Icon size={15} className="shrink-0 text-gray-400" />
-                <span className="flex-1">{label}</span>
-                {badge > 0 && (
-                  <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold text-white">{badge}</span>
-                )}
-              </a>
-            ))}
-          </div>
-        </Card>
-      </div>
+  const stats = adminStats(db);
+  const campaigns = [...db.ad_campaigns].sort((a,b)=>b.created_at.localeCompare(a.created_at));
+  const members = db.profiles.filter(p=>p.role==="creator").sort((a,b)=>b.created_at.localeCompare(a.created_at));
+  const pro = members.filter(m=>isProMember(db,m)).length;
+  const relations = db.referral_relations.filter(r=>r.referral_type==="signup" && members.some(m=>m.id===r.referrer_id));
+  const today = new Date();
+  const active = campaigns.filter(c=>["recruiting","in_progress","published","submitted"].includes(c.status) && !isPastDeadline(c.end_date)).length;
+  const payouts = db.payout_requests.filter(r=>r.status==="requested" || r.status==="approved");
+  const pending = payouts.reduce((s,r)=>s+r.amount,0);
+  const earnings = db.wallet_transactions.filter(t=>t.amount>0 && t.status!=="cancelled").reduce((s,t)=>s+t.amount,0);
+  const tasks = [
+    { title:"선발 및 작업물 검토", count:db.campaign_participations.filter(p=>["applied","video_submitted","deploy_submitted","disputed"].includes(p.status)).length, href:"/admin/campaigns?tab=review", Icon:Megaphone },
+    { title:"채널 인증 요청", count:db.social_accounts.filter(a=>a.verified_status==="pending").length, href:"/admin/members#channels", Icon:ShieldCheck },
+    { title:"출금 신청 처리", count:payouts.length, href:"/admin/payouts", Icon:Wallet },
+    { title:"답변 대기 문의", count:db.support_threads.filter(t=>t.status==="waiting").length, href:"/admin/inquiries", Icon:MessageSquare },
+  ];
+  const metrics = [
+    {title:"전체 회원", value:stats.totalMembers+"명", text:`프로 ${pro}명 · 일반 ${members.length-pro}명`, Icon:Users, href:"/admin/members"},
+    {title:"진행 중인 일거리",value:active+"건",text:`전체 ${campaigns.length}건 · 완료 ${campaigns.filter(c=>c.status==="completed").length}건`, Icon:Megaphone, href:"/admin/campaigns?tab=active"},
+    {title:"누적 결제액",value:formatKRW(stats.totalPayments),text:`결제 완료 ${db.payments.filter(p=>p.status==="paid").length}건`,Icon:CreditCard,href:"/admin/payments"},
+    {title:"출금 대기액",value:formatKRW(pending),text:`지급 대기 ${payouts.length}건`,Icon:Wallet,href:"/admin/payouts"},
+  ];
+  const segments = channels.map(([key,color])=>({key,color,count:campaigns.filter(c=>c.platforms.includes(key)).length})).sort((a,b)=>b.count-a.count);
+  const total = segments.reduce((s,c)=>s+c.count,0);
+  const chart = segments.map((s,i)=>({...s,
+    start:segments.slice(0,i).reduce((sum,x)=>sum+x.count,0)*100/(total||1),
+    share:s.count*100/(total||1),
+  }));
+  return <div className="ops-overview">
+    <div className="ops-title">
+      <h1>관리자 대시보드</h1>
+      <time><CalendarDays size={16}/>{formatDateKo(today,{year:"numeric",month:"long",day:"numeric",weekday:"short"})}</time>
+      <Link className="ops-add" href="/admin/campaigns/new">＋ 일거리 등록</Link>
     </div>
-  );
+    <div className="ops-metrics">
+      {metrics.map(({title,value,text,Icon,href})=><Link href={href} key={title} className="ops-metric">
+        <div><span><Icon size={18}/></span>{title}<ArrowUpRight size={16}/></div><strong>{value}</strong><small>{text}</small>
+      </Link>)}
+    </div>
+    <div className="ops-columns">
+      <section className="ops-panel">
+        <PanelTitle title="채널별 일거리" href="/admin/settings#distribution" action="단가 설정"/>
+        <div className="ops-donut-row">
+          <div className="ops-donut" aria-hidden>
+            <svg viewBox="0 0 120 120" fill="none" strokeWidth="13">
+              {!total && <circle cx="60" cy="60" r="51" stroke="#eeeefa"/>}
+              {chart.map(s=>s.count>0 && <circle key={s.key} cx="60" cy="60" r="51" stroke={s.color} pathLength="100"
+                strokeDasharray={Math.max(s.share*.85,s.share-0.65)+" 100"} strokeDashoffset={-s.start} transform="rotate(-90 60 60)"/>)}
+            </svg>
+            <div><b>{total}</b><span>채널 합계</span></div>
+          </div>
+          <ul>{chart.map(s=><li key={s.key}><i style={{background:s.color}}/>{SOCIAL_PLATFORM_LABELS[s.key]}<b>{s.count}건</b><span>{Math.round(s.share)}%</span></li>)}</ul>
+        </div>
+        <p className="ops-note">여러 채널에 등록된 캠페인은 채널마다 한 번씩 집계합니다.</p>
+      </section>
+      <section className="ops-panel">
+        <div className="ops-panel-title"><h2>처리할 업무 <em>{tasks.reduce((n,t)=>n+t.count,0)}</em></h2></div>
+        <div className="ops-tasks">
+          {tasks.map(({title,href,count,Icon})=><Link key={title} href={href}>
+            <span><Icon size={18}/></span>{title}<b className={count?"has-work":""}>{count}건</b><ChevronRight size={16}/>
+          </Link>)}
+        </div>
+      </section>
+      <section className="ops-panel">
+        <PanelTitle title="최근 등록 일거리" href="/admin/campaigns?tab=all"/>
+        <div className="ops-feed">
+          {campaigns.slice(0,5).map(c=><Link key={c.id} href={"/admin/campaigns?tab=all&q="+encodeURIComponent(c.title)}>
+            <Image src={c.cover_key ? "/images/clips/"+c.cover_key+".webp" : "/images/brand/sellerclip-mark.svg"} width={42} height={42} unoptimized alt=""/>
+            <div><b>{c.title}</b><small>{c.brand_name || "셀러클립"} · {CAMPAIGN_TYPE_LABELS[c.campaign_type]}</small></div>
+            <span data-status={c.status}>{statusLabel(c.status)}</span>
+          </Link>)}
+          {!campaigns.length && <p>아직 등록된 캠페인이 없습니다.</p>}
+        </div>
+      </section>
+      <section className="ops-panel">
+        <PanelTitle title="최근 가입 회원" href="/admin/members"/>
+        <div className="ops-feed">
+          {members.slice(0,5).map(p=><Link key={p.id} href={"/admin/members/"+p.id}>
+            <strong>{p.name.slice(0,1)}</strong><div><b>{p.name}</b><small>{isProMember(db,p)?"프로회원":"일반회원"}</small></div>
+            <time>{formatDateKo(p.created_at,{month:"short",day:"numeric"})}</time>
+          </Link>)}
+          {!members.length && <p>아직 가입한 회원이 없습니다.</p>}
+        </div>
+      </section>
+    </div>
+    <section className="ops-panel">
+      <PanelTitle title="멘토와 수익 현황" href="/admin/referrals" action="추천 관리"/>
+      <dl className="ops-money">
+        {[["멘토",new Set(relations.map(r=>r.referrer_id)).size+"명"],["연결된 멘티",relations.length+"명"],["회원 누적 적립",formatKRW(earnings)],["출금 가능 잔액",formatKRW(stats.pendingPayout)]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>
+    </section>
+    <Link href="/admin/settings" className="ops-manage"><Settings size={15}/>운영 정책 및 단가 설정</Link>
+  </div>;
 }

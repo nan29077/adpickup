@@ -13,7 +13,8 @@ import { isProMember } from "@/lib/membership";
 
 export const dynamic = "force-dynamic";
 
-export default async function CreatorCampaignsPage() {
+export default async function CreatorCampaignsPage({searchParams}: {searchParams: Promise<{work?:string}>}) {
+  const {work} = await searchParams;
   const user = await requireRole("creator");
   const db = getDb();
 
@@ -174,7 +175,7 @@ export default async function CreatorCampaignsPage() {
     <div>
       <PageHeader
         title="캠페인"
-        description="광고주 캠페인에 참여하고 수익을 올려보세요."
+        description="인증한 채널에서 블로그 글, Instagram 피드, 숏폼 제작과 배포 일거리를 찾아보세요."
       />
       {!isProMember(db, user) && (
         <div className="mb-4">
@@ -195,6 +196,7 @@ export default async function CreatorCampaignsPage() {
         initialComments={initialComments}
         initialDirectMessages={initialDirectMessages}
         participationCounts={participationCounts}
+        initialWork={work}
         userId={user.id}
         userName={displayName(user)}
         mySubmissions={mySubmissions}

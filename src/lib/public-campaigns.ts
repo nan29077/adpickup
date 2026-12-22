@@ -19,7 +19,7 @@ export function publicCampaigns(db: Database) {
     const cover = c.cover_key && covers.has(c.cover_key) ? `/images/clips/${c.cover_key}.webp`
       : creation ? "/images/site-presets/banner-first-shoot.jpg" : "/images/site-presets/banner-mobile-studio.jpg";
     return [{
-      id: c.id, title: c.title, brand: c.brand_name || "셀러클립", industry: c.industry || "브랜드",
+      type: c.campaign_type, id: c.id, title: c.title, brand: c.brand_name || "셀러클립", industry: c.industry || "브랜드",
       cover, platforms: c.platforms, days: Number.isFinite(closing) ? day(closing) - day(now) : null,
       videoPay: creation ? creatorVideoPayout(db, c.video_duration_tier, c) : null,
       deployPay: deploy ? creatorDeployPayout(db, c.platforms, c) : null,

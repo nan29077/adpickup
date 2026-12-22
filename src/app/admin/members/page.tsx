@@ -3,7 +3,7 @@ import { formatDate } from "@/lib/date";
 import { getDb } from "@/lib/db";
 import { PageHeader, Card, EmptyState } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
-import { ROLE_LABELS, ADVERTISER_TYPE_LABELS } from "@/lib/schema";
+import { ROLE_LABELS } from "@/lib/schema";
 import { nameOf } from "@/lib/queries";
 import { statusLabel, statusTone } from "@/lib/labels";
 import { setMemberStatusAction, setSocialVerificationAction, setProMemberAction } from "@/lib/actions/admin-actions";
@@ -11,8 +11,8 @@ import { isProMember, GENERAL_MEMBER_LABEL, PRO_MEMBER_LABEL } from "@/lib/membe
 import { SOCIAL_PLATFORM_LABELS, displayName } from "@/lib/schema";
 import { safeHref } from "@/lib/url";
 import {
-  IconUsers, IconFilm, IconMegaphone,
-  IconBuilding, IconShield,
+  IconUsers, IconFilm,
+  IconShield,
 } from "@/components/icons";
 import { requireAdmin } from "@/lib/auth";
 
@@ -25,21 +25,20 @@ const toneClass: Record<string, string> = {
   purple: "bg-purple-100 text-purple-700",
 };
 
-type Tab = "all" | "creator" | "general" | "pro" | "advertiser" | "suspended";
+type Tab = "all" | "creator" | "general" | "pro" | "suspended";
 
 const TABS: { key: Tab; label: string; icon: typeof IconUsers }[] = [
   { key: "all",        label: "전체",     icon: IconUsers       },
   { key: "creator",    label: "크리에이터", icon: IconFilm        },
   { key: "general",    label: "일반회원(결제 전)", icon: IconUsers  },
   { key: "pro",       label: "프로회원",  icon: IconUsers      },
-  { key: "advertiser", label: "광고주",    icon: IconMegaphone   },
   { key: "suspended",  label: "정지 회원", icon: IconShield      },
 ];
 
 export default async function AdminMembersPage({
   searchParams: searchParamsP,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; q?: string }>;
 }) {
   const searchParams = await searchParamsP;
   await requireAdmin();
@@ -47,10 +46,12 @@ export default async function AdminMembersPage({
   const tab = (searchParams.tab ?? "all") as Tab;
 
   const allMembers = db.profiles
-    .filter((p) => p.role !== "admin")
+    .filter((p) => p.role === "creator")
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
+  const query = searchParams.q?.trim().toLowerCase() || "";
   const filtered = allMembers.filter((m) => {
+    if (query && ![m.name, m.email, m.nickname].some(field => field?.toLowerCase().includes(query))) return false;
     if (tab === "all")        return true;
     if (tab === "suspended")  return m.status === "suspended";
     if (tab === "general")    return m.role === "creator" && !isProMember(db, m);
@@ -68,7 +69,6 @@ export default async function AdminMembersPage({
     creator:    allMembers.filter((m) => m.role === "creator").length,
     general:    allMembers.filter((m) => m.role === "creator" && !isProMember(db, m)).length,
     pro:       allMembers.filter((m) => m.role === "creator" && isProMember(db, m)).length,
-    advertiser: allMembers.filter((m) => m.role === "advertiser").length,
     suspended:  allMembers.filter((m) => m.status === "suspended").length,
   };
 
@@ -140,6 +140,12 @@ export default async function AdminMembersPage({
         ))}
       </div>
 
+      <form className="ops-lookup" action="/admin/members">
+        <input type="hidden" name="tab" value={tab}/>
+        <input name="q" defaultValue={searchParams.q} placeholder="이름 · 이메일 · 닉네임 검색" aria-label="회원 검색"/>
+        <button>검색</button>
+        {query && <Link href={"/admin/members?tab="+tab}>초기화</Link>}
+      </form>
       {/* 회원 목록 */}
       {filtered.length === 0 ? (
         <Card><EmptyState title="해당 회원이 없습니다" /></Card>
@@ -175,9 +181,6 @@ export default async function AdminMembersPage({
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-gray-600">
                       {ROLE_LABELS[m.role]}
-                      {m.advertiser_type && (
-                        <span className="ml-1 text-xs text-gray-400">· {ADVERTISER_TYPE_LABELS[m.advertiser_type]}</span>
-                      )}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-500">{m.referral_code}</td>
                     <td className="px-4 py-3 text-gray-500">{nameOf(db, m.referred_by_user_id) || "-"}</td>

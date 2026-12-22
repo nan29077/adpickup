@@ -16,7 +16,6 @@ const BANNER_PRESETS = [
 
 export const MARGIN_IMAGE_SLOTS = [
   { id: "home-margin", label: "홈 이용 가이드", original: "/images/site-presets/banner-first-shoot.jpg" },
-  { id: "advertiser-margin", label: "광고주 센터 배너", original: "/images/site-presets/banner-creative-team.jpg" },
 ] as const;
 
 export const BANNER_IMAGE_SLOTS = [

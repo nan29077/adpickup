@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { Card, PageHeader, StatusBadge, EmptyState, Badge, Input } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
 import { formatKRW } from "@/lib/money";
-import { nameOf } from "@/lib/queries";
+import { creatorDeployPayout, creatorVideoPayout, nameOf } from "@/lib/queries";
 import { PLATFORM_LABELS } from "@/lib/schema";
 import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
 import {
@@ -77,7 +77,7 @@ export default async function AdminCampaignsPage({
     if (tab === "active" && !isCampaignActive(c)) return false;
     if (tab === "closed" && !CLOSED.includes(c.status)) return false;
     if (q) {
-      const hay = `${c.title} ${c.brand_name ?? ""} ${ownerName(db, c)}`.toLowerCase();
+      const hay = `${c.title} ${c.brand_name ?? ""} ${ownerName(db, c)} ${CAMPAIGN_TYPE_LABELS[c.campaign_type]} ${c.platforms.join(" ")}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -91,7 +91,8 @@ export default async function AdminCampaignsPage({
 
   return (
     <div className="space-y-4">
-      <PageHeader title="광고 캠페인 승인/노출 관리" description="캠페인 검토, 참여자/증빙 승인, 완료(정산) 처리" />
+      <PageHeader title="일거리 관리" description="회원 신청을 확인하고 작업물을 검수하세요. 승인 시 등록 당시의 단가로 적립됩니다."
+        action={<Link href="/admin/campaigns/new" className="ops-add">＋ 일거리 등록</Link>} />
       {notice && (
         <div className={`rounded-xl px-4 py-3 text-sm font-medium ${noticeIsError ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>
           {notice}
@@ -113,7 +114,7 @@ export default async function AdminCampaignsPage({
         <form action="/admin/campaigns" className="flex w-full gap-2 sm:w-auto">
           <input type="hidden" name="tab" value={tab} />
           <label htmlFor="campaign-search" className="sr-only">캠페인 검색</label>
-          <input id="campaign-search" name="q" defaultValue={searchParams?.q ?? ""} placeholder="캠페인명·브랜드·광고주 검색" className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm sm:w-64" />
+          <input id="campaign-search" name="q" defaultValue={searchParams?.q ?? ""} placeholder="제목 · 채널 · 브랜드 검색" className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm sm:w-64" />
           <button type="submit" className="whitespace-nowrap rounded-xl bg-gray-900 px-4 text-sm font-semibold text-white">검색</button>
         </form>
       </div>
@@ -127,6 +128,7 @@ export default async function AdminCampaignsPage({
           const pts = (db.campaign_participations ?? []).filter((x) => x.campaign_id === c.id);
           return (
             <Card key={c.id}>
+              <div id={"job-"+c.id}/>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -135,7 +137,7 @@ export default async function AdminCampaignsPage({
                     {isCampaignActive(c) && isPastDeadline(c.end_date) && <Badge tone="yellow">마감됨</Badge>}
                   </div>
                   <p className="mt-1 text-sm text-gray-500">
-                    {ownerName(db, c)} · {CAMPAIGN_TYPE_LABELS[c.campaign_type]}
+                    {c.brand_name || "셀러클립"} · {CAMPAIGN_TYPE_LABELS[c.campaign_type]}
                     {c.platforms.length > 0 && <> · {c.platforms.map((pl) => PLATFORM_LABELS[pl]).join(", ")}</>}
                     {c.distribution_count > 0 && <> · 배포 {c.distribution_count}건</>}
                     {c.platform_distributions && Object.keys(c.platform_distributions).length > 0 && (
@@ -149,8 +151,10 @@ export default async function AdminCampaignsPage({
                   </p>
                 </div>
                 <div className="text-right">
-                  <div className="text-sm text-gray-500">집행 금액</div>
-                  <div className="text-lg font-bold text-brand-purple">{formatKRW(c.total_cost)}</div>
+                  <div className="text-sm text-gray-500">{c.point_spent ? "집행 금액" : "예상 지급액"}</div>
+                  <div className="text-lg font-bold text-brand-purple">{formatKRW(c.total_cost || (c.creator_rate_snapshot || c.point_spent ? 0 :
+                    creatorDeployPayout(db, c.platforms, c) * c.distribution_count +
+                    creatorVideoPayout(db, c.video_duration_tier, c) * (c.video_production_count ?? 0)))}</div>
                 </div>
               </div>
 
@@ -162,7 +166,7 @@ export default async function AdminCampaignsPage({
                     승인 및 노출
                   </button>
                   <button name="decision" value="reject" className="rounded-xl bg-red-500 px-4 py-2 text-sm font-semibold text-white">
-                    반려 (포인트 환불)
+                    반려
                   </button>
                 </form>
               )}
@@ -272,14 +276,15 @@ export default async function AdminCampaignsPage({
                           </a>
                         )}
                         {(pt.status === "deploy_submitted" || pt.status === "video_submitted") && (
-                          <div className="flex gap-1 mt-2">
+                          <div className="flex flex-wrap gap-2 mt-2">
                             <form action={reviewParticipationAction}>
                               <input type="hidden" name="participation_id" value={pt.id} />
                               <input type="hidden" name="expected_status" value={pt.status} />
                               <input type="hidden" name="decision" value="approve" />
-                              <SubmitButton size="sm">승인</SubmitButton>
+                              <SubmitButton size="sm">승인 및 수익 지급</SubmitButton>
                             </form>
-                            <form action={reviewParticipationAction}>
+                            <form className="flex flex-wrap gap-2" action={reviewParticipationAction}>
+                              <input type="text" name="reason" maxLength={500} aria-label="수정 요청 사유" placeholder="수정 요청 사유" />
                               <input type="hidden" name="participation_id" value={pt.id} />
                               <input type="hidden" name="expected_status" value={pt.status} />
                               <input type="hidden" name="decision" value="reject" />
@@ -331,7 +336,7 @@ export default async function AdminCampaignsPage({
                     <div className="mt-2 flex flex-wrap gap-2">
                       <form action={completeCampaignAction}>
                         <input type="hidden" name="id" value={c.id} />
-                        <SubmitButton size="sm" variant="secondary" confirmMessage={`캠페인을 완료 처리할까요?\n집행 ${formatKRW(consumed)} · 미집행분 ${formatKRW(Math.max(0, c.point_spent - consumed))}은 광고주에게 환불됩니다.${openNote}`}>캠페인 완료(정산) 처리</SubmitButton>
+                        <SubmitButton size="sm" variant="secondary" confirmMessage={`캠페인을 완료 처리할까요?\n집행 ${formatKRW(consumed)} · 미집행분 ${formatKRW(Math.max(0, c.point_spent - consumed))}은 기존 결제 계정에 반환됩니다.${openNote}`}>캠페인 완료(정산) 처리</SubmitButton>
                       </form>
                       {prog.completedVideos + prog.completedDeploys === 0 && prog.pendingReview === 0 && (
                         <form action={adminCancelCampaignAction}>
@@ -343,7 +348,7 @@ export default async function AdminCampaignsPage({
                     </>
                     ) : (
                       <>
-                        <div className="mt-1 text-xs text-gray-500">포인트 결제가 없는 캠페인이라 정산·환불할 금액이 없습니다.{c.end_date ? "" : " 모집 종료일이 없어 자동 종료되지 않으니 필요하면 직접 종료하세요."}</div>
+                        <p className="mt-1 text-xs text-gray-500">승인된 작업의 수익은 회원 지갑에 개별 적립됩니다.</p>
                         <form action={completeCampaignAction} className="mt-2">
                           <input type="hidden" name="id" value={c.id} />
                           <SubmitButton size="sm" variant="outline" confirmMessage={`캠페인을 종료할까요?${openNote}`}>캠페인 종료</SubmitButton>

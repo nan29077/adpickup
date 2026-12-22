@@ -8,6 +8,6 @@ export function roleHome(role: Role): string {
     case "creator":
       return "/creator";
     case "advertiser":
-      return "/advertiser";
+      return "/login";
   }
 }

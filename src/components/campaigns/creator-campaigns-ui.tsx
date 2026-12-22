@@ -27,6 +27,7 @@ import { formatDate } from "@/lib/date";
 // ─── 타입 ──────────────────────────────────────────────────────────────────
 
 interface Props {
+  initialWork?: string;
   campaigns: AdCampaign[];
   myParticipations: CampaignParticipation[];
   initialComments: Record<string, CampaignComment[]>;
@@ -59,7 +60,7 @@ interface AvailableEntry {
 
 // ─── 상수 ──────────────────────────────────────────────────────────────────
 
-const STEPS = ["참여 신청", "영상 제출", "영상 승인", "배포 완료"] as const;
+const STEPS = ["참여 신청", "작업 진행", "제출 · 검수", "승인 완료"] as const;
 
 function participationStep(status: CampaignParticipation["status"]): number {
   switch (status) {
@@ -96,10 +97,10 @@ function statusLabel(status: CampaignParticipation["status"]): string {
 
 function statusGuidance(status: CampaignParticipation["status"]): string {
   switch (status) {
-    case "applied": return "광고주 선발 심사 중입니다";
+    case "applied": return "운영자 선발 심사 중입니다";
     case "accepted": return "선발 완료! 아래 버튼으로 작업물을 제출해주세요";
     case "video_submitted":
-    case "deploy_submitted": return "제출 완료. 광고주 검토 중입니다";
+    case "deploy_submitted": return "제출 완료. 운영자 검토 중입니다";
     case "video_approved":
     case "deploy_approved": return "승인 완료! 수익이 지급됩니다";
     case "video_rejected":
@@ -194,7 +195,7 @@ function SubmissionCommentForm({
         type="text"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="광고주에게 답글 달기..."
+        placeholder="운영자에게 답글 달기..."
         className="flex-1 rounded-xl border border-amber-200 bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
         disabled={isPending}
       />
@@ -288,6 +289,7 @@ export function CreatorCampaignsUI({
   mySubmissions = [],
   initialSubmissionComments = {},
   profileMap = {},
+  initialWork,
   expectedRewards = {},
   distributionInfo = {},
   myAssignedVideos = {},
@@ -357,6 +359,7 @@ export function CreatorCampaignsUI({
 
   // ─── 가상 available 엔트리 계산 ─────────────────────────────────────────
 
+  const [work, setWork] = useState(initialWork === "short" ? "숏폼 배포" : initialWork === "blog" ? "블로그 배포" : initialWork === "instagram" ? "Instagram 배포" : "전체");
   const availableEntries: AvailableEntry[] = [];
   for (const c of campaigns) {
     if (!["recruiting", "published", "in_progress", "active", "submitted"].includes(c.status)) continue;
@@ -391,6 +394,16 @@ export function CreatorCampaignsUI({
   const myParticipationItems = participations
     .map((p) => ({ participation: p, campaign: campaigns.find((c) => c.id === p.campaign_id) }))
     .filter((item): item is { participation: CampaignParticipation; campaign: AdCampaign } => item.campaign != null);
+
+  const workOptions = ["전체", "블로그 배포", "Instagram 배포", "영상 제작", "숏폼 배포"];
+  const visibleEntries = availableEntries.filter(({campaign, participationType}) => {
+    if (tab === "favorites" && !favorites.has(campaign.id)) return false;
+    if (work === "블로그 배포") return campaign.campaign_type === "blog_post";
+    if (work === "Instagram 배포") return participationType === "deploy" && campaign.platforms.includes("instagram");
+    if (work === "영상 제작") return participationType === "video_production";
+    if (work === "숏폼 배포") return participationType === "deploy" && !["blog_post", "instagram_post"].includes(campaign.campaign_type);
+    return true;
+  });
 
   // ─── 현재 선택된 캠페인 / 참여 ──────────────────────────────────────────
 
@@ -736,10 +749,10 @@ export function CreatorCampaignsUI({
               )}
             </div>
 
-            {/* 광고주 등록 캠페인 상세 — 영상 제작·배포에 필요한 모든 정보 */}
+            {/* 운영자 등록 캠페인 상세 — 영상 제작·배포에 필요한 모든 정보 */}
             <div className="rounded-xl border border-gray-200">
               <div className="border-b border-gray-100 px-4 py-2.5 text-sm font-bold text-gray-800">
-                광고주 캠페인 상세 정보
+                운영자 캠페인 상세 정보
               </div>
               <div className="space-y-4 px-4 py-3 text-sm">
                 <div className="space-y-1.5">
@@ -801,11 +814,11 @@ export function CreatorCampaignsUI({
                   c.brief_target_audience || c.brief_key_messages || c.brief_avoid || c.brief_hashtags ||
                   c.brief_youtube_category || c.brief_instagram_category || c.brief_tiktok_category || c.brief_facebook_category) && (
                   <div className="space-y-1.5 rounded-xl bg-purple-50 p-3">
-                    <div className="text-xs font-bold text-purple-700">영상 제작 브리프</div>
+                    <div className="text-xs font-bold text-purple-700">콘텐츠 가이드</div>
                     <DetailRow label="제품/서비스명" value={c.brief_product_name} />
                     <DetailRow label="상세 설명" value={c.brief_product_detail} />
                     <DetailRow label="톤앤매너" value={c.brief_tone} />
-                    <DetailRow label="영상 스타일" value={c.brief_style} />
+                    <DetailRow label="콘텐츠 형식" value={c.brief_style} />
                     <DetailRow label="타겟 소비자층" value={c.brief_target_audience} />
                     <DetailRow label="핵심 메시지" value={c.brief_key_messages} />
                     <DetailRow label="금지 사항" value={c.brief_avoid ? <span className="text-red-600">{c.brief_avoid}</span> : undefined} />
@@ -1006,7 +1019,7 @@ export function CreatorCampaignsUI({
                 )}
                 <input
                   type="url"
-                  placeholder="SNS 게시물 URL (배포 링크)"
+                  placeholder={c.campaign_type === "blog_post" ? "인증한 블로그의 공개 글 주소" : c.campaign_type === "instagram_post" ? "https://www.instagram.com/p/..." : "SNS 게시물 URL (배포 링크)"}
                   value={deployLink}
                   onChange={(e) => setDeployLink(e.target.value)}
                   className={[
@@ -1086,7 +1099,7 @@ export function CreatorCampaignsUI({
             {participation && (
               <div>
                 <div className="flex items-center gap-2 mb-3">
-                  <div className="text-sm font-semibold text-gray-700">광고주와 채팅</div>
+                  <div className="text-sm font-semibold text-gray-700">운영자와 채팅</div>
                   {myDMs.filter((m) => !m.read && m.from_role !== "creator").length > 0 && (
                     <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-white text-[10px] font-bold">
                       {myDMs.filter((m) => !m.read && m.from_role !== "creator").length}
@@ -1136,12 +1149,16 @@ export function CreatorCampaignsUI({
         ))}
       </div>
 
+      {tab !== "my" && <div className="mb-5 flex flex-wrap gap-2" aria-label="일거리 선택">
+        {workOptions.map(name => <button key={name} type="button" aria-pressed={work === name} onClick={() => setWork(name)}
+          className={`rounded-full px-4 py-2 text-sm font-semibold ${work === name ? "bg-brand-purple text-white" : "border bg-white text-gray-600"}`}>{name}</button>)}
+      </div>}
       {/* 모달 */}
       {Modal()}
 
       {/* 탭 콘텐츠 */}
       {tab !== "my" ? (
-        (tab === "favorites" ? availableEntries.filter((entry) => favorites.has(entry.campaign.id)) : availableEntries).length === 0 ? (
+        visibleEntries.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-gray-200 py-14 text-center">
             <p className="font-semibold text-gray-400">참여 가능한 캠페인이 없습니다</p>
             <p className="mt-1 text-sm text-gray-400">{tab === "favorites" ? "관심 캠페인으로 저장한 모집 중 캠페인이 없습니다." : "현재 모집 중인 캠페인이 없습니다. 새 캠페인이 열리면 알림으로 알려드려요."}</p>
@@ -1154,7 +1171,7 @@ export function CreatorCampaignsUI({
           </div>
         ) : (
           <div className="space-y-4">
-            {(tab === "favorites" ? availableEntries.filter((entry) => favorites.has(entry.campaign.id)) : availableEntries).map((entry) => (
+            {visibleEntries.map((entry) => (
               <AvailableCampaignCard
                 key={`${entry.campaign.id}-${entry.participationType}`}
                 entry={entry}

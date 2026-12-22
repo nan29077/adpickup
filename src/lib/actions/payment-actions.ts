@@ -1,5 +1,7 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+import { activeDeposit, isPaymentMethod, previewVoucher } from "../payment/methods";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb, tx } from "../db";
@@ -12,25 +14,44 @@ import { notifyAdmins } from "../campaign-workflow";
 
 const now = () => new Date().toISOString();
 
+// 테스트 식별자는 실제 계좌 형식과 구별한다. 발급만으로 결제 효과를 적용하지 않는다.
+export async function issueDepositAction(fd:FormData):Promise<void> {
+  if (!paymentProviderReady() || process.env.NODE_ENV !== "development") return;
+  const user = await getCurrentUser();
+  if (user?.role !== "creator" || user.status !== "active") return;
+  const id=String(fd.get("payment_id") || "");
+  tx(db=>{
+    const p=db.payments.find(row=>row.id===id && row.user_id===user.id);
+    if (!p || p.provider!=="mock" || p.status!=="pending" || p.payment_type==="point_charge" || activeDeposit(p) ||
+      p.metadata_json.provider_payment_id_pending || Number(p.metadata_json.confirm_lock_at)>Date.now()-600000) return;
+    p.method="virtual_account";
+    p.deposit={reference:"TEST-"+randomUUID().slice(0,8).toUpperCase(),expiresAt:new Date(Date.now()+24*3600000).toISOString()};
+    audit(db,{actorId:user.id,action:"preview_deposit_issued",targetTable:"payments",targetId:p.id});
+  });
+  revalidatePath("/", "layout");
+}
+
 /**
- * Mock 결제 승인/실패 처리 (요구사항 13).
+ * 개발 전용 결제 시뮬레이션.
  * 결제 성공 시 payments.status=paid 로 바꾸고 비즈니스 효과를 적용한다.
  * 동일 결제 중복 처리 방지를 위해 pending 상태에서만 동작한다.
  */
 export async function confirmPaymentAction(formData: FormData): Promise<void> {
   const paymentId = String(formData.get("payment_id") || "");
+  const method = String(formData.get("method") || "");
+  if (!isPaymentMethod(method) || process.env.NODE_ENV !== "development") return;
   const forceFail = formData.get("force_fail") === "1";
 
   const user = await getCurrentUser();
-  if (!user) return;
+  if (user?.role !== "creator" || user.status !== "active") return;
   // 운영 환경에서 PG가 연동되지 않았으면 결제를 시도하지 않는다 (Mock은 항상 실패 → '결제 실패' 기록만 쌓이는 문제)
   if (!paymentProviderReady()) return;
 
   const db0 = getDb();
   const payment0 = db0.payments.find((p) => p.id === paymentId);
   if (!payment0) return;
-  // 본인 결제만 처리 (관리자 제외)
-  if (payment0.user_id !== user.id && user.role !== "admin") return;
+  if (payment0.user_id !== user.id || payment0.provider !== "mock" || payment0.payment_type === "point_charge") return;
+  if (method==="gift_certificate" && formData.get("voucher")!==previewVoucher(paymentId)) return;
   if (payment0.status !== "pending") return;
 
   // 크레딧 충전: AI 숏츠 스위치가 꺼졌거나(또는 대상이 아니거나) AI 준비가 안 됐으면 실제 결제 승인 전에 취소한다
@@ -69,8 +90,17 @@ export async function confirmPaymentAction(formData: FormData): Promise<void> {
   const claimed = tx((db) => {
     const payment = db.payments.find((p) => p.id === paymentId);
     if (!payment || payment.status !== "pending") return false;
+    if (payment.user_id !== user.id || payment.provider !== "mock" || payment.amount !== payment0.amount) return false;
+    const deposit = activeDeposit(payment);
+    if (payment.metadata_json.provider_payment_id_pending) {
+      if (payment.method !== method) return false;
+    } else if (method === "virtual_account") {
+      if (!deposit || deposit.reference !== formData.get("reference")) return false;
+    } else if (deposit) return false;
     const lockAt = Number(payment.metadata_json?.confirm_lock_at ?? 0);
     if (lockAt && Date.now() - lockAt < 10 * 60 * 1000) return false;
+    payment.method = method;
+    if (method === "gift_certificate") delete payment.deposit;
     payment.metadata_json = { ...payment.metadata_json, confirm_lock_at: Date.now(), confirm_lock: lockToken };
     return true;
   });
@@ -83,7 +113,7 @@ export async function confirmPaymentAction(formData: FormData): Promise<void> {
   const approvedBefore = typeof payment0.metadata_json?.provider_payment_id_pending === "string" ? String(payment0.metadata_json.provider_payment_id_pending) : "";
   try {
     result = approvedBefore ? { providerPaymentId: approvedBefore, success: true } : await provider.confirm(
-      { paymentId, amount: payment0.amount, orderName: payment0.payment_type },
+      { method, paymentId, amount: payment0.amount, orderName: payment0.payment_type },
       { forceFail }
     );
   } catch (error) {
@@ -135,7 +165,7 @@ export async function confirmPaymentAction(formData: FormData): Promise<void> {
       action: payment.status === "paid" ? "payment_paid" : "payment_confirmed_but_cancelled",
       targetTable: "payments",
       targetId: payment.id,
-      after: { type: payment.payment_type, amount: payment.amount, status: payment.status },
+      after: { method, type: payment.payment_type, amount: payment.amount, status: payment.status },
     });
   });
   } catch (error) {

@@ -12,6 +12,28 @@ import "@/app/sellerclip.css";
 import "./revenue-guide.css";
 
 const guides = {
+  blog: {
+    title:"블로그 배포", heading:"사진과 글로 나만의 사용기를 남겨 보세요",
+    description:"방문 후기부터 제품 리뷰까지, 내 블로그에 어울리는 주제를 찾아보세요. 영상 없이 사진과 글로 참여할 수 있습니다.",
+    photo:"margin-daylight-loft", path:"/creator/campaigns?work=blog",
+    steps:[
+      ["블로그 등록","내 SNS 계정에서 블로그를 고르고 블로그 홈 주소를 등록하세요. 운영자가 채널을 확인하면 신청할 수 있어요."],
+      ["글과 사진 준비","브랜드의 키워드, 사진 수, 필수 문구를 확인하세요. 광고임을 밝히고 직접 경험한 내용을 내 말로 풀어내세요."],
+      ["공개 글 주소 제출","블로그 홈 대신 공개된 글의 고유 주소를 제출하세요. 운영자 승인 후 수익 내역에서 지급액을 확인하세요."],
+    ],
+    note:"승인된 게시물 1건 기준입니다. 모집 공고에서 게시 유지 기간과 등록 당시의 단가를 확인하세요.",
+  },
+  instagram: {
+    title:"Instagram 배포", heading:"내 피드에 어울리는 브랜드를 만나세요",
+    description:"사진과 글을 담은 피드부터 짧은 릴스까지, 채널 분위기와 제작 방식에 맞는 배포 일거리를 선택하세요.",
+    photo:"margin-product-shoot", path:"/creator/campaigns?work=instagram",
+    steps:[
+      ["계정 인증","내 SNS 계정에서 Instagram 프로필을 등록하세요. 활동 중인 계정의 인증을 마친 뒤 배포에 신청하세요."],
+      ["피드 또는 릴스 게시","피드 캠페인은 사진과 소개 글을, 릴스 캠페인은 배정된 영상을 게시하세요. 광고 표시와 태그를 확인하세요."],
+      ["게시물 링크로 인증","게시물의 링크 복사 기능으로 주소를 제출하세요. 검수가 끝나면 캠페인 수익에서 결과를 확인할 수 있어요."],
+    ],
+    note:"피드와 릴스는 Instagram의 채널 단가를 적용합니다. 각 캠페인 등록 시점의 단가가 우선합니다.",
+  },
   "ai-video": {
     title:"숏폼 영상 제작", heading:"한 편의 영상으로 제품의 매력을 전하세요",
     description:"브랜드의 요청을 읽고 촬영과 편집으로 나만의 이야기를 만드세요. AI 숏츠 기능이 열려 있다면 대본과 장면 제작에도 활용할 수 있어요.",
@@ -24,7 +46,7 @@ const guides = {
     note:"등록 시점에 확정한 캠페인 단가를 우선 적용합니다. AI 음성·이미지 등 유료 기능은 사용 전에 필요한 크레딧을 확인하세요.",
   },
   "distribution": {
-    title:"SNS 배포", heading:"내 채널과 어울리는 브랜드를 소개하세요",
+    title:"숏폼 배포", heading:"내 채널과 어울리는 브랜드를 소개하세요",
     description:"캠페인에 준비된 숏폼을 인증한 채널에 게시하고 링크를 제출하세요. 채널과 작업에 따라 배포 단가가 달라집니다.",
     photo:"banner-mobile-studio", path:"/creator/campaigns",
     steps:[
@@ -67,7 +89,9 @@ export async function RevenueGuide({slug}: {slug:keyof typeof guides}) {
   const payout = settings.referral_system_enabled && fee ? creatorReferralReward(settings) : 0;
   const rows = {
     "ai-video":settings.video_pricing_tiers.filter(t => t.amount>0).map(t => [t.label, won(t.amount)+"원"]),
-    distribution:settings.distribution_rates.map(t => [t.label, won(t.creator_payout)+"원"]),
+    blog:settings.distribution_rates.filter(t => t.platform==="blog").map(t => [t.label,won(t.creator_payout)+"원"]),
+    instagram:settings.distribution_rates.filter(t => t.platform==="instagram").map(t => [t.label,won(t.creator_payout)+"원"]),
+    distribution:settings.distribution_rates.filter(t => t.platform!=="blog").map(t => [t.label, won(t.creator_payout)+"원"]),
     "shorts-commerce":[["기본 판매 수수료율", (settings.shorts_commerce_default_commission_rate ?? 10)+"%"]],
     referral:[["추천 결제 1건",payout ? won(payout)+"원" : "지급 안 함"]],
   }[slug];
@@ -98,7 +122,7 @@ export async function RevenueGuide({slug}: {slug:keyof typeof guides}) {
           <dl>{rows.map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           <p>{guide.note}</p>
           <p>{fee ? `프로회원 가입비는 ${won(fee)}원이며 수익은 보장되지 않습니다.` : "현재 크리에이터 가입비는 없습니다."}</p>
-          <Link className="text-link" href="/#campaigns">모집 중인 캠페인 <ChevronRight size={16}/></Link>
+          <Link className="text-link" href={slug==="blog" || slug==="instagram" ? "/?work=" + slug + "#campaigns" : "/#campaigns"}>모집 중인 캠페인 <ChevronRight size={16}/></Link>
         </aside>
       </section>
     </main>

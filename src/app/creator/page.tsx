@@ -34,7 +34,9 @@ export default async function CreatorDashboard() {
     pending_balance: 0, available_balance: 0, paid_balance: 0,
   };
 
-  const myApplications = db.campaign_applications.filter((a) => a.creator_id === user.id);
+  const jobs = db.campaign_participations.filter((p) => p.creator_id === user.id);
+  const legacy = db.campaign_applications.filter((a) => a.creator_id === user.id && !jobs.some((p) => p.campaign_id === a.campaign_id));
+  const myApplications = [...jobs, ...legacy];
   const mySocials     = db.social_accounts.filter((s) => s.creator_id === user.id);
   const myPayouts     = db.payout_requests.filter((r) => r.user_id === user.id);
 
@@ -47,12 +49,12 @@ export default async function CreatorDashboard() {
   // 캠페인 상태 분류
   const campaignStats = {
     applied:  myApplications.filter((a) => a.status === "applied").length,
-    approved: myApplications.filter((a) => a.status === "approved").length,
+    approved: myApplications.filter((a) => !["applied", "application_rejected", "cancelled", "rejected", "completed"].includes(a.status)).length,
   };
 
-  // 배포 완료 건수 & 수익
-  const deliveries = db.campaign_deliveries.filter((d) => d.creator_id === user.id);
-  const deliveryEarnings = deliveries.reduce((sum, d) => sum + d.reward_amount, 0);
+  const jobEarnings = db.wallet_transactions
+    .filter((t) => t.user_id === user.id && t.type === "campaign_reward" && t.status !== "cancelled")
+    .reduce((sum, t) => sum + t.amount, 0);
 
   // 추천인 제도
   const referredCount   = db.referral_relations.filter(
@@ -123,35 +125,39 @@ export default async function CreatorDashboard() {
         <StatCard label="지급 대기 수익" value={formatKRW(w.pending_balance)} accent="yellow" />
         <StatCard label="지급 가능 수익" value={formatKRW(w.available_balance)} accent="purple" />
         <StatCard label="지급 완료" value={formatKRW(w.paid_balance)} accent="gray" />
-        <StatCard label="참여 캠페인" value={`${myApplications.length}건`} accent="pink" />
+        <StatCard label="참여한 일거리" value={`${new Set(myApplications.map(a => a.campaign_id)).size}건`} accent="pink" />
       </div>
 
-      {/* 캠페인 현황 */}
+      {/* 일거리 현황 */}
       <div>
         {/* 캠페인 & 배포 */}
         <Card>
           <div className="mb-4 flex items-center justify-between">
             <h3 className="flex items-center gap-2 font-bold text-gray-900">
               <IconMegaphone size={15} className="text-brand-pink" />
-              캠페인 현황
+              일거리 현황
             </h3>
             <LinkButton href="/creator/campaigns" size="sm" variant="ghost">전체 보기</LinkButton>
           </div>
           <div className="space-y-3">
             <div className="flex items-center justify-between rounded-xl bg-purple-50 px-4 py-3">
-              <span className="text-sm text-purple-700">신청중 캠페인</span>
+              <span className="text-sm text-purple-700">선발 대기</span>
               <span className="font-extrabold text-purple-700">{campaignStats.applied}건</span>
             </div>
             <div className="flex items-center justify-between rounded-xl bg-green-50 px-4 py-3">
-              <span className="text-sm text-green-700">승인된 캠페인</span>
+              <span className="text-sm text-green-700">진행 중 · 검수 대기</span>
               <span className="font-extrabold text-green-700">{campaignStats.approved}건</span>
             </div>
             <div className="flex items-center justify-between rounded-xl bg-blue-50 px-4 py-3">
-              <span className="text-sm text-blue-700">완료 배포 수익</span>
-              <span className="font-extrabold text-blue-700">{formatKRW(deliveryEarnings)}</span>
+              <span className="text-sm text-blue-700">누적 제작·배포 수익</span>
+              <span className="font-extrabold text-blue-700">{formatKRW(jobEarnings)}</span>
             </div>
           </div>
-          <LinkButton href="/creator/campaigns" size="sm" variant="outline" className="mt-4 w-full">캠페인 둘러보기</LinkButton>
+          <div className="mt-4 grid gap-2 sm:grid-cols-3">
+            <LinkButton href="/creator/campaigns?work=short" size="sm" variant="outline">숏폼 배포</LinkButton>
+            <LinkButton href="/creator/campaigns?work=blog" size="sm" variant="outline">블로그 배포</LinkButton>
+            <LinkButton href="/creator/campaigns?work=instagram" size="sm" variant="outline">Instagram 배포</LinkButton>
+          </div>
         </Card>
       </div>
 
@@ -207,10 +213,11 @@ export default async function CreatorDashboard() {
                   youtube: "bg-red-50 text-red-600 border-red-100",
                   instagram: "bg-pink-50 text-pink-600 border-pink-100",
                   tiktok: "bg-gray-50 text-gray-700 border-gray-200",
+                  blog: "bg-emerald-50 text-emerald-700 border-emerald-200",
                   facebook: "bg-blue-50 text-blue-700 border-blue-200",
                 };
                 const platformLabels: Record<string, string> = {
-                  youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook",
+                  youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook", blog: "블로그",
                 };
                 return (
                   <div key={s.id} className="flex items-center gap-3">

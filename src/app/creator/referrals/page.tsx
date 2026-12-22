@@ -34,6 +34,7 @@ export default async function CreatorReferralsPage() {
   const user = await requireRole("creator");
   const db = getDb();
 
+  const myMentor = db.profiles.find(p=>p.id===user.referred_by_user_id);
   const referralEnabled = db.settings.referral_system_enabled;
 
   // 내 추천 코드로 가입한 사람 목록 (signup 타입만)
@@ -84,6 +85,7 @@ export default async function CreatorReferralsPage() {
         description="내 추천 코드로 가입한 멘티의 가입비 결제 여부와 수당 현황입니다."
       />
 
+      {myMentor && <Card><span className="mr-3 text-sm text-gray-500">나의 멘토</span><strong>{myMentor.role==="admin" ? "셀러클립 운영팀" : myMentor.nickname || myMentor.name}</strong></Card>}
       {!mentor && (
         <Card className="border-amber-200 bg-amber-50">
           <div className="flex flex-wrap items-center justify-between gap-3">

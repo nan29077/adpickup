@@ -21,12 +21,16 @@ export default async function CreatorPointsPage() {
     .filter((t) => t.user_id === user.id && t.type === "campaign_reward")
     .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 
-  const totalEarned = campaignTxs.reduce((sum, t) => sum + (t.amount > 0 ? t.amount : 0), 0);
+  const totalEarned = campaignTxs.reduce((sum, t) => sum + (t.status === "cancelled" ? 0 : t.amount), 0);
 
   // 캠페인 제목 조회용 맵
   const campaignMap: Record<string, string> = {};
   for (const c of db.ad_campaigns) {
     campaignMap[c.id] = c.title;
+  }
+
+  for (const job of [...db.campaign_participations, ...db.campaign_deliveries]) {
+    campaignMap[job.id] = campaignMap[job.campaign_id];
   }
 
   return (
@@ -68,7 +72,7 @@ export default async function CreatorPointsPage() {
                 return (
                   <tr key={t.id}>
                     <Td className="text-sm text-gray-700">
-                      {t.memo ?? (campaignTitle ?? "-")}
+                      {campaignTitle ?? t.memo ?? "-"}
                     </Td>
                     <Td className="font-semibold text-green-600">
                       +{formatKRW(t.amount)}

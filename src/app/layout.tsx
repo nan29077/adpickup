@@ -6,10 +6,10 @@ import { KeepFormValues } from "@/components/keep-form-values";
 export const dynamic = "force-dynamic";
 
 const SITE_NAME = "셀러클립";
-const SITE_TITLE = "셀러클립 SellerClip | 숏폼 캠페인 플랫폼";
+const SITE_TITLE = "셀러클립 SellerClip | 크리에이터 캠페인 플랫폼";
 const SITE_DESCRIPTION =
-  "브랜드와 크리에이터가 만나는 숏폼 캠페인 플랫폼. 콘텐츠 제작부터 채널 배포와 쇼츠 커머스까지 셀러클립에서 시작하세요.";
-const SHARE_TITLE = `브랜드와 크리에이터를 잇는 숏폼 캠페인 | ${SITE_NAME}`;
+  "일거리와 크리에이터가 만나는 캠페인 플랫폼. 블로그와 Instagram 배포부터 숏폼 제작, 쇼츠 커머스까지 셀러클립에서 시작하세요.";
+const SHARE_TITLE = `일거리와 크리에이터를 잇는 숏폼 캠페인 | ${SITE_NAME}`;
 const SHARE_DESCRIPTION = "AI로 영상을 만들고, 숏폼 캠페인과 쇼츠 커머스에 참여해 보세요.";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description: SITE_DESCRIPTION,
     applicationName: SITE_NAME,
-    keywords: ["셀러클립", "AI 영상", "숏폼 배포", "쇼츠 커머스", "크리에이터", "SellerClip"],
+    keywords: ["셀러클립", "블로그 배포", "Instagram 배포", "AI 영상", "숏폼 배포", "쇼츠 커머스", "크리에이터", "SellerClip"],
     formatDetection: { telephone: false },
     icons: {
       icon: [

@@ -6,9 +6,9 @@ import { useEffect, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, Heart, Instagram, Pause, Play, Bookmark, Megaphone } from "lucide-react";
 
 const slides = [
-  { title: "나의 숏폼이", accent: "수익이 되는 순간", line1: "마음에 드는 브랜드 캠페인에 참여하고", line2: "영상 제작부터 SNS 배포까지 수익을 만들어 보세요.", button: "캠페인 둘러보기", href: "#campaigns" },
+  { title: "나의 콘텐츠가", accent: "수익이 되는 순간", line1: "블로그와 Instagram 배포부터 숏폼 제작까지,", line2: "내 채널과 잘 맞는 브랜드를 만나보세요.", button: "캠페인 둘러보기", href: "#campaigns" },
   { title: "일상 속 아이디어를", accent: "한 편의 숏폼으로", line1: "처음 만드는 영상도 차근차근.", line2: "기획부터 제작까지 셀러클립의 활용법을 알아보세요.", button: "제작 가이드 보기", href: "/revenue/ai-video" },
-  { title: "내 브랜드를 알릴", accent: "크리에이터 찾기", line1: "캠페인 하나로 여러 SNS 채널에 도달하세요.", line2: "영상 제작 의뢰부터 배포 확인까지 한곳에서 관리해요.", button: "광고주 센터 보기", href: "/for-advertisers" },
+  { title: "블로그 글 한 편,", accent: "피드 속 사진 한 장", line1: "내가 평소에 쓰던 방식으로 시작하세요.", line2: "사진과 글로 참여하는 배포 일거리를 만나보세요.", button: "블로그 배포 보기", href: "/revenue/blog" },
 ];
 
 function SocialIcons() {
@@ -45,14 +45,14 @@ export function ClipHero({ images, dashboard }: { images: string[]; dashboard: s
     <div className="wrap hero-grid">
       <div className="hero-copy" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
         <div className="hero-text" key={page} aria-live={playing ? "off" : "polite"}>
-          <p className="eyebrow"><span className="sparkle" aria-hidden />숏폼 캠페인 플랫폼</p>
+          <p className="eyebrow"><span className="sparkle" aria-hidden />크리에이터 캠페인 플랫폼</p>
           <h1>{slide.title}<br/><em>{slide.accent}</em></h1>
           <p className="hero-summary">{slide.line1}<br/>{slide.line2}</p>
         </div>
         <div className="hero-actions">
           <Link className="clip-button primary" href={slide.href}>{slide.button}<ArrowRight size={19}/></Link>
-          <Link className="clip-button secondary" href={dashboard || (page === 2 ? "/signup?role=advertiser" : "/for-advertisers")}>
-            <Megaphone size={18}/>{dashboard ? "내 대시보드" : page === 2 ? "광고주 가입" : "광고주 시작하기"}
+          <Link className="clip-button secondary" href={dashboard || (page === 2 ? "/revenue/instagram" : "/#income")}>
+            <Megaphone size={18}/>{dashboard ? "내 대시보드" : page === 2 ? "Instagram 배포" : "수익 구조 보기"}
           </Link>
         </div>
       </div>

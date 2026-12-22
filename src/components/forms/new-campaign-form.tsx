@@ -1,5 +1,6 @@
 "use client";
 
+import { BookOpen, Instagram } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useFormActionState } from "@/components/form";
 import { createCampaignAction } from "@/lib/actions/campaign-actions";
@@ -7,7 +8,7 @@ import { Card, Field, Input, Textarea, Select, Button } from "@/components/ui";
 import { SubmitButton, FormMessage, FieldError, initialActionState } from "@/components/form";
 import { PLATFORM_LABELS, type SocialPlatform } from "@/lib/schema";
 import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
-import { formatPoint } from "@/lib/money";
+import { formatKRW } from "@/lib/money";
 import { FileUpload } from "./file-upload";
 import { CampaignVideoPool } from "./campaign-video-pool";
 import {
@@ -19,9 +20,8 @@ import {
   IconChevronRight as ChevronRight,
 } from "@/components/icons";
 
-interface Rate { platform: SocialPlatform; advertiser_charge: number; }
-interface Cat { id: string; name: string; platform: SocialPlatform; }
-interface VideoTier { key: string; label: string; advertiser_charge: number; amount: number; max_seconds: number | null; }
+interface Rate { platform: SocialPlatform; payout: number; }
+interface VideoTier { key: string; label: string; payout: number; amount: number; max_seconds: number | null; }
 
 const YOUTUBE_CATEGORIES = [
   "엔터테인먼트 / 코미디", "뷰티 / 메이크업", "패션 / 스타일",
@@ -97,12 +97,18 @@ const KPI_OPTIONS = [
 const STEP_LABELS = [
   "브랜드 정보",
   "캠페인 설정",
-  "영상 브리프",
+  "작업 가이드",
   "크리에이터 자격",
   "확인 & 제출",
 ];
 
 const CAMPAIGN_TYPE_CARDS = [
+  {
+    value: "blog_post", label: "블로그 배포", description: "사진과 키워드를 담은 블로그 글을 요청하고 공개된 글 주소를 받습니다.", Icon: BookOpen, badge: null,
+  },
+  {
+    value: "instagram_post", label: "Instagram 피드 배포", description: "사진이나 카드뉴스를 피드에 게시하고 게시물 주소로 확인합니다.", Icon: Instagram, badge: null,
+  },
   {
     value: "create_and_distribute",
     label: "영상 제작 + 배포",
@@ -112,8 +118,8 @@ const CAMPAIGN_TYPE_CARDS = [
   },
   {
     value: "distribute_own_video",
-    label: "자체 영상 배포",
-    description: "광고주가 제공한 영상을 크리에이터 채널에서 배포합니다.",
+    label: "숏폼 배포",
+    description: "관리자가 등록한 영상을 크리에이터 채널에서 배포합니다.",
     Icon: Upload,
     badge: null,
   },
@@ -267,23 +273,19 @@ function NavRow({
 export function NewCampaignForm({
   rates,
   extraCreationFee,
-  categories,
-  balance,
   videoPricingTiers = [],
   defaultEndDate = "",
   minEndDate = "",
 }: {
   rates: Rate[];
   extraCreationFee: number;
-  categories: Cat[];
-  balance: number;
   videoPricingTiers?: VideoTier[];
   /** 종료일 기본값(서버가 한국 시간 기준으로 계산해 전달) */
   defaultEndDate?: string;
   /** 선택 가능한 가장 이른 종료일(오늘, 한국 시간) */
   minEndDate?: string;
 }) {
-  const [state, formAction] = useFormActionState(createCampaignAction, initialActionState);
+  const [state, formAction, pending] = useFormActionState(createCampaignAction, initialActionState);
   const [step, setStep] = useState(1);
 
   // Step 1
@@ -298,7 +300,7 @@ export function NewCampaignForm({
   const [platforms, setPlatforms] = useState<SocialPlatform[]>(["youtube"]);
   const [deployCount, setDeployCount] = useState(10);
   const [videoProductionCount, setVideoProductionCount] = useState(10);
-  // 영상 길이 구간 (광고주 청구단가 산정 기준). 15s/30s/60s/90s 중 선택
+  // 영상 길이 구간 (회원 지급 단가 산정 기준). 15s/30s/60s/90s 중 선택
   const durationTierOptions = videoPricingTiers.filter((t) => t.max_seconds !== null);
   const [durationTier, setDurationTier] = useState<string>(durationTierOptions[0]?.key ?? "15s");
   const [distributions, setDistributions] = useState<Record<string, number>>({
@@ -346,23 +348,22 @@ export function NewCampaignForm({
   const [termsFalse, setTermsFalse] = useState(false);
   const allTermsAgreed = termsPlatform && termsCopyright && termsAd && termsFalse;
 
-  void categories;
 
   const showVideoUpload = type === "distribute_own_video";
 
-  // 영상 길이 구간별 광고주 청구단가 (구간 미지정/없을 시 기존 플랫 단가로 폴백)
+  // 영상 길이 구간별 회원 지급 단가 (구간 미지정/없을 시 기존 플랫 단가로 폴백)
   const perCreation = useMemo(() => {
     const tier = videoPricingTiers.find((t) => t.key === durationTier);
-    return tier ? tier.advertiser_charge : extraCreationFee;
+    return tier ? tier.payout : extraCreationFee;
   }, [videoPricingTiers, durationTier, extraCreationFee]);
 
   // 서버(computeCampaignCost)와 같은 방식: 플랫폼별 배포 건수 × 플랫폼별 청구단가 합산 (합이 0이면 평균 단가 × 건수)
   const estimate = useMemo(() => {
     const selected = rates.filter((r) => platforms.includes(r.platform));
     const perDist = selected.length > 0
-      ? Math.round(selected.reduce((s, r) => s + r.advertiser_charge, 0) / selected.length)
+      ? Math.round(selected.reduce((s, r) => s + r.payout, 0) / selected.length)
       : 0;
-    const uniformRate = selected.length > 0 && selected.every((r) => r.advertiser_charge === selected[0].advertiser_charge);
+    const uniformRate = selected.length > 0 && selected.every((r) => r.payout === selected[0].payout);
     let distributionCost = 0;
     let creationCost = 0;
     if (type === "create_only") {
@@ -370,7 +371,7 @@ export function NewCampaignForm({
     } else {
       const byPlatform = platforms.reduce((sum, p) => {
         const rate = rates.find((r) => r.platform === p);
-        return sum + Math.max(0, Math.floor(distributions[p] ?? 0)) * (rate?.advertiser_charge ?? 0);
+        return sum + Math.max(0, Math.floor(distributions[p] ?? 0)) * (rate?.payout ?? 0);
       }, 0);
       distributionCost = byPlatform > 0 ? byPlatform : perDist * deployCount;
       if (type === "create_and_distribute") creationCost = perCreation * videoProductionCount;
@@ -401,11 +402,27 @@ export function NewCampaignForm({
     });
   };
 
+  const isPost = type === "blog_post" || type === "instagram_post";
+  function chooseType(next: string) {
+    if (next === type) return;
+    const channel = next === "blog_post" ? "blog" : next === "instagram_post" ? "instagram" : null;
+    if (channel || isPost) {
+      const channels: SocialPlatform[] = [channel ?? "youtube"];
+      setPlatforms(channels);
+      setDistributions(distributeEven(deployCount, channels));
+      setBriefStyle("");
+      setBriefYoutubeCategory("");
+      setBriefFacebookCategory("");
+      setBriefTiktokCategory("");
+      setBriefInstagramCategory("");
+    }
+    setType(next);
+  }
+
   const needsDeployment = type !== "create_only";
   const needsVideoProduction = type === "create_and_distribute" || type === "create_only";
   const distSum = platforms.reduce((s, p) => s + (distributions[p] ?? 0), 0);
   const distValid = !needsDeployment || distSum === deployCount;
-  const insufficient = estimate.total > balance;
 
   const toggleKpi = (val: string) => {
     setKpiGoals((prev) => prev.includes(val) ? prev.filter((v) => v !== val) : [...prev, val]);
@@ -420,7 +437,7 @@ export function NewCampaignForm({
     <div>
       <StepIndicator current={step} />
       <Card>
-        <form action={formAction} noValidate className="space-y-5">
+        <form action={formAction} noValidate onSubmit={e=>{if(step!==5)e.preventDefault();}} className="space-y-5">
           {/* Hidden fields */}
           <input type="hidden" name="title" value={title} />
           <input type="hidden" name="description" value={description} />
@@ -471,7 +488,7 @@ export function NewCampaignForm({
           {/* ── STEP 1: 브랜드 기본 정보 ───────────────────────────── */}
           {step === 1 && (
             <div className="space-y-5">
-              <SectionHeader sub="광고주 브랜드 및 캠페인 기본 정보를 입력해 주세요.">
+              <SectionHeader sub="브랜드 및 캠페인 기본 정보를 입력해 주세요.">
                 브랜드 기본 정보
               </SectionHeader>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -540,7 +557,7 @@ export function NewCampaignForm({
                       <button
                         key={card.value}
                         type="button"
-                        onClick={() => setType(card.value)}
+                        onClick={() => chooseType(card.value)} aria-pressed={isSelected}
                         className={[
                           "relative flex flex-col gap-1.5 rounded-2xl border-2 px-4 py-3.5 text-left transition-all",
                           isSelected
@@ -629,7 +646,7 @@ export function NewCampaignForm({
                         <span className="text-sm text-gray-500">건</span>
                       </div>
                     </div>
-                    {/* 영상 길이 선택 — 광고주 청구단가 산정 기준 */}
+                    {/* 영상 길이 선택 — 회원 지급 단가 산정 기준 */}
                     {durationTierOptions.length > 0 && (
                       <div>
                         <label className="mb-2 block text-sm font-medium text-gray-700">
@@ -649,12 +666,12 @@ export function NewCampaignForm({
                                 ].join(" ")}
                               >
                                 <div className={`text-sm font-bold ${sel ? "text-brand-purple" : "text-gray-700"}`}>{t.label}</div>
-                                <div className="text-[11px] text-gray-500">{formatPoint(t.advertiser_charge)}/건</div>
+                                <div className="text-[11px] text-gray-500">{formatKRW(t.payout)}/건</div>
                               </button>
                             );
                           })}
                         </div>
-                        <p className="mt-1.5 text-xs text-gray-400">선택한 영상 길이에 따라 제작비(광고주 청구단가)가 자동 계산됩니다.</p>
+                        <p className="mt-1.5 text-xs text-gray-400">선택한 영상 길이에 따라 제작비(회원 지급 단가)가 자동 계산됩니다.</p>
                       </div>
                     )}
                   </>
@@ -664,14 +681,14 @@ export function NewCampaignForm({
                     플랫폼 선택 <span className="text-red-500">*</span>
                   </label>
                   <div className="space-y-2">
-                    {ALL_CAMPAIGN_PLATFORMS.map((p) => {
+                    {(isPost ? platforms : ALL_CAMPAIGN_PLATFORMS).map((p) => {
                       const checked = platforms.includes(p);
                       return (
                         <div key={p} className="flex items-center gap-3">
                           <label className="flex w-32 cursor-pointer items-center gap-2 text-sm">
                             <input
                               type="checkbox"
-                              checked={checked}
+                              checked={checked} disabled={isPost}
                               onChange={() => togglePlatform(p)}
                               className="h-4 w-4 rounded border-gray-300 accent-brand-purple"
                             />
@@ -685,6 +702,7 @@ export function NewCampaignForm({
                                 type="text"
                                 inputMode="numeric"
                                 pattern="[0-9]*"
+                                readOnly={isPost}
                                 value={(distributions[p] ?? 0) === 0 ? "" : String(distributions[p])}
                                 onChange={(e) => {
                                   const digits = e.target.value.replace(/[^0-9]/g, "");
@@ -761,8 +779,8 @@ export function NewCampaignForm({
           {/* ── STEP 3: 영상 브리프 ────────────────────────────────── */}
           {step === 3 && (
             <div className="space-y-5">
-              <SectionHeader sub="구체적일수록 완성도 높은 영상이 제작됩니다.">
-                영상 제작 브리프
+              <SectionHeader sub={isPost ? "사진, 필수 문구, 광고 표시와 공개 유지 기간을 알려 주세요." : "원하는 영상의 장면과 메시지를 알려 주세요."}>
+                {isPost ? "게시물 작성 가이드" : "영상 제작 브리프"}
               </SectionHeader>
               <SubCard label="제품 / 서비스 정보">
                 <Field label="제품 또는 서비스명">
@@ -772,7 +790,7 @@ export function NewCampaignForm({
                   <Textarea value={briefProductDetail} onChange={(e) => setBriefProductDetail(e.target.value)} placeholder="제품 특징, USP(차별점), 홍보 포인트를 자유롭게 입력하세요." rows={3} />
                 </Field>
               </SubCard>
-              <SubCard label="플랫폼별 카테고리">
+              {type !== "blog_post" && <SubCard label="플랫폼별 카테고리">
                 {platforms.includes("youtube") && (
                   <Field label="YouTube Shorts 카테고리">
                     <Select value={briefYoutubeCategory} onChange={(e) => setBriefYoutubeCategory(e.target.value)}>
@@ -782,7 +800,7 @@ export function NewCampaignForm({
                   </Field>
                 )}
                 {platforms.includes("instagram") && (
-                  <Field label="Instagram Reels 카테고리">
+                  <Field label="Instagram 카테고리">
                     <Select value={briefInstagramCategory} onChange={(e) => setBriefInstagramCategory(e.target.value)}>
                       <option value="">선택 안함</option>
                       {INSTAGRAM_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -808,7 +826,7 @@ export function NewCampaignForm({
                 {platforms.length === 0 && (
                   <p className="text-sm text-gray-400">2단계에서 플랫폼을 선택해 주세요.</p>
                 )}
-              </SubCard>
+              </SubCard>}
               <SubCard label="크리에이티브 방향">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field label="톤앤매너">
@@ -817,10 +835,10 @@ export function NewCampaignForm({
                       {TONE_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
                     </Select>
                   </Field>
-                  <Field label="영상 스타일">
+                  <Field label={isPost ? "게시물 형식" : "영상 스타일"}>
                     <Select value={briefStyle} onChange={(e) => setBriefStyle(e.target.value)}>
                       <option value="">선택 안함</option>
-                      {STYLE_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+                      {(isPost ? ["상품 리뷰", "사용 방법", "방문 후기", "브랜드 소개", "사진 모음"] : STYLE_OPTIONS).map((s) => <option key={s} value={s}>{s}</option>)}
                     </Select>
                   </Field>
                 </div>
@@ -940,7 +958,7 @@ export function NewCampaignForm({
           {/* ── STEP 5: 확인 & 제출 ────────────────────────────────── */}
           {step === 5 && (
             <div className="space-y-5">
-              <SectionHeader sub="입력 내용을 확인하고 캠페인을 신청하세요.">
+              <SectionHeader sub="조건과 예상 지급액을 확인한 뒤 회원 모집을 시작하세요.">
                 확인 & 제출
               </SectionHeader>
 
@@ -970,34 +988,27 @@ export function NewCampaignForm({
 
               {/* 비용 */}
               <div className="rounded-2xl border border-brand-purple/20 bg-gradient-to-br from-purple-50/60 to-white p-4">
-                <div className="text-sm font-semibold text-gray-800 mb-3">예상 집행 비용</div>
+                <div className="text-sm font-semibold text-gray-800 mb-3">회원 예상 지급액</div>
                 <div className="space-y-2 text-sm text-gray-600">
                   {estimate.distributionCost > 0 && (
                     <div className="flex justify-between">
-                      <span>배포 ({deployCount}건{estimate.uniformRate ? ` × ${formatPoint(estimate.perDist)}` : " · 플랫폼별 단가 합산"})</span>
-                      <span className="font-medium text-gray-800">{formatPoint(estimate.distributionCost)}</span>
+                      <span>배포 ({deployCount}건{estimate.uniformRate ? ` × ${formatKRW(estimate.perDist)}` : " · 플랫폼별 단가 합산"})</span>
+                      <span className="font-medium text-gray-800">{formatKRW(estimate.distributionCost)}</span>
                     </div>
                   )}
                   {estimate.creationCost > 0 && (
                     <div className="flex justify-between">
-                      <span>영상제작비 ({videoProductionCount}건 × {formatPoint(perCreation)})</span>
-                      <span className="font-medium text-gray-800">{formatPoint(estimate.creationCost)}</span>
+                      <span>영상제작비 ({videoProductionCount}건 × {formatKRW(perCreation)})</span>
+                      <span className="font-medium text-gray-800">{formatKRW(estimate.creationCost)}</span>
                     </div>
                   )}
                   <div className="flex justify-between border-t border-brand-purple/20 pt-2 text-base font-bold text-brand-purple">
                     <span>합계</span>
-                    <span>{formatPoint(estimate.total)}</span>
+                    <span>{formatKRW(estimate.total)}</span>
                   </div>
-                  <div className="text-xs text-gray-400">보유 포인트: {formatPoint(balance)}</div>
+                  <p className="text-xs text-gray-500">모든 모집 건이 승인된 경우의 예상 총액입니다. 실제 수익은 승인 시 회원 지갑에 건별 적립됩니다.</p>
                 </div>
               </div>
-
-              {insufficient && (
-                <div className="flex items-center gap-2 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-700">
-                  <span className="font-semibold">⚠ 포인트 부족</span>
-                  <span>충전이 필요합니다. 부족 금액: {formatPoint(estimate.total - balance)}</span>
-                </div>
-              )}
 
               {/* 이용약관 */}
               <div className="space-y-2">
@@ -1023,10 +1034,10 @@ export function NewCampaignForm({
               <div className="pt-2">
                 <Button
                   type="submit"
-                  disabled={!allTermsAgreed || insufficient || !distValid}
+                  disabled={pending || !allTermsAgreed || !distValid}
                   className="w-full"
                 >
-                  캠페인 신청하기
+                  일거리 등록 및 공개
                 </Button>
                 {state?.message && (
                   <p className={["mt-2 text-center text-sm", state.ok ? "text-green-600" : "text-red-500"].join(" ")}>

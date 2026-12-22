@@ -23,7 +23,6 @@ import { requireAdmin } from "@/lib/auth";
 const ROLE_OPTIONS = [
   { value: "all",        label: "전체" },
   { value: "creator",    label: "크리에이터" },
-  { value: "advertiser", label: "광고주" },
 ];
 
 const GRADIENT_OPTIONS = [
@@ -51,7 +50,7 @@ export default async function SiteManagementPage() {
           <IconGlobe size={16} className="text-brand-purple" />
           가이드 · 배경 이미지 관리
         </h2>
-        <p className="mb-3 text-xs text-gray-500">홈 이용 가이드와 광고주 센터 배경에 사용할 사진을 선택하세요.</p>
+        <p className="mb-3 text-xs text-gray-500">홈 이용 가이드 배경에 사용할 사진을 선택하세요.</p>
         <SiteImageManager slots={MARGIN_IMAGE_SLOTS} selections={s.site_image_selections} />
       </section>
 
@@ -219,7 +218,7 @@ export default async function SiteManagementPage() {
           <IconFilm size={16} className="text-blue-500" />
           이용 방법 블록 편집
         </h2>
-        <p className="-mt-2 mb-3 text-xs text-gray-500">대상이 크리에이터인 블록은 이용자 대시보드에, 광고주인 블록은 광고주 대시보드에, 전체는 양쪽 모두에 표시됩니다.</p>
+        <p className="mb-3 text-xs text-gray-500">사용 방법에 등록한 내용을 회원에게 보여줍니다.</p>
         <Card>
           <form action={updateHowtoBlockAction} className="space-y-5">
             {howtoBlocks.map((b, i) => (
@@ -270,7 +269,7 @@ export default async function SiteManagementPage() {
           수익 현황 통계 편집
         </h2>
         <Card>
-          <p className="mb-3 text-xs text-gray-500">홈 &lsquo;숫자로 보는 SellerClip&rsquo;와 광고주 페이지의 크리에이터 수에 쓰입니다. 실제로 집계한 값만 입력하세요. 값을 비우면 그 항목은 표시하지 않습니다. 전부 비우면 홈의 지표 영역을 숨깁니다.</p>
+          <p className="mb-3 text-xs text-gray-500">홈 &lsquo;숫자로 보는 SellerClip&rsquo;에 쓰입니다. 실제로 집계한 값만 입력하세요. 값을 비우면 그 항목은 표시하지 않습니다. 전부 비우면 홈의 지표 영역을 숨깁니다.</p>
           <form action={updateRevenueStatsAction} className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {revenueStats.map((st, i) => (
