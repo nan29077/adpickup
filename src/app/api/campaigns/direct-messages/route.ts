@@ -5,7 +5,7 @@ import { authorizeApi } from "@/lib/auth";
 import { getDb, tx } from "@/lib/db";
 import type { CampaignDirectMessage, Database, Profile } from "@/lib/schema";
 import { notifyUser } from "@/lib/services";
-import { campaignLinkFor } from "@/lib/campaign-workflow";
+import { adminIds, campaignLinkFor } from "@/lib/campaign-workflow";
 
 function canAccess(db: Database, user: Profile, participationId: string) {
   const participation = (db.campaign_participations ?? []).find((item) => item.id === participationId);
@@ -56,11 +56,11 @@ export async function POST(req: NextRequest) {
     if (!db.campaign_direct_messages) db.campaign_direct_messages = [];
     db.campaign_direct_messages.push(message);
     const campaign = db.ad_campaigns.find((item) => item.id === participation.campaign_id);
-    // 수신자: 크리에이터 → 광고주, 광고주 → 크리에이터, 관리자 → 양쪽 모두
-    const recipients =
-      user.role === "creator" ? [campaign?.advertiser_id]
-      : user.role === "advertiser" ? [participation.creator_id]
-      : [participation.creator_id, campaign?.advertiser_id];
+    // 수신자: 회원 → 일거리를 등록한 관리자(없으면 활성 관리자 전체), 관리자 → 회원
+    const admins = adminIds(db);
+    const recipients = user.role === "creator"
+      ? (campaign && admins.includes(campaign.advertiser_id) ? [campaign.advertiser_id] : admins)
+      : [participation.creator_id];
     for (const recipientId of recipients) {
       if (!recipientId || recipientId === user.id || !db.profiles.some((item) => item.id === recipientId)) continue;
       notifyUser(db, {
@@ -85,11 +85,9 @@ export async function PATCH(req: NextRequest) {
   if (!input.participation_id) return NextResponse.json({ error: "participation_id가 필요합니다." }, { status: 400 });
   const result = tx<{ status: number; body: unknown }>((db) => {
     if (!canAccess(db, user, input.participation_id!)) return { status: 403, body: { error: "대화 접근 권한이 없습니다." } };
-    // 관리자는 대화 열람만 하는 참관자이므로 읽음 처리를 하지 않는다 (당사자의 안 읽음 표시 보존)
-    if (user.role !== "admin") {
-      for (const message of db.campaign_direct_messages ?? []) {
-        if (message.participation_id === input.participation_id && message.from_role !== user.role) message.read = true;
-      }
+    // 관리자가 일거리 운영 담당자이므로 회원·관리자 모두 상대방 메시지를 읽음 처리한다
+    for (const message of db.campaign_direct_messages ?? []) {
+      if (message.participation_id === input.participation_id && message.from_role !== user.role) message.read = true;
     }
     return { status: 200, body: { ok: true } };
   });

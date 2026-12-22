@@ -107,7 +107,7 @@ export default async function OrderDetailPage({ params: paramsP }: { params: Pro
               <input type="hidden" name="order_id" value={o.id} />
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">택배사</label>
-                <Select name="courier" defaultValue={COURIERS[0]} className="w-40">
+                <Select name="courier" aria-label="택배사" defaultValue={COURIERS[0]} className="w-40">
                   {COURIERS.map((c) => <option key={c} value={c}>{c}</option>)}
                 </Select>
               </div>

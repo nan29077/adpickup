@@ -47,7 +47,7 @@ export default async function CreatorPointsPage() {
         <h2 className="mb-1 text-base font-bold">출금 신청</h2>
         <p className="text-sm text-gray-500">
           출금은{" "}
-          <a href="/creator/wallet" className="font-semibold text-amber-600 underline">수익 / 출금</a>{" "}
+          <a href="/creator/wallet" className="font-semibold text-brand-purple underline">수익 / 출금</a>{" "}
           메뉴에서 신청할 수 있습니다.
         </p>
       </Card>
@@ -93,7 +93,7 @@ export default async function CreatorPointsPage() {
 
       <div className="text-center text-sm text-gray-400">
         전체 수익/출금 내역은{" "}
-        <a href="/creator/wallet" className="text-amber-600 underline font-semibold">
+        <a href="/creator/wallet" className="text-brand-purple underline font-semibold">
           수익 / 출금 페이지
         </a>
         에서 확인할 수 있습니다.

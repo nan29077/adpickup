@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { authorizeApi } from "@/lib/auth";
 import { genId } from "@/lib/crypto";
 import { tx } from "@/lib/db";
+import { canCreatorViewCampaign } from "@/lib/campaign-workflow";
 import { audit } from "@/lib/services";
 
 export async function POST(_: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -13,7 +14,8 @@ export async function POST(_: Request, ctx: { params: Promise<{ id: string }> })
   if (user.role !== "creator") return NextResponse.json({ error: "크리에이터 권한이 필요합니다." }, { status: 403 });
 
   const result = tx<{ status: number; body: unknown }>((db) => {
-    if (!db.ad_campaigns.some((item) => item.id === params.id)) {
+    const campaign = db.ad_campaigns.find((item) => item.id === params.id);
+    if (!campaign || !canCreatorViewCampaign(db, user.id, campaign)) {
       return { status: 404, body: { error: "캠페인을 찾을 수 없습니다." } };
     }
     if (!db.campaign_favorites) db.campaign_favorites = [];

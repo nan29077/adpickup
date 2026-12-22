@@ -77,7 +77,11 @@ export default async function CreatorDashboard() {
     return `${days}일 전`;
   }
 
-  const totalEarnings = (w.available_balance ?? 0) + (w.pending_balance ?? 0) + (w.paid_balance ?? 0);
+  // 출금 신청~지급 전 금액은 지급 가능 잔액에서 빠져 있으므로 따로 더해야 누적 수익이 줄어들지 않는다
+  const payoutInProgress = myPayouts
+    .filter((p) => p.status === "requested" || p.status === "approved")
+    .reduce((sum, p) => sum + p.amount, 0);
+  const totalEarnings = (w.available_balance ?? 0) + (w.pending_balance ?? 0) + (w.paid_balance ?? 0) + payoutInProgress;
 
   return (
     <div className="space-y-6">

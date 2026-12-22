@@ -1,10 +1,11 @@
 import { requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { Card, PageHeader, Field, Input, Select, Table, Th, Td, StatusBadge, EmptyState, LinkButton } from "@/components/ui";
+import { Card, PageHeader, Table, Th, Td, StatusBadge, EmptyState, LinkButton } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
-import { SOCIAL_PLATFORM_LABELS, SOCIAL_PLATFORM_COLORS, ALL_SOCIAL_PLATFORMS } from "@/lib/schema";
-import { addSocialAction, requestSocialVerificationAction, deleteSocialAction } from "@/lib/actions/social-actions";
-import { addYoutubeChannelAction, deleteYoutubeChannelAction } from "@/lib/actions/commerce-actions";
+import { SOCIAL_PLATFORM_LABELS, SOCIAL_PLATFORM_COLORS } from "@/lib/schema";
+import { requestSocialVerificationAction, deleteSocialAction } from "@/lib/actions/social-actions";
+import { deleteYoutubeChannelAction } from "@/lib/actions/commerce-actions";
+import { SocialAccountForm, YoutubeChannelForm } from "@/components/forms/channel-forms";
 import { safeHref } from "@/lib/url";
 
 export const dynamic = "force-dynamic";
@@ -30,25 +31,7 @@ export default async function CreatorSocialPage() {
         <h2 className="mb-1 text-base font-bold">배포용 SNS 계정</h2>
         <p className="mb-3 text-sm text-gray-500">블로그 홈 주소 또는 Instagram · YouTube · TikTok · Facebook 계정을 등록하세요. 채널 인증 후 해당 일거리에 참여할 수 있어요.</p>
         <p className="mb-3 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">등록한 채널은 관리자가 확인 후 <b>인증 완료</b> 처리합니다. 인증된 채널의 플랫폼 캠페인에만 참여할 수 있습니다.</p>
-        <form action={addSocialAction} className="grid items-end gap-3 sm:grid-cols-4">
-          <Field label="플랫폼">
-            <Select name="platform" defaultValue="youtube">
-              {ALL_SOCIAL_PLATFORMS.map((p) => (
-                <option key={p} value={p}>{SOCIAL_PLATFORM_LABELS[p]}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="계정명">
-            <Input name="account_name" placeholder="@channel" required />
-          </Field>
-          <Field label="채널 URL">
-            <Input name="channel_url" placeholder="https://..." required />
-          </Field>
-          <Field label="팔로워 수">
-            <Input type="number" name="follower_count" min={0} defaultValue={0} />
-          </Field>
-          <SubmitButton size="sm">추가</SubmitButton>
-        </form>
+        <SocialAccountForm />
       </Card>
 
       {accounts.length === 0 ? (
@@ -87,7 +70,7 @@ export default async function CreatorSocialPage() {
                 <Td>
                   <form action={deleteSocialAction}>
                     <input type="hidden" name="id" value={s.id} />
-                    <SubmitButton size="sm" variant="danger">삭제</SubmitButton>
+                    <SubmitButton size="sm" variant="danger" confirmMessage="이 채널을 삭제할까요? 다시 등록하면 인증을 새로 받아야 합니다.">삭제</SubmitButton>
                   </form>
                 </Td>
               </tr>
@@ -111,24 +94,7 @@ export default async function CreatorSocialPage() {
           위 배포용 계정과 <b>별개</b>로, 본인이 직접 운영하며 <b>쇼츠 커머스</b>를 진행할 YouTube 채널을 등록합니다.
           여기 등록한 채널은 <a href="/creator/shorts-commerce" className="font-semibold text-brand-purple underline">쇼츠 커머스</a>에서 사용됩니다.
         </p>
-        <form action={addYoutubeChannelAction} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="채널명">
-            <Input name="channel_name" placeholder="예: 영구의 꿀템방" required />
-          </Field>
-          <Field label="채널 URL">
-            <Input name="channel_url" placeholder="https://youtube.com/@..." required />
-          </Field>
-          <Field label="핸들(@)">
-            <Input name="channel_handle" placeholder="@dailyclip" />
-          </Field>
-          <Field label="구독자 수">
-            <Input type="number" name="subscriber_count" min={0} defaultValue={0} />
-          </Field>
-          <Field label="채널 주제/소개" className="sm:col-span-2 lg:col-span-4">
-            <Input name="description" placeholder="예: 뷰티·생활 꿀템 리뷰 채널" />
-          </Field>
-          <SubmitButton size="sm">운영 채널 등록</SubmitButton>
-        </form>
+        <YoutubeChannelForm />
       </Card>
 
       {channels.length === 0 ? (
@@ -150,7 +116,7 @@ export default async function CreatorSocialPage() {
                 <Td>
                   <form action={deleteYoutubeChannelAction}>
                     <input type="hidden" name="id" value={c.id} />
-                    <SubmitButton size="sm" variant="danger">삭제</SubmitButton>
+                    <SubmitButton size="sm" variant="danger" confirmMessage="이 운영 채널을 삭제할까요?">삭제</SubmitButton>
                   </form>
                 </Td>
               </tr>

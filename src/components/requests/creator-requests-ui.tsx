@@ -90,7 +90,7 @@ export function CreatorRequestsUI({ openRequests, myWork, myApplied, userId, can
             onClick={() => setTab(t)}
             className={[
               "flex-1 rounded-lg py-2 text-sm font-semibold transition-all",
-              tab === t ? "bg-white text-amber-600 shadow-sm" : "text-gray-500 hover:text-gray-700",
+              tab === t ? "bg-white text-brand-purple shadow-sm" : "text-gray-500 hover:text-gray-700",
             ].join(" ")}
           >
             {t === "available"
@@ -207,7 +207,7 @@ function RequestCard({
           <h3 className="font-bold text-gray-900 leading-tight">{r.title}</h3>
         </div>
         <div className="text-right shrink-0">
-          <div className="text-base font-bold text-amber-600">{formatKRW(r.budget)}</div>
+          <div className="text-base font-bold text-brand-purple">{formatKRW(r.budget)}</div>
           <div className="text-xs text-gray-400">{r.duration_seconds}초</div>
         </div>
       </div>
@@ -249,7 +249,7 @@ function RequestCard({
         {canAct && isMyWork && ["in_progress", "revision_requested"].includes(r.status) && (
           <button
             onClick={onDetail}
-            className="flex-1 rounded-xl bg-amber-500 py-2 text-sm font-semibold text-white hover:bg-amber-600 transition-colors"
+            className="flex-1 rounded-xl bg-brand-purple py-2 text-sm font-semibold text-white hover:bg-violet-700 transition-colors"
           >
             결과물 제출
           </button>
@@ -272,7 +272,7 @@ function RequestCard({
           <button
             type="button"
             onClick={onDetail}
-            className="flex-1 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 py-2 text-sm font-semibold text-white"
+            className="flex-1 rounded-xl bg-gradient-to-r from-brand-purple to-brand-pink py-2 text-sm font-semibold text-white"
           >
             참여 신청
           </button>

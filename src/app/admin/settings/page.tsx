@@ -46,12 +46,12 @@ export default async function AdminSettingsPage({ searchParams: searchParamsP }:
             </p>
           </div>
           {s.referral_system_enabled ? (
-            <span className="ml-auto flex items-center gap-1.5 rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
+            <span className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
               <IconCheckCircle size={12} />
               사용 중
             </span>
           ) : (
-            <span className="ml-auto rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-500">
+            <span className="ml-auto shrink-0 whitespace-nowrap rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-500">
               비활성
             </span>
           )}
@@ -64,7 +64,7 @@ export default async function AdminSettingsPage({ searchParams: searchParamsP }:
                 type="checkbox"
                 name="referral_system_enabled"
                 defaultChecked={s.referral_system_enabled}
-                className="mt-0.5 h-4 w-4 rounded"
+                className="mt-0.5 h-4 w-4 shrink-0 rounded"
               />
               <div>
                 <div className="font-semibold text-gray-800">추천인 제도 사용</div>

@@ -35,7 +35,9 @@ export function generateEmailCode(): string {
 }
 
 export function hashEmailCode(email: string, code: string): string {
-  const secret = process.env.EMAIL_VERIFICATION_HASH_SECRET || process.env.SESSION_SECRET;
+  // 개발 환경은 비밀키 없이 바로 실행할 수 있어야 하므로 세션과 같은 개발용 키를 쓴다 (운영은 반드시 필요)
+  const secret = process.env.EMAIL_VERIFICATION_HASH_SECRET || process.env.SESSION_SECRET ||
+    (process.env.NODE_ENV === "development" ? "sellerclip-dev-secret" : "");
   if (!secret) throw new Error("EMAIL_VERIFICATION_HASH_SECRET 또는 SESSION_SECRET 설정이 필요합니다.");
   return createHash("sha256").update(`${normalizeEmail(email)}:${code}:${secret}`).digest("hex");
 }
@@ -81,7 +83,7 @@ async function sendCodeEmail(params: {
       to: [params.to],
       subject: params.subject,
       text: `${params.lead} 인증번호는 ${params.code}입니다. 인증번호는 10분 동안 유효합니다.`,
-      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px;border:1px solid #f2d66d;border-radius:18px"><h1 style="font-size:22px">${params.title}</h1><p>${params.lead}</p><p style="font-size:32px;font-weight:800;letter-spacing:8px;color:#d79a00">${params.code}</p><p style="color:#777">인증번호는 10분 동안 유효합니다. 본인이 요청하지 않았다면 이 메일을 무시하세요.</p></div>`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px;border:1px solid #d9d2ff;border-radius:18px"><h1 style="font-size:22px">${params.title}</h1><p>${params.lead}</p><p style="font-size:32px;font-weight:800;letter-spacing:8px;color:#6040ed">${params.code}</p><p style="color:#777">인증번호는 10분 동안 유효합니다. 본인이 요청하지 않았다면 이 메일을 무시하세요.</p></div>`,
     }),
   });
   if (!response.ok) {

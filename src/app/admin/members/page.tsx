@@ -152,7 +152,7 @@ export default async function AdminMembersPage({
       ) : (
         <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[980px] text-sm">
               <thead className="bg-gray-50 text-left text-xs font-bold text-gray-500">
                 <tr>
                   <th className="px-4 py-3">회원</th>
@@ -174,16 +174,16 @@ export default async function AdminMembersPage({
                           {m.name.slice(0, 1)}
                         </div>
                         <div>
-                          <div className="font-semibold text-gray-900 group-hover:text-brand-purple">{m.name}</div>
-                          <div className="text-xs text-gray-400">{m.email}</div>
+                          <div className="font-semibold text-gray-900 whitespace-nowrap group-hover:text-brand-purple">{m.name}</div>
+                          <div className="whitespace-nowrap text-xs text-gray-400">{m.email}</div>
                         </div>
                       </Link>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-gray-600">
                       {ROLE_LABELS[m.role]}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-500">{m.referral_code}</td>
-                    <td className="px-4 py-3 text-gray-500">{nameOf(db, m.referred_by_user_id) || "-"}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-gray-500">{m.referral_code}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-gray-500">{nameOf(db, m.referred_by_user_id) || "-"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-400">{formatDate(m.created_at)}</td>
                     <td className="px-4 py-3">
                       {m.role === "creator" ? (

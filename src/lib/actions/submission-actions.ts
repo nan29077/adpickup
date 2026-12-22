@@ -69,7 +69,7 @@ export async function createSubmissionAction(
   });
   if (result.ok) {
     revalidatePath("/creator/campaigns");
-    revalidatePath("/advertiser/campaigns");
+    revalidatePath("/admin/campaigns");
   }
   return result;
 }
@@ -89,7 +89,7 @@ export async function approveSubmissionAction(fd: FormData): Promise<void> {
     sub.status = "approved";
     sub.updated_at = now();
   });
-  revalidatePath("/advertiser/campaigns");
+  revalidatePath("/admin/campaigns");
   revalidatePath("/creator/campaigns");
 }
 
@@ -132,7 +132,7 @@ export async function rejectSubmissionAction(
     result = { ok: true, message: "반려 처리되었습니다." };
   });
   if (result.ok) {
-    revalidatePath("/advertiser/campaigns");
+    revalidatePath("/admin/campaigns");
     revalidatePath("/creator/campaigns");
   }
   return result;
@@ -183,7 +183,7 @@ export async function addCommentAction(
     result = { ok: true, message: "댓글이 등록되었습니다." };
   });
   if (result.ok) {
-    revalidatePath("/advertiser/campaigns");
+    revalidatePath("/admin/campaigns");
     revalidatePath("/creator/campaigns");
   }
   return result;

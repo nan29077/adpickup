@@ -11,6 +11,8 @@ interface Props {
   currentUserName: string;
   currentUserRole: "advertiser" | "admin" | "creator";
   initialMessages: CampaignDirectMessage[];
+  /** 대화가 갱신되거나 읽음 처리되면 부모의 안 읽음 표시도 맞춘다 */
+  onMessages?: (messages: CampaignDirectMessage[]) => void;
 }
 
 function formatTime(isoString: string) {
@@ -31,16 +33,51 @@ export function DirectMessageThread({
   currentUserName,
   currentUserRole,
   initialMessages,
+  onMessages,
 }: Props) {
   const [messages, setMessages] = useState<CampaignDirectMessage[]>(initialMessages);
   const [text, setText] = useState("");
   const [isPending, startTransition] = useTransition();
   const [toast, setToast] = useState<string | null>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const onMessagesRef = useRef(onMessages);
+  onMessagesRef.current = onMessages;
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    // 대화 목록만 아래로 내린다 (scrollIntoView 는 바깥 화면까지 채팅 위치로 끌고 간다)
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [messages.length]);
+
+  // 대화를 열어 둔 동안 새 메시지를 불러오고 상대방 메시지를 읽음 처리한다
+  useEffect(() => {
+    let alive = true;
+    const url = "/api/campaigns/direct-messages";
+    const sync = async () => {
+      if (document.hidden) return;
+      try {
+        const res = await fetch(`${url}?participation_id=${encodeURIComponent(participationId)}`, { cache: "no-store" });
+        if (!res.ok || !alive) return;
+        let list = (await res.json()) as CampaignDirectMessage[];
+        if (list.some((m) => !m.read && m.from_role !== currentUserRole)) {
+          const read = await fetch(url, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ participation_id: participationId }),
+          });
+          if (read.ok) list = list.map((m) => (m.from_role !== currentUserRole ? { ...m, read: true } : m));
+        }
+        if (!alive) return;
+        setMessages(list);
+        onMessagesRef.current?.(list);
+      } catch {
+        // 일시적인 통신 오류는 다음 주기에 다시 시도한다
+      }
+    };
+    void sync();
+    const timer = window.setInterval(() => void sync(), 15_000);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [participationId, currentUserRole]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -65,10 +102,11 @@ export function DirectMessageThread({
       });
       if (res.ok) {
         const newMsg = await res.json();
-        setMessages((prev) => [...prev, newMsg]);
+        setMessages((prev) => (prev.some((m) => m.id === newMsg.id) ? prev : [...prev, newMsg]));
         setText("");
       } else {
-        showToast("메시지 전송에 실패했습니다.");
+        const err = await res.json().catch(() => ({}));
+        showToast(err.error ?? "메시지 전송에 실패했습니다.");
       }
     });
   }
@@ -80,21 +118,21 @@ export function DirectMessageThread({
   return (
     <div className="flex flex-col">
       {toast && (
-        <div className="fixed top-4 left-1/2 z-[100] -translate-x-1/2 rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg">
+        <div className="fixed top-4 left-1/2 z-[310] -translate-x-1/2 rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg">
           {toast}
         </div>
       )}
 
       {unreadCount > 0 && (
-        <div className="mb-2 flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 border border-amber-200">
-          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-white text-[10px] font-bold">
+        <div className="mb-2 flex items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-2 text-xs font-semibold text-brand-purple border border-violet-200">
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-purple text-white text-[10px] font-bold">
             {unreadCount}
           </span>
           읽지 않은 메시지가 있습니다
         </div>
       )}
 
-      <div className="flex flex-col gap-2 max-h-64 overflow-y-auto px-1 py-2 rounded-xl bg-gray-50 border border-gray-100">
+      <div ref={listRef} className="flex flex-col gap-2 max-h-64 overflow-y-auto px-1 py-2 rounded-xl bg-gray-50 border border-gray-100">
         {messages.length === 0 ? (
           <p className="text-center text-xs text-gray-400 py-8">아직 메시지가 없습니다. 첫 메시지를 보내보세요!</p>
         ) : (
@@ -111,9 +149,9 @@ export function DirectMessageThread({
                   )}
                   <div
                     className={[
-                      "rounded-2xl px-4 py-2 text-sm leading-relaxed",
+                      "rounded-2xl px-4 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]",
                       isMine
-                        ? "bg-amber-500 text-white rounded-tr-sm"
+                        ? "bg-brand-purple text-white rounded-tr-sm"
                         : "bg-white text-gray-800 border border-gray-200 rounded-tl-sm shadow-sm",
                     ].join(" ")}
                   >
@@ -130,27 +168,28 @@ export function DirectMessageThread({
             );
           })
         )}
-        <div ref={bottomRef} />
       </div>
 
       <div className="mt-2 flex gap-2">
         <input
           type="text"
           placeholder="메시지를 입력하세요..."
+          aria-label="메시지"
+          maxLength={3000}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               handleSend();
             }
           }}
-          className="flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+          className="min-w-0 flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
         />
         <button
           onClick={handleSend}
           disabled={isPending || !text.trim()}
-          className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50 shrink-0"
+          className="rounded-xl bg-brand-purple px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50 shrink-0"
         >
           전송
         </button>

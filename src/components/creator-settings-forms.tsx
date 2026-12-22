@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormActionState } from "@/components/form";
-import { Card, Field, Input } from "@/components/ui";
+import { Card, Field, Input, Select } from "@/components/ui";
 import { SubmitButton, FormMessage, initialActionState } from "@/components/form";
 import { updateNicknameAction, changePasswordAction, updateCreatorEligibilityAction } from "@/lib/actions/settings-actions";
 
@@ -40,14 +40,14 @@ export function CreatorSettingsForms({
         <p className="mt-1 mb-4 text-sm text-gray-500">운영자의 성별·연령 조건을 판정할 때 사용합니다. 팔로워 수는 인증된 채널 정보를 기준으로 합니다.</p>
         <form action={eligibilityAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="성별" required>
-            <select aria-label="성별" name="creator_gender" defaultValue={creatorGender} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" required>
+            <Select aria-label="성별" name="creator_gender" defaultValue={creatorGender} required>
               <option value="" disabled>선택</option><option value="female">여성</option><option value="male">남성</option><option value="other">기타</option>
-            </select>
+            </Select>
           </Field>
           <Field label="연령대" required>
-            <select aria-label="연령대" name="creator_age_group" defaultValue={creatorAgeGroup} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" required>
+            <Select aria-label="연령대" name="creator_age_group" defaultValue={creatorAgeGroup} required>
               <option value="" disabled>선택</option><option value="teens">10대</option><option value="20s">20대</option><option value="30s">30대</option><option value="40plus">40대 이상</option>
-            </select>
+            </Select>
           </Field>
           <div className="flex items-center gap-3 sm:col-span-2"><SubmitButton>참여 자격 저장</SubmitButton><FormMessage state={eligibilityState} /></div>
         </form>

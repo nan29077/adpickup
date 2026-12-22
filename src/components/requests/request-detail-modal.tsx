@@ -202,7 +202,7 @@ export function RequestDetailModal({
           <div className="rounded-xl bg-gray-50 p-4 space-y-2 text-sm">
             <div className="flex justify-between">
               <span className="text-gray-500">예산/보상</span>
-              <span className="font-bold text-amber-600">{formatKRW(request.budget)}</span>
+              <span className="font-bold text-brand-purple">{formatKRW(request.budget)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-500">플랫폼</span>
@@ -302,8 +302,8 @@ export function RequestDetailModal({
             </div>
           )}
           {canApply && (
-            <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
-              <div className="text-sm font-semibold text-amber-800">이 의뢰에 참여 신청</div>
+            <div className="space-y-3 rounded-xl border border-violet-200 bg-violet-50 p-4">
+              <div className="text-sm font-semibold text-violet-800">이 의뢰에 참여 신청</div>
               <div>
                 <label htmlFor="req-proposal" className="mb-1 block text-xs font-medium text-gray-600">제안 내용 (경력·작업 계획 등)</label>
                 <textarea
@@ -311,7 +311,7 @@ export function RequestDetailModal({
                   value={proposal}
                   maxLength={2000}
                   onChange={(e) => setProposal(e.target.value)}
-                  className="min-h-[70px] w-full resize-none rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  className="min-h-[70px] w-full resize-none rounded-xl border border-violet-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
                 />
               </div>
               <div>
@@ -324,14 +324,14 @@ export function RequestDetailModal({
                   max={request.budget}
                   value={proposedPrice}
                   onChange={(e) => setProposedPrice(e.target.value)}
-                  className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  className="w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
                 />
               </div>
               <button
                 type="button"
                 onClick={handleApply}
                 disabled={isPending}
-                className="w-full rounded-xl bg-amber-500 py-2.5 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50"
+                className="w-full rounded-xl bg-brand-purple py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
               >
                 {isPending ? "신청 중..." : "참여 신청하기"}
               </button>
@@ -340,8 +340,8 @@ export function RequestDetailModal({
 
           {/* 결과물 제출 폼 */}
           {canSubmit && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
-              <div className="text-sm font-semibold text-amber-800">결과물 제출</div>
+            <div className="rounded-xl border border-violet-200 bg-violet-50 p-4 space-y-3">
+              <div className="text-sm font-semibold text-violet-800">결과물 제출</div>
 
               {/* File upload */}
               <div>
@@ -349,7 +349,7 @@ export function RequestDetailModal({
                   영상 파일 업로드 (mp4, mov, avi 등)
                 </label>
                 <div
-                  className="flex items-center gap-3 cursor-pointer rounded-xl border-2 border-dashed border-amber-300 bg-white p-3 hover:border-amber-500 transition-colors"
+                  className="flex items-center gap-3 cursor-pointer rounded-xl border-2 border-dashed border-violet-300 bg-white p-3 hover:border-violet-500 transition-colors"
                   onClick={() => fileRef.current?.click()}
                 >
                   <input
@@ -383,7 +383,7 @@ export function RequestDetailModal({
                 value={videoFile ? "" : videoUrl}
                 disabled={!!videoFile}
                 onChange={(e) => setVideoUrl(e.target.value)}
-                className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-50"
+                className="w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400 disabled:opacity-50"
               />
 
               <textarea
@@ -391,13 +391,13 @@ export function RequestDetailModal({
                 placeholder="메모 또는 작업 설명 (선택)"
                 value={submitMessage}
                 onChange={(e) => setSubmitMessage(e.target.value)}
-                className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 min-h-[60px] resize-none"
+                className="w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400 min-h-[60px] resize-none"
               />
 
               <button
                 onClick={handleUploadAndSubmit}
                 disabled={isPending || uploading || (!videoFile && !videoUrl.trim())}
-                className="w-full rounded-xl bg-amber-500 py-2.5 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full rounded-xl bg-brand-purple py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {uploading ? "업로드 중..." : isPending ? "제출 중..." : "결과물 제출하기"}
               </button>

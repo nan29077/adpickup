@@ -32,7 +32,7 @@ export function CampaignCommentSection({
   const roleColor: Record<string, string> = {
     admin: "bg-purple-100 text-purple-700",
     creator: "bg-blue-100 text-blue-700",
-    advertiser: "bg-amber-100 text-amber-700",
+    advertiser: "bg-violet-100 text-brand-purple",
   };
 
   function handleSend() {
@@ -104,7 +104,7 @@ export function CampaignCommentSection({
                     className={[
                       "rounded-xl px-3 py-2 text-sm",
                       isMe
-                        ? "bg-amber-500 text-white"
+                        ? "bg-brand-purple text-white"
                         : "bg-white border border-gray-200 text-gray-800",
                     ].join(" ")}
                   >
@@ -134,12 +134,12 @@ export function CampaignCommentSection({
             }
           }}
           placeholder="댓글을 입력하세요..."
-          className="flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+          className="flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
         />
         <button
           onClick={handleSend}
           disabled={isPending || !text.trim()}
-          className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="rounded-xl bg-brand-purple px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           전송
         </button>

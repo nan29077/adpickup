@@ -71,14 +71,6 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
     );
   }
 
-  // 캠페인별 참여 인원 수 집계
-  const participationCounts: Record<string, number> = {};
-  // 취소·미선발 건은 자리를 차지하지 않으므로 제외 (서버 정원 계산과 같은 기준)
-  for (const p of (db.campaign_participations ?? [])) {
-    if (["cancelled", "application_rejected", "rejected"].includes(p.status)) continue;
-    participationCounts[p.campaign_id] = (participationCounts[p.campaign_id] ?? 0) + 1;
-  }
-
   // 내 제출물 (campaign_submissions 워크플로우)
   const mySubmissions = (db.campaign_submissions ?? []).filter(
     (s) => s.creator_id === user.id
@@ -131,6 +123,8 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
       /** 모집 마감(정원 충족) 여부 */
       deployFull: boolean;
       videoFull: boolean;
+      /** 참여 유형별 모집 정원과 현재 참여 수 (서버 정원 계산과 같은 기준) */
+      capacity: Record<"deploy" | "video_production", { limit: number; active: number }>;
       /** 참여 기한 경과 여부 (한국 시간 마감일 23:59 기준) */
       expired: boolean;
     }
@@ -149,6 +143,10 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
       // 플랫폼별 배포 건수가 지정된 캠페인은 내 인증 채널 플랫폼에 남은 자리가 있어야 참여 가능
       deployFull: !campaignAcceptsType(c, "deploy") || deployCap.full || (platformTargets(c) !== null && myVerifiedPlatforms.some((pf) => c.platforms.includes(pf)) && deployablePlatforms(db, user.id, c).length === 0),
       videoFull: !campaignAcceptsType(c, "video_production") || videoCap.full,
+      capacity: {
+        deploy: { limit: deployCap.limit, active: deployCap.active },
+        video_production: { limit: videoCap.limit, active: videoCap.active },
+      },
       expired: isPastDeadline(c.end_date),
     };
   }
@@ -195,7 +193,6 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
         canJoin={isProMember(db, user)}
         initialComments={initialComments}
         initialDirectMessages={initialDirectMessages}
-        participationCounts={participationCounts}
         initialWork={work}
         userId={user.id}
         userName={displayName(user)}

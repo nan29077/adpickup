@@ -297,7 +297,7 @@ export default async function SiteManagementPage() {
 
       <section>
         <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-gray-800">
-          <IconCheckCircle size={16} className="text-amber-500" />
+          <IconCheckCircle size={16} className="text-brand-purple" />
           회원 이메일 인증
         </h2>
         <Card>

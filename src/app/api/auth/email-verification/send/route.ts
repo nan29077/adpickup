@@ -54,12 +54,14 @@ export async function POST(request: Request) {
     rateLimit("email-send-global", GLOBAL_SEND_LIMIT, 60 * 60 * 1000);
     const id = genId();
     const code = generateEmailCode();
+    // 메일을 보내기 전에 계산한다 — 비밀키 누락 시 쓸 수 없는 인증번호가 발송되는 것 방지
+    const codeHash = hashEmailCode(email, code);
     await sendVerificationEmail({ to: email, senderEmail, code, idempotencyKey: `signup-${id}` });
     tx((database) => {
       database.email_verifications.push({
         id,
         email,
-        code_hash: hashEmailCode(email, code),
+        code_hash: codeHash,
         expires_at: new Date(Date.now() + EMAIL_CODE_TTL_MS).toISOString(),
         verified_at: null,
         consumed_at: null,

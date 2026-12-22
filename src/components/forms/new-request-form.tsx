@@ -61,6 +61,7 @@ export function NewRequestForm({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="희망 납기일">
             <Input type="date" name="due_date" />
+            <FieldError state={state} name="due_date" />
           </Field>
           <Field label="특정 SellerClip 회원 지정" hint="미지정 시 공개 의뢰됩니다.">
             <Select name="designated_creator_id" defaultValue="">

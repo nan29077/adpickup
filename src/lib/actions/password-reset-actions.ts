@@ -62,7 +62,10 @@ export async function requestPasswordResetAction(_prev: PasswordResetState, fd: 
 
   const id = genId();
   const code = generateEmailCode();
+  let codeHash: string;
   try {
+    // 메일을 보내기 전에 계산한다 — 비밀키 누락 시 쓸 수 없는 인증번호가 발송되는 것 방지
+    codeHash = hashResetCode(email, code);
     await sendPasswordResetEmail({ to: user.email, senderEmail, code, idempotencyKey: `pw-reset-${id}` });
   } catch (error) {
     console.error("password reset email failed", error);
@@ -76,7 +79,7 @@ export async function requestPasswordResetAction(_prev: PasswordResetState, fd: 
       id,
       user_id: user.id,
       email,
-      code_hash: hashResetCode(email, code),
+      code_hash: codeHash,
       expires_at: new Date(Date.now() + EMAIL_CODE_TTL_MS).toISOString(),
       attempts: 0,
       consumed_at: null,

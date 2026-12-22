@@ -14,9 +14,9 @@ const now = () => new Date().toISOString();
 
 const payoutSchema = z.object({
   amount: z.coerce.number().int().min(1, "출금액을 입력하세요."),
-  bank_name: z.string().min(1, "은행명을 입력하세요."),
-  bank_account_number: z.string().regex(/^[0-9-]{8,30}$/, "계좌번호 형식을 확인하세요."),
-  account_holder: z.string().min(1, "예금주를 입력하세요."),
+  bank_name: z.string().trim().min(1, "은행명을 입력하세요.").max(30, "은행명을 확인하세요."),
+  bank_account_number: z.string().trim().regex(/^[0-9-]{8,30}$/, "계좌번호 형식을 확인하세요."),
+  account_holder: z.string().trim().min(1, "예금주를 입력하세요.").max(50, "예금주를 확인하세요."),
   resident_id_number: z.string().regex(/^\d{6}-?\d{7}$/, "주민등록번호 형식을 확인하세요.").optional(),
 });
 

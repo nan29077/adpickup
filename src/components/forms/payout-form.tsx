@@ -23,13 +23,16 @@ export function PayoutForm({ available, minPayout = 1 }: { available: number; mi
       </Field>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Field label="은행" required>
-          <Input name="bank_name" placeholder="국민은행" required />
+          <Input name="bank_name" placeholder="국민은행" maxLength={30} required />
+          <FieldError state={state} name="bank_name" />
         </Field>
         <Field label="계좌번호" required>
-          <Input name="bank_account_number" placeholder="000-00-000000" required />
+          <Input name="bank_account_number" placeholder="000-00-000000" inputMode="numeric" required />
+          <FieldError state={state} name="bank_account_number" />
         </Field>
         <Field label="예금주" required>
-          <Input name="account_holder" required />
+          <Input name="account_holder" maxLength={50} required />
+          <FieldError state={state} name="account_holder" />
         </Field>
       </div>
 
@@ -70,7 +73,10 @@ export function PayoutForm({ available, minPayout = 1 }: { available: number; mi
                 placeholder="000000-0000000"
                 maxLength={14}
                 className="tracking-widest"
+                inputMode="numeric"
+                autoComplete="off"
               />
+              <FieldError state={state} name="resident_id_number" />
             </Field>
             <p className="mt-1.5 text-xs text-orange-600">
               형식: 생년월일 6자리 - 뒤 7자리 (예: 901231-1234567)

@@ -32,7 +32,6 @@ interface Props {
   myParticipations: CampaignParticipation[];
   initialComments: Record<string, CampaignComment[]>;
   initialDirectMessages: Record<string, CampaignDirectMessage[]>;
-  participationCounts: Record<string, number>;
   userId: string;
   userName: string;
   mySubmissions?: CampaignSubmission[];
@@ -41,7 +40,7 @@ interface Props {
   /** 캠페인별 건당 예상 수익 (정책설정의 크리에이터 지급액 기준) */
   expectedRewards?: Record<string, { deploy: number; video: number }>;
   /** 캠페인별 배포 영상 풀 정보 (순차 게이트 + 분배/소진) */
-  distributionInfo?: Record<string, { pool: boolean; unlocked: boolean; remaining: number; total: number; deployFull?: boolean; videoFull?: boolean; expired?: boolean }>;
+  distributionInfo?: Record<string, { pool: boolean; unlocked: boolean; remaining: number; total: number; deployFull?: boolean; videoFull?: boolean; capacity?: Record<ParticipationType, { limit: number; active: number }>; expired?: boolean }>;
   /** 내 배포 참여에 분배된 영상 (participation_id -> 영상) */
   myAssignedVideos?: Record<string, { id: string; url: string | null; file_data: string | null; file_name: string | null; status: string }>;
   favoriteCampaignIds?: string[];
@@ -65,14 +64,16 @@ const STEPS = ["참여 신청", "작업 진행", "제출 · 검수", "승인 완
 function participationStep(status: CampaignParticipation["status"]): number {
   switch (status) {
     case "applied": return 0;
-    case "accepted": return 0;
-    case "video_submitted": return 1;
-    case "video_approved": return 2;
-    case "video_rejected": return 1;
-    case "deploy_submitted": return 2;
-    case "deploy_approved":
-    case "completed": return 3;
-    case "deploy_rejected": return 2;
+    case "accepted":
+    case "revision_requested": return 1;
+    case "video_submitted":
+    case "deploy_submitted":
+    case "video_rejected":
+    case "deploy_rejected":
+    case "disputed": return 2;
+    case "video_approved":
+    case "deploy_approved": return 3;
+    case "completed": return STEPS.length; // 모든 단계 완료
     default: return 0;
   }
 }
@@ -150,7 +151,7 @@ function SubmissionStatusBadge({ status }: { status: CampaignSubmission["status"
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+    <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-semibold text-brand-purple">
       <Clock size={11} strokeWidth={2} /> 검토 중
     </span>
   );
@@ -196,13 +197,13 @@ function SubmissionCommentForm({
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="운영자에게 답글 달기..."
-        className="flex-1 rounded-xl border border-amber-200 bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+        className="flex-1 rounded-xl border border-violet-200 bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-violet-400"
         disabled={isPending}
       />
       <button
         type="submit"
         disabled={isPending || !text.trim()}
-        className="flex items-center gap-1 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-50"
+        className="flex items-center gap-1 rounded-xl bg-brand-purple px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
       >
         <Send size={11} /> 전송
       </button>
@@ -248,9 +249,9 @@ function Stepper({ currentStep, rejected }: { currentStep: number; rejected?: bo
               <div
                 className={[
                   "h-7 w-7 rounded-full border-2 flex items-center justify-center text-xs font-bold",
-                  done ? "bg-amber-500 border-amber-500 text-white" :
+                  done ? "bg-brand-purple border-brand-purple text-white" :
                   stepRejected ? "bg-red-500 border-red-500 text-white" :
-                  active ? "bg-white border-amber-500 text-amber-600" :
+                  active ? "bg-white border-brand-purple text-brand-purple" :
                   "bg-white border-gray-300 text-gray-400",
                 ].join(" ")}
               >
@@ -258,16 +259,16 @@ function Stepper({ currentStep, rejected }: { currentStep: number; rejected?: bo
               </div>
               <span className={[
                 "mt-1 text-[10px] text-center leading-tight",
-                done ? "text-amber-600 font-semibold" :
+                done ? "text-brand-purple font-semibold" :
                 stepRejected ? "text-red-600 font-semibold" :
-                active ? "text-amber-600 font-semibold" :
+                active ? "text-brand-purple font-semibold" :
                 "text-gray-400",
               ].join(" ")}>
                 {label}
               </span>
             </div>
             {!isLast && (
-              <div className={["h-0.5 flex-1 mt-[-14px]", done ? "bg-amber-400" : "bg-gray-200"].join(" ")} />
+              <div className={["h-0.5 flex-1 mt-[-14px]", done ? "bg-brand-purple" : "bg-gray-200"].join(" ")} />
             )}
           </div>
         );
@@ -283,7 +284,6 @@ export function CreatorCampaignsUI({
   myParticipations,
   initialComments,
   initialDirectMessages,
-  participationCounts,
   userId,
   userName,
   mySubmissions = [],
@@ -511,9 +511,8 @@ export function CreatorCampaignsUI({
 
   function AvailableCampaignCard({ entry }: { entry: AvailableEntry }) {
     const { campaign: c, participationType } = entry;
-    const currentCount = participationCounts[c.id] ?? 0;
-    const limit = c.participation_limit;
-    const isFull = limit != null && currentCount >= limit;
+    const { limit = 0, active: currentCount = 0 } = distributionInfo[c.id]?.capacity?.[participationType] ?? {};
+    const isFull = limit > 0 && currentCount >= limit;
 
     return (
       <div
@@ -543,17 +542,17 @@ export function CreatorCampaignsUI({
                 <><span>·</span><span>영상제작 {c.video_production_count}건</span></>
               )}
             </div>
-            {limit != null && (
+            {limit > 0 && (
               <div className="mt-3">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-semibold text-gray-600">참여가능 인원 <span className="text-amber-600">{limit}명</span></span>
+                  <span className="text-xs font-semibold text-gray-600">모집 인원 <span className="text-brand-purple">{limit}명</span></span>
                   <span className="text-xs text-gray-500">현재 <span className="font-semibold text-gray-800">{currentCount}</span>명 참여</span>
                 </div>
                 <div className="w-full rounded-full bg-gray-100 h-2.5 overflow-hidden">
                   <div
                     className={[
                       "h-2.5 rounded-full transition-all",
-                      isFull ? "bg-gray-500" : "bg-gradient-to-r from-amber-400 to-amber-500",
+                      isFull ? "bg-gray-500" : "bg-gradient-to-r from-brand-purple to-brand-pink",
                     ].join(" ")}
                     style={{ width: `${Math.min(100, Math.round((currentCount / limit) * 100))}%` }}
                   />
@@ -568,13 +567,13 @@ export function CreatorCampaignsUI({
             type="button"
             aria-label={favorites.has(c.id) ? "찜 해제" : "찜하기"}
             onClick={(event) => { event.stopPropagation(); void toggleFavorite(c.id); }}
-            className={`shrink-0 rounded-full border px-3 py-1 text-sm font-bold ${favorites.has(c.id) ? "border-amber-300 bg-amber-50 text-amber-600" : "border-gray-200 text-gray-400"}`}
+            className={`shrink-0 rounded-full border px-3 py-1 text-sm font-bold ${favorites.has(c.id) ? "border-violet-300 bg-violet-50 text-brand-purple" : "border-gray-200 text-gray-400"}`}
           >
             {favorites.has(c.id) ? "★ 찜" : "☆ 찜"}
           </button>
           <div className="text-right shrink-0">
             <div className="text-xs text-gray-400">건당 예상 수익</div>
-            <div className="text-sm font-bold text-amber-600">
+            <div className="text-sm font-bold text-brand-purple">
               {formatKRW(rewardFor(c.id, participationType))}
             </div>
           </div>
@@ -590,7 +589,7 @@ export function CreatorCampaignsUI({
             <button
               onClick={(e) => { e.stopPropagation(); handleJoin(c.id, participationType); }}
               disabled={isPending}
-              className="rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              className="rounded-xl bg-gradient-to-r from-brand-purple to-brand-pink px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
             >
               {participationTypeLabel(participationType)} 신청
             </button>
@@ -626,7 +625,7 @@ export function CreatorCampaignsUI({
                 </span>
               )}
               {unreadDMs > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-white">
+                <span className="inline-flex items-center gap-1 rounded-full bg-brand-purple px-2.5 py-0.5 text-xs font-bold text-white">
                   <MessageSquare size={11} /> 새 메시지 {unreadDMs}
                 </span>
               )}
@@ -641,7 +640,7 @@ export function CreatorCampaignsUI({
           </div>
           <div className="text-right shrink-0">
             <div className="text-xs text-gray-400">건당 예상 수익</div>
-            <div className="text-sm font-bold text-amber-600">
+            <div className="text-sm font-bold text-brand-purple">
               {formatKRW(rewardFor(c.id, ptype))}
             </div>
           </div>
@@ -650,7 +649,7 @@ export function CreatorCampaignsUI({
         {statusGuidance(participation.status) && (
           <div className={[
             "mt-2 rounded-lg px-3 py-1.5 text-xs font-medium",
-            isRejected ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700",
+            isRejected ? "bg-red-50 text-red-700" : "bg-violet-50 text-brand-purple",
           ].join(" ")}>
             {statusGuidance(participation.status)}
           </div>
@@ -711,7 +710,7 @@ export function CreatorCampaignsUI({
             <div className="rounded-xl bg-gray-50 p-4 space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-gray-500">건당 예상 수익</span>
-                <span className="font-semibold text-amber-600">
+                <span className="font-semibold text-brand-purple">
                   {formatKRW(rewardFor(c.id, ptype))}
                 </span>
               </div>
@@ -726,7 +725,7 @@ export function CreatorCampaignsUI({
               {ptype === "deploy" && participation?.platform && (
                 <div className="flex justify-between">
                   <span className="text-gray-500">내 배포 플랫폼</span>
-                  <span className="font-semibold text-amber-700">{PLATFORM_LABELS[participation.platform] ?? participation.platform}</span>
+                  <span className="font-semibold text-brand-purple">{PLATFORM_LABELS[participation.platform] ?? participation.platform}</span>
                 </div>
               )}
               {ptype === "deploy" && c.distribution_count > 0 && (
@@ -739,12 +738,6 @@ export function CreatorCampaignsUI({
                 <div className="flex justify-between">
                   <span className="text-gray-500">영상제작 건수</span>
                   <span className="font-medium text-gray-800">{c.video_production_count}건</span>
-                </div>
-              )}
-              {c.participation_limit && (
-                <div className="flex justify-between">
-                  <span className="text-gray-500">참여 제한</span>
-                  <span className="font-medium text-gray-800">최대 {c.participation_limit}명</span>
                 </div>
               )}
             </div>
@@ -864,7 +857,7 @@ export function CreatorCampaignsUI({
                 <div className="text-sm font-semibold text-gray-700 mb-1">내 진행 상황</div>
                 <div className={[
                   "rounded-xl border px-4 py-2 text-sm font-medium",
-                  isRejected ? "border-red-200 bg-red-50 text-red-700" : "border-amber-200 bg-amber-50 text-amber-700",
+                  isRejected ? "border-red-200 bg-red-50 text-red-700" : "border-violet-200 bg-violet-50 text-brand-purple",
                 ].join(" ")}>
                   {statusLabel(participation.status)}
                 </div>
@@ -872,7 +865,7 @@ export function CreatorCampaignsUI({
                 {statusGuidance(participation.status) && (
                   <div className={[
                     "mt-2 rounded-lg px-3 py-1.5 text-xs font-medium",
-                    isRejected ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700",
+                    isRejected ? "bg-red-50 text-red-700" : "bg-violet-50 text-brand-purple",
                   ].join(" ")}>
                     {statusGuidance(participation.status)}
                   </div>
@@ -894,17 +887,17 @@ export function CreatorCampaignsUI({
             )}
 
             {participation && ptype === "video_production" && (participation.status === "accepted" || participation.status === "video_rejected") && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
-                <div className="text-sm font-semibold text-amber-800">영상 제출하기</div>
+              <div className="rounded-xl border border-violet-200 bg-violet-50 p-4 space-y-3">
+                <div className="text-sm font-semibold text-violet-800">영상 제출하기</div>
                 <input
                   type="url"
                   placeholder="영상 URL (YouTube, Drive 등)"
                   value={videoUrl}
                   onChange={(e) => setVideoUrl(e.target.value)}
-                  className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  className="w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
                 />
                 <div>
-                  <label className="text-xs font-medium text-amber-700 mb-1 block">영상 원본 파일 첨부 (선택)</label>
+                  <label className="text-xs font-medium text-brand-purple mb-1 block">영상 원본 파일 첨부 (선택)</label>
                   <input
                     type="file"
                     accept="video/*"
@@ -913,20 +906,20 @@ export function CreatorCampaignsUI({
                       if (!file) return;
                       setVideoFile(file);
                     }}
-                    className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs text-gray-600 focus:outline-none"
+                    className="w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-xs text-gray-600 focus:outline-none"
                   />
-                  {videoFile && <p className="mt-1 text-[10px] text-amber-700">첨부됨: {videoFile.name}</p>}
+                  {videoFile && <p className="mt-1 text-[10px] text-brand-purple">첨부됨: {videoFile.name}</p>}
                 </div>
                 <textarea
                   placeholder="영상 설명 (선택)"
                   value={videoNote}
                   onChange={(e) => setVideoNote(e.target.value)}
-                  className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 min-h-[60px] resize-none"
+                  className="w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400 min-h-[60px] resize-none"
                 />
                 <button
                   onClick={() => handleVideoSubmit(c.id)}
                   disabled={isPending}
-                  className="w-full rounded-xl bg-amber-500 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50"
+                  className="w-full rounded-xl bg-brand-purple py-2 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
                 >
                   영상 제출하기
                 </button>
@@ -950,13 +943,13 @@ export function CreatorCampaignsUI({
                 }).catch(() => {});
               };
               return (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
+              <div className="rounded-xl border border-violet-200 bg-violet-50 p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="text-sm font-semibold text-amber-800">📥 배포할 영상 — 퍼가서 내 채널에 올리세요</div>
+                  <div className="text-sm font-semibold text-violet-800">📥 배포할 영상 — 퍼가서 내 채널에 올리세요</div>
                   {assigned && (
                     <span className={[
                       "rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                      downloaded ? "bg-green-100 text-green-700" : "bg-amber-200 text-amber-800",
+                      downloaded ? "bg-green-100 text-green-700" : "bg-violet-200 text-violet-800",
                     ].join(" ")}>
                       {assigned.status === "distributed" ? "배포완료" : downloaded ? "다운로드됨" : "내게 분배됨"}
                     </span>
@@ -971,7 +964,7 @@ export function CreatorCampaignsUI({
                     rel="noreferrer"
                     download={assigned?.file_name ?? ""}
                     onClick={markDownloaded}
-                    className="rounded-lg bg-amber-500 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-600"
+                    className="rounded-lg bg-brand-purple px-3 py-2 text-xs font-semibold text-white hover:bg-violet-700"
                   >
                     ⬇ 영상 다운로드(퍼가기)
                   </a>
@@ -983,12 +976,12 @@ export function CreatorCampaignsUI({
                         showToast("영상 링크를 복사했습니다");
                       }
                     }}
-                    className="rounded-lg border border-amber-400 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100"
+                    className="rounded-lg border border-violet-400 px-3 py-2 text-xs font-semibold text-brand-purple hover:bg-violet-100"
                   >
                     🔗 영상 링크 복사
                   </button>
                 </div>
-                <p className="text-xs text-amber-700">
+                <p className="text-xs text-brand-purple">
                   이 영상은 회원님에게 배타적으로 분배된 영상입니다. 다운로드해 본인 SNS 채널에 업로드한 뒤, 아래에 게시물 링크를 제출하면 배포 수익이 지급됩니다.
                 </p>
               </div>
@@ -1074,7 +1067,7 @@ export function CreatorCampaignsUI({
               <button
                 onClick={() => handleJoin(c.id, ptype)}
                 disabled={isPending}
-                className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 py-3 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
+                className="w-full rounded-xl bg-gradient-to-r from-brand-purple to-brand-pink py-3 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
               >
                 {participationTypeLabel(ptype)} 신청하기
               </button>
@@ -1101,7 +1094,7 @@ export function CreatorCampaignsUI({
                 <div className="flex items-center gap-2 mb-3">
                   <div className="text-sm font-semibold text-gray-700">운영자와 채팅</div>
                   {myDMs.filter((m) => !m.read && m.from_role !== "creator").length > 0 && (
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-white text-[10px] font-bold">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-purple text-white text-[10px] font-bold">
                       {myDMs.filter((m) => !m.read && m.from_role !== "creator").length}
                     </span>
                   )}
@@ -1114,6 +1107,7 @@ export function CreatorCampaignsUI({
                   currentUserName={userName}
                   currentUserRole="creator"
                   initialMessages={myDMs}
+                  onMessages={(list) => setDirectMessages((prev) => ({ ...prev, [participation.id]: list }))}
                 />
               </div>
             )}
@@ -1127,7 +1121,7 @@ export function CreatorCampaignsUI({
   return (
     <div>
       {toast && (
-        <div className="fixed top-4 left-1/2 z-[100] -translate-x-1/2 rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg">
+        <div className="fixed top-4 left-1/2 z-[310] -translate-x-1/2 rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg">
           {toast}
         </div>
       )}
@@ -1164,7 +1158,7 @@ export function CreatorCampaignsUI({
             <p className="mt-1 text-sm text-gray-400">{tab === "favorites" ? "관심 캠페인으로 저장한 모집 중 캠페인이 없습니다." : "현재 모집 중인 캠페인이 없습니다. 새 캠페인이 열리면 알림으로 알려드려요."}</p>
             {tab !== "favorites" && (
               <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <a href="/creator/social" className="inline-flex min-h-[40px] items-center rounded-full bg-amber-400 px-4 text-sm font-bold text-black">내 SNS 채널 인증하기</a>
+                <a href="/creator/social" className="inline-flex min-h-[40px] items-center rounded-full bg-brand-purple px-4 text-sm font-bold text-white">내 SNS 채널 인증하기</a>
                 <a href="/creator/settings" className="inline-flex min-h-[40px] items-center rounded-full border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700">알림 설정</a>
               </div>
             )}
