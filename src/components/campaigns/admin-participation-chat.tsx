@@ -1,0 +1,51 @@
+"use client";
+
+import { useState } from "react";
+import type { CampaignDirectMessage } from "@/lib/schema";
+import { DirectMessageThread } from "./direct-message-thread";
+
+interface Props {
+  participationId: string;
+  campaignId: string;
+  creatorId: string;
+  creatorName: string;
+  adminId: string;
+  adminName: string;
+  initialMessages: CampaignDirectMessage[];
+}
+
+/** 관리자 일거리 관리 화면에서 참여 회원과 주고받는 1:1 대화 (펼쳤을 때만 불러오고 읽음 처리한다) */
+export function AdminParticipationChat({ participationId, campaignId, creatorId, creatorName, adminId, adminName, initialMessages }: Props) {
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState(initialMessages);
+  const unread = messages.filter((m) => !m.read && m.from_role !== "admin").length;
+  const panelId = `chat-${participationId}`;
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:border-brand-purple hover:text-brand-purple"
+      >
+        {creatorName}님과 대화{messages.length > 0 ? ` ${messages.length}` : ""}
+        {unread > 0 && <span className="rounded-full bg-brand-purple px-1.5 text-[11px] font-bold text-white">새 메시지 {unread}</span>}
+      </button>
+      {open && (
+        <div id={panelId} className="mt-2 max-w-xl rounded-xl border border-gray-100 bg-white p-3">
+          <DirectMessageThread
+            participationId={participationId}
+            campaignId={campaignId}
+            creatorId={creatorId}
+            currentUserId={adminId}
+            currentUserName={adminName}
+            currentUserRole="admin"
+            initialMessages={messages}
+            onMessages={setMessages}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

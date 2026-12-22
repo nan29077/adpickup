@@ -18,14 +18,14 @@ const now = () => new Date().toISOString();
 
 // === BUYER: 제작 의뢰 등록 (5.3) -> 결제 ==============================
 const reqSchema = z.object({
-  title: z.string().min(1, "제목을 입력하세요."),
-  requirements: z.string().min(1, "상세 요구사항을 입력하세요."),
+  title: z.string().trim().min(1, "제목을 입력하세요.").max(120, "제목은 120자 이하로 입력하세요."),
+  requirements: z.string().trim().min(1, "상세 요구사항을 입력하세요.").max(5000, "상세 요구사항은 5,000자 이하로 입력하세요."),
   reference_links: z.string().optional(),
   platform: z.enum(["youtube", "instagram", "tiktok"]),
   category_id: z.string().optional(),
   duration_seconds: z.coerce.number().int().min(1),
   budget: z.coerce.number().int().min(1, "예산을 입력하세요.").max(100_000_000, "예산은 1억 원 이하로 입력하세요."),
-  due_date: z.string().optional(),
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "날짜 형식이 올바르지 않습니다.").refine((v) => !Number.isNaN(Date.parse(v)) && !isPastDeadline(v), "마감일은 오늘 이후로 선택하세요.").optional(),
   designated_creator_id: z.string().optional(),
   is_public: z.string().optional(),
 });

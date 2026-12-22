@@ -26,7 +26,7 @@ export function AdminCampaignComments({ campaignId, initialComments, authorId, a
   const roleColor: Record<string, string> = {
     admin: "bg-purple-100 text-purple-700",
     creator: "bg-blue-100 text-blue-700",
-    advertiser: "bg-amber-100 text-amber-700",
+    advertiser: "bg-violet-100 text-brand-purple",
   };
 
   function handleSend() {
@@ -58,7 +58,7 @@ export function AdminCampaignComments({ campaignId, initialComments, authorId, a
       >
         <span>캠페인 채팅</span>
         {comments.length > 0 && (
-          <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">
+          <span className="inline-flex items-center rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-brand-purple">
             {comments.length}
           </span>
         )}

@@ -25,7 +25,7 @@ export default async function CreatorRequestsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="영상의뢰"
+        title="영상 제작 의뢰"
         description="공개 의뢰에 참여하고, 내 작업 결과물을 제출하세요."
       />
       {!isProMember(db, user) && (

@@ -615,3 +615,43 @@ test("React 19 form auto-reset is cancelled app-wide so server validation errors
   assert.match(read("src/app/layout.tsx"), /<KeepFormValues \/>/);
   assert.doesNotMatch(read("src/app/globals.css"), /\.sc-app-shell \.grid\.lg\\:grid-cols-2 \{ grid-template-columns: 1fr; \}/);
 });
+
+test("관리자는 일거리 관리 화면에서 회원의 1:1 메시지를 읽고 답할 수 있다", () => {
+  const page = read("src/app/admin/campaigns/page.tsx");
+  assert.match(page, /<AdminParticipationChat/);
+  assert.match(page, /unreadMemberMessages\(db, c\.id\) > 0/);
+  assert.match(read("src/components/campaigns/admin-participation-chat.tsx"), /currentUserRole="admin"/);
+  const api = read("src/app/api/campaigns/direct-messages/route.ts");
+  // 관리자도 대화 당사자이므로 읽음 처리에서 제외하지 않는다
+  assert.doesNotMatch(api, /user\.role !== "admin"/);
+  assert.match(api, /campaign && admins\.includes\(campaign\.advertiser_id\)/);
+});
+
+test("일거리 카드의 모집 인원은 서버 정원 계산을 그대로 쓴다", () => {
+  assert.match(read("src/app/creator/campaigns/page.tsx"), /capacity: \{\s*deploy: \{ limit: deployCap\.limit, active: deployCap\.active \}/);
+  assert.doesNotMatch(read("src/components/campaigns/creator-campaigns-ui.tsx"), /participation_limit|participationCounts/);
+});
+
+test("프로필 캐릭터는 DB를 여러 번 읽어도 바뀌지 않고 누적 수익은 처리 중 출금을 포함한다", async () => {
+  const { profileAvatarForSeed } = await loadPureModule("src/lib/profile-avatars.ts");
+  assert.equal(profileAvatarForSeed("member-1"), profileAvatarForSeed("member-1"));
+  assert.doesNotMatch(read("src/lib/db/json-provider.ts"), /randomProfileAvatar/);
+  assert.match(read("src/app/creator/page.tsx"), /w\.paid_balance \?\? 0\) \+ payoutInProgress/);
+});
+
+test("SNS 채널 등록은 잘못된 입력과 중복 채널을 안내하고 없는 광고주 경로로 연결하지 않는다", () => {
+  const social = read("src/lib/actions/social-actions.ts");
+  assert.match(social, /이미 등록한 채널입니다/);
+  assert.match(social, /channelKey\(s\.channel_url\) === key/);
+  for (const file of ["src/lib/campaign-workflow.ts", "src/app/api/support/route.ts", "src/lib/actions/notification-actions.ts", "src/lib/actions/settings-actions.ts", "src/lib/actions/submission-actions.ts"]) {
+    assert.doesNotMatch(read(file), /["'`]\/advertiser/, file);
+  }
+});
+
+test("인증번호 해시는 메일을 보내기 전에 계산해 쓸 수 없는 번호가 발송되지 않는다", () => {
+  const signup = read("src/app/api/auth/email-verification/send/route.ts");
+  assert.ok(signup.indexOf("const codeHash = hashEmailCode(") < signup.indexOf("await sendVerificationEmail("));
+  const reset = read("src/lib/actions/password-reset-actions.ts");
+  assert.ok(reset.indexOf("codeHash = hashResetCode(") < reset.indexOf("await sendPasswordResetEmail("));
+  assert.match(read("src/lib/email-verification.ts"), /NODE_ENV === "development" \? "sellerclip-dev-secret" : ""/);
+});

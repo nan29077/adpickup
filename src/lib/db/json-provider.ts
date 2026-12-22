@@ -11,7 +11,7 @@ import { DATA_DIR } from "../runtime-path.mjs";
 import type { Database } from "../schema";
 import { seedDatabase, createProductionDatabase, seedProductCategories, seedDemoProducts, seedDemoOrders, defaultCafe24Settings } from "../seed";
 import { syncAllCampaignVideos } from "../distribution";
-import { profileAvatarForSeed, randomProfileAvatar } from "../profile-avatars";
+import { profileAvatarForSeed } from "../profile-avatars";
 
 const PROFILE_CHARACTER_MIGRATION_VERSION = 2;
 
@@ -43,7 +43,8 @@ function ensureCommerceCollections(db: Database): boolean {
   if (!db.email_verifications) { db.email_verifications = []; dirty = true; }
   if (db.profile_character_migration_version !== PROFILE_CHARACTER_MIGRATION_VERSION) {
     for (const profile of db.profiles ?? []) {
-      profile.avatar_url = randomProfileAvatar();
+      // 저장 전에 여러 번 읽혀도 같은 캐릭터가 나오도록 회원 id 기준으로 정한다 (무작위면 새로고침마다 바뀐다)
+      profile.avatar_url = profileAvatarForSeed(profile.id || profile.email);
     }
     db.profile_character_migration_version = PROFILE_CHARACTER_MIGRATION_VERSION;
     dirty = true;

@@ -114,13 +114,13 @@ function CreatorCard({
     <div
       className="relative rounded-2xl border p-5 transition-all hover:shadow-lg"
       style={{
-        background: isNew ? "rgba(245,158,11,0.03)" : "#fff",
-        borderColor: isNew ? "rgba(245,158,11,0.4)" : "#e5e7eb",
+        background: isNew ? "rgba(96,64,237,0.03)" : "#fff",
+        borderColor: isNew ? "rgba(96,64,237,0.4)" : "#e5e7eb",
       }}
     >
       {isNew && (
         <div className="absolute -top-2.5 left-4">
-          <span className="rounded-full px-2.5 py-0.5 text-xs font-black text-black" style={{ background: "#f59e0b" }}>
+          <span className="rounded-full px-2.5 py-0.5 text-xs font-black text-white" style={{ background: "#6040ed" }}>
             NEW
           </span>
         </div>
@@ -253,12 +253,12 @@ export default async function CreatorCommunityPage({
       />
 
       {/* 안내 카드 */}
-      <Card className="border-amber-200 bg-amber-50">
+      <Card className="border-violet-200 bg-violet-50">
         <div className="flex items-start gap-3">
-          <IconHeartHandshake size={22} className="shrink-0 text-amber-600" strokeWidth={1.75} />
+          <IconHeartHandshake size={22} className="shrink-0 text-brand-purple" strokeWidth={1.75} />
           <div>
-            <p className="font-bold text-amber-900">서로 구독하고 팔로우하세요</p>
-            <p className="mt-0.5 text-sm text-amber-700">
+            <p className="font-bold text-violet-900">서로 구독하고 팔로우하세요</p>
+            <p className="mt-0.5 text-sm text-brand-purple">
               아래 버튼(채널명)을 클릭하면 해당 SNS 채널로 이동합니다. 구독·팔로우는 각 플랫폼에서 직접 진행하세요.
               내 채널이 보이려면 먼저{" "}
               <Link href="/creator/social" className="font-bold underline">
@@ -305,8 +305,8 @@ export default async function CreatorCommunityPage({
         <section>
           <div className="mb-3 flex items-center gap-2">
             <span
-              className="rounded-full px-2.5 py-0.5 text-xs font-black text-black"
-              style={{ background: "#f59e0b" }}
+              className="rounded-full px-2.5 py-0.5 text-xs font-black text-white"
+              style={{ background: "#6040ed" }}
             >
               NEW
             </span>
@@ -361,8 +361,8 @@ export default async function CreatorCommunityPage({
         <p className="font-bold text-gray-700">내 채널을 등록하면 다른 크리에이터가 구독할 수 있어요!</p>
         <Link
           href="/creator/social"
-          className="mt-3 inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-black text-black transition hover:opacity-80"
-          style={{ background: "#f59e0b" }}
+          className="mt-3 inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-black text-white transition hover:opacity-80"
+          style={{ background: "#6040ed" }}
         >
           내 SNS 계정 관리 →
         </Link>
@@ -386,7 +386,7 @@ function TabLink({
       href={href}
       className={`px-4 py-2 text-sm font-semibold rounded-full transition ${
         active
-          ? "bg-yellow-400 text-black"
+          ? "bg-brand-purple text-white"
           : "text-gray-600 hover:text-black hover:bg-gray-100"
       }`}
     >

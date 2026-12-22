@@ -36,8 +36,8 @@ const now = () => new Date().toISOString();
 
 // === 최고관리자 일거리 등록 ======================
 const campaignSchema = z.object({
-  title: z.string().min(1, "캠페인 제목을 입력하세요."),
-  description: z.string().default(""),
+  title: z.string().trim().min(1, "캠페인 제목을 입력하세요.").max(120, "제목은 120자 이하로 입력하세요."),
+  description: z.string().trim().max(5000, "설명은 5,000자 이하로 입력하세요.").default(""),
   campaign_type: z.enum([
     "create_and_distribute",
     "distribute_own_video",

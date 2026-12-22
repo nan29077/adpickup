@@ -40,7 +40,7 @@ export default async function ActivatePage() {
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5">
         <Card className="text-center">
-          <IconPartyPopper size={48} className="text-amber-500 mx-auto" strokeWidth={1.5} />
+          <IconPartyPopper size={48} className="text-brand-purple mx-auto" strokeWidth={1.5} />
           <h1 className="mt-3 text-xl font-bold">{isCreator ? `${PRO_MEMBER_LABEL}이 되었습니다!` : "가입이 완료되었습니다!"}</h1>
           <p className="mt-1 text-sm text-gray-500">이제 모든 기능을 이용할 수 있어요.</p>
           <div className="mt-5">

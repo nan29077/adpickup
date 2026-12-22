@@ -145,9 +145,9 @@ const ALL_CAMPAIGN_PLATFORMS: SocialPlatform[] = ["youtube", "instagram", "tikto
 
 function StepIndicator({ current }: { current: number }) {
   return (
-    <div className="mb-8">
+    <div className="mb-8 px-6 pb-10 sm:px-10">
       {/* Progress bar */}
-      <div className="relative mb-4">
+      <div className="relative">
         <div className="absolute top-3.5 left-0 right-0 h-0.5 bg-gray-200">
           <div
             className="h-full bg-brand-purple transition-all duration-500"
@@ -160,47 +160,32 @@ function StepIndicator({ current }: { current: number }) {
             const isActive = stepNum === current;
             const isDone = stepNum < current;
             return (
-              <div key={stepNum} className="flex flex-col items-center">
+              <div key={stepNum} aria-current={isActive ? "step" : undefined} className="relative flex flex-col items-center">
                 <div
                   className={[
                     "flex h-7 w-7 items-center justify-center rounded-full border-2 text-xs font-bold transition-all duration-300",
                     isActive
                       ? "border-brand-purple bg-brand-purple text-white shadow-md shadow-purple-200"
                       : isDone
-                      ? "border-brand-purple bg-brand-purple/15 text-brand-purple"
+                      ? "border-brand-purple bg-violet-100 text-brand-purple"
                       : "border-gray-300 bg-white text-gray-400",
                   ].join(" ")}
                 >
                   {isDone ? <Check size={13} strokeWidth={2.5} /> : stepNum}
                 </div>
+                {/* 번호 원 바로 아래 가운데에 오도록 원 기준으로 배치한다 */}
+                <span
+                  className={[
+                    "absolute left-1/2 top-9 w-16 -translate-x-1/2 text-center text-[11px] leading-tight sm:w-24 sm:text-xs",
+                    isActive ? "font-semibold text-brand-purple" : isDone ? "text-brand-purple/70" : "text-gray-500",
+                  ].join(" ")}
+                >
+                  {label}
+                </span>
               </div>
             );
           })}
         </div>
-      </div>
-      {/* Label row */}
-      <div className="flex justify-between">
-        {STEP_LABELS.map((label, i) => {
-          const stepNum = i + 1;
-          const isActive = stepNum === current;
-          const isDone = stepNum < current;
-          return (
-            <div key={stepNum} className="flex-1 text-center">
-              <span
-                className={[
-                  "text-[11px] leading-tight",
-                  isActive
-                    ? "font-semibold text-brand-purple"
-                    : isDone
-                    ? "text-brand-purple/60"
-                    : "text-gray-400",
-                ].join(" ")}
-              >
-                {label}
-              </span>
-            </div>
-          );
-        })}
       </div>
     </div>
   );
@@ -566,7 +551,7 @@ export function NewCampaignForm({
                         ].join(" ")}
                       >
                         {card.badge && (
-                          <span className="absolute right-3 top-3 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                          <span className="absolute right-3 top-3 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-brand-purple">
                             {card.badge}
                           </span>
                         )}
@@ -736,7 +721,7 @@ export function NewCampaignForm({
                 <Field label="시작 희망일">
                   <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
                 </Field>
-                <Field label="모집 종료일" required hint="종료일이 지나면 완료된 작업분만 정산되고 미집행분은 자동 환불됩니다.">
+                <Field label="모집 종료일" required hint="종료일 밤 12시까지 신청과 제출을 받고, 승인된 작업만 정산한 뒤 자동으로 종료됩니다.">
                   <Input type="date" value={endDate} min={minEndDate || undefined} onChange={(e) => setEndDate(e.target.value)} />
                 </Field>
                 <Field label="타겟 키워드">

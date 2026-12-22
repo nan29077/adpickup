@@ -114,6 +114,5 @@ export async function updateNotificationPrefsAction(
     p.updated_at = now();
     audit(db, { actorId: user.id, action: "update_notification_prefs", targetTable: "profiles", targetId: user.id, after: prefs });
   });
-  revalidatePath("/advertiser/settings/notifications");
   return { ok: true, message: "알림 설정이 저장되었습니다." };
 }

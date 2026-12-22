@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
           recipientId: member.id,
           title: "문의에 답변이 도착했습니다",
           message: content.length > 60 ? `${content.slice(0, 60)}…` : content,
-          link: member.role === "advertiser" ? "/advertiser" : "/creator",
+          link: "/creator",
         });
       }
       return message;

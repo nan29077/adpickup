@@ -82,10 +82,10 @@ export default async function AdminOrdersPage() {
                   ) : (
                     <form action={updateOrderShippingAction} className="flex flex-wrap items-end gap-1">
                       <input type="hidden" name="order_id" value={o.id} />
-                      <Select name="courier" defaultValue={COURIERS[0]} className="h-8 w-28 text-xs">
+                      <Select name="courier" aria-label="택배사" defaultValue={COURIERS[0]} className="h-8 w-28 text-xs">
                         {COURIERS.map((c) => <option key={c} value={c}>{c}</option>)}
                       </Select>
-                      <Input name="tracking_no" placeholder="운송장번호" className="h-8 w-28 text-xs" />
+                      <Input name="tracking_no" aria-label="운송장번호" placeholder="운송장번호" className="h-8 w-28 text-xs" />
                       <SubmitButton size="sm">발송</SubmitButton>
                     </form>
                   )}

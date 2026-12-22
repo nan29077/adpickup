@@ -25,6 +25,9 @@ export const MAX_UPLOAD_SIZE = 25 * 1024 * 1024;
 const BODY_OVERHEAD = 1024 * 1024;
 const USER_UPLOAD_QUOTA = 2 * 1024 * 1024 * 1024; // 회원당 직접 업로드 총량 2GB
 const USER_UPLOADS_PER_HOUR = 30;
+// 최고관리자는 일거리마다 배포 영상을 최대 50개까지 직접 올리므로 한도를 넉넉히 둔다
+const ADMIN_UPLOAD_QUOTA = 50 * 1024 * 1024 * 1024;
+const ADMIN_UPLOADS_PER_HOUR = 300;
 
 /** 업로드된 비공개 파일 주소 형식 */
 export const PRIVATE_FILE_URL = /^\/api\/files\/([A-Za-z0-9_-]{6,64})$/;
@@ -69,14 +72,15 @@ export async function handlePrivateUpload(req: NextRequest, roles: Role[]): Prom
   // 선언된 크기로 먼저 거르고, 실제 본문도 읽으면서 상한을 확인한다
   const declared = Number(req.headers.get("content-length") || 0);
   if (declared > MAX_UPLOAD_SIZE + BODY_OVERHEAD) return tooLarge();
-  if (rateLimit(`upload:${user.id}`, USER_UPLOADS_PER_HOUR, 60 * 60 * 1000) > 0) {
+  const isAdmin = user.role === "admin";
+  if (rateLimit(`upload:${user.id}`, isAdmin ? ADMIN_UPLOADS_PER_HOUR : USER_UPLOADS_PER_HOUR, 60 * 60 * 1000) > 0) {
     return NextResponse.json({ error: "업로드가 너무 잦습니다. 잠시 후 다시 시도하세요." }, { status: 429 });
   }
   const used = (getDb().private_files ?? [])
     .filter((item) => item.owner_id === user.id && item.source !== "ai_shorts")
     .reduce((sum, item) => sum + (item.size || 0), 0);
-  if (used >= USER_UPLOAD_QUOTA) {
-    return NextResponse.json({ error: "업로드 가능한 저장 용량(2GB)을 모두 사용했습니다. 관리자에게 문의하세요." }, { status: 413 });
+  if (used >= (isAdmin ? ADMIN_UPLOAD_QUOTA : USER_UPLOAD_QUOTA)) {
+    return NextResponse.json({ error: `업로드 가능한 저장 용량(${isAdmin ? "50GB" : "2GB"})을 모두 사용했습니다. ${isAdmin ? "사용하지 않는 파일을 정리해 주세요." : "관리자에게 문의하세요."}` }, { status: 413 });
   }
   try {
     const raw = await readBodyLimited(req, MAX_UPLOAD_SIZE + BODY_OVERHEAD);

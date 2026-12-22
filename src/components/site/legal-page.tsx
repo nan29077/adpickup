@@ -22,7 +22,7 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
       </article>
       <div className="mt-6 flex flex-wrap gap-3 text-sm">
         {others.map((k) => (
-          <Link key={k} href={`/${k}`} className="font-semibold text-amber-700 hover:underline">{LEGAL_TITLES[k]} 보기</Link>
+          <Link key={k} href={`/${k}`} className="font-semibold text-brand-purple hover:underline">{LEGAL_TITLES[k]} 보기</Link>
         ))}
         <Link href="/" className="font-semibold text-gray-500 hover:underline">홈으로</Link>
       </div>

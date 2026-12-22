@@ -25,7 +25,7 @@ function roleBubbleStyle(role: ParticipationComment["author_role"], isMine: bool
   if (isMine) {
     return role === "advertiser"
       ? "bg-indigo-600 text-white rounded-tr-sm"
-      : "bg-amber-500 text-white rounded-tr-sm";
+      : "bg-brand-purple text-white rounded-tr-sm";
   }
   return role === "advertiser"
     ? "bg-indigo-50 text-indigo-900 border border-indigo-200 rounded-tl-sm"
@@ -94,7 +94,7 @@ export function ParticipationCommentThread({
   return (
     <div className="flex flex-col gap-2 mt-2">
       {toast && (
-        <div className="fixed top-4 left-1/2 z-[100] -translate-x-1/2 rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg">
+        <div className="fixed top-4 left-1/2 z-[310] -translate-x-1/2 rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg">
           {toast}
         </div>
       )}
@@ -150,12 +150,12 @@ export function ParticipationCommentThread({
             }
           }}
           disabled={isPending}
-          className="flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+          className="flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
         />
         <button
           onClick={handleSend}
           disabled={isPending || !text.trim()}
-          className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50 shrink-0"
+          className="rounded-xl bg-brand-purple px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50 shrink-0"
         >
           전송
         </button>

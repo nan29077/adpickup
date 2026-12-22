@@ -61,7 +61,7 @@ export function SiteHowto({ blocks, role }: { blocks: SiteHowtoBlock[] | undefin
       <ol className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((b, i) => (
           <li key={`${b.step}-${i}`} className="flex gap-3 rounded-xl bg-gray-50 p-3">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400 text-sm font-black text-black">{i + 1}</span>
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-purple text-sm font-black text-white">{i + 1}</span>
             <div className="min-w-0">
               <p className="text-sm font-bold text-gray-900">{b.title}</p>
               {b.description && <p className="mt-0.5 text-xs leading-5 text-gray-500">{b.description}</p>}

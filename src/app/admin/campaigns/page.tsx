@@ -15,6 +15,7 @@ import {
   resolveParticipationDisputeAction,
 } from "@/lib/actions/campaign-actions";
 import { AdminCampaignComments } from "@/components/campaigns/admin-campaign-comments";
+import { AdminParticipationChat } from "@/components/campaigns/admin-participation-chat";
 import { safeHref } from "@/lib/url";
 import { campaignProgress, consumedCampaignPoints, isCampaignActive, isPastDeadline } from "@/lib/campaign-workflow";
 import Link from "next/link";
@@ -29,15 +30,20 @@ const TABS: { key: TabKey; label: string }[] = [
 ];
 const CLOSED = ["completed", "rejected", "cancelled", "refunded"];
 
-/** 관리자 확인이 필요한 캠페인: 등록 검토 대기 또는 진행 중 검토 대기 작업·분쟁이 있는 캠페인 */
+/** 회원이 보냈고 아직 관리자가 읽지 않은 1:1 메시지 수 */
+function unreadMemberMessages(db: Database, campaignId: string): number {
+  return (db.campaign_direct_messages ?? []).filter((m) => m.campaign_id === campaignId && !m.read && m.from_role !== "admin").length;
+}
+
+/** 관리자 확인이 필요한 캠페인: 등록 검토 대기 또는 진행 중 검토 대기 작업·분쟁·새 메시지가 있는 캠페인 */
 function needsReview(db: Database, c: AdCampaign): boolean {
   if (c.status === "admin_review") return true;
   if (!isCampaignActive(c)) return false;
-  return campaignProgress(db, c).pendingReview > 0 ||
+  return campaignProgress(db, c).pendingReview > 0 || unreadMemberMessages(db, c.id) > 0 ||
     (db.campaign_participations ?? []).some((p) => p.campaign_id === c.id && p.status === "applied");
 }
 
-/** 캠페인 소유자(광고주) 이름 — 탈퇴 등으로 계정이 없으면 "(알 수 없음)" */
+/** 일거리를 등록한 계정 이름 — 탈퇴 등으로 계정이 없으면 "(알 수 없음)" */
 function ownerName(db: Database, c: AdCampaign): string {
   const owner = db.profiles.find((p) => p.id === c.advertiser_id);
   if (owner) return owner.name;
@@ -105,7 +111,7 @@ export default async function AdminCampaignsPage({
               key={t.key}
               href={tabHref(t.key)}
               aria-current={tab === t.key ? "page" : undefined}
-              className={`inline-flex min-h-[40px] items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold ${tab === t.key ? "bg-white text-amber-700 shadow-sm" : "text-gray-500 hover:text-gray-800"}`}
+              className={`inline-flex min-h-[40px] items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold ${tab === t.key ? "bg-white text-brand-purple shadow-sm" : "text-gray-500 hover:text-gray-800"}`}
             >
               {t.label} <span className="ml-1 text-xs text-gray-400">{counts[t.key]}</span>
             </Link>
@@ -135,6 +141,7 @@ export default async function AdminCampaignsPage({
                     <h3 className="font-bold text-gray-900">{c.title}</h3>
                     <StatusBadge status={c.status} />
                     {isCampaignActive(c) && isPastDeadline(c.end_date) && <Badge tone="yellow">마감됨</Badge>}
+                    {unreadMemberMessages(db, c.id) > 0 && <Badge tone="purple">새 메시지 {unreadMemberMessages(db, c.id)}</Badge>}
                   </div>
                   <p className="mt-1 text-sm text-gray-500">
                     {c.brand_name || "셀러클립"} · {CAMPAIGN_TYPE_LABELS[c.campaign_type]}
@@ -305,6 +312,15 @@ export default async function AdminCampaignsPage({
                         {pt.rejection_reason && (pt.status === "deploy_rejected" || pt.status === "video_rejected") && (
                           <p className="mt-1 text-xs text-red-600">반려 사유: {pt.rejection_reason}</p>
                         )}
+                        <AdminParticipationChat
+                          participationId={pt.id}
+                          campaignId={c.id}
+                          creatorId={pt.creator_id}
+                          creatorName={nameOf(db, pt.creator_id)}
+                          adminId={user.id}
+                          adminName={user.name}
+                          initialMessages={(db.campaign_direct_messages ?? []).filter((m) => m.participation_id === pt.id)}
+                        />
                       </div>
                     ))}
                   </div>

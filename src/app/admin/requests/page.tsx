@@ -89,7 +89,7 @@ export default async function AdminRequestsPage({ searchParams: searchParamsP }:
                 </div>
                 <div className="text-right shrink-0">
                   <div className="text-sm text-gray-500">예산</div>
-                  <div className="text-lg font-bold text-amber-600">{formatKRW(r.budget)}</div>
+                  <div className="text-lg font-bold text-brand-purple">{formatKRW(r.budget)}</div>
                 </div>
               </div>
 

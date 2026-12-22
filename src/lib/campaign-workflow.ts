@@ -130,7 +130,6 @@ export function notifyAdmins(db: Database, params: { title: string; message: str
 export function campaignLinkFor(db: Database, recipientId: string, campaignId: string): string {
   const role = db.profiles.find((p) => p.id === recipientId)?.role;
   if (role === "admin") return "/admin/campaigns?tab=all#job-" + campaignId;
-  if (role === "advertiser") return `/advertiser/campaigns/${campaignId}`;
   return "/creator/campaigns";
 }
 
@@ -706,12 +705,11 @@ function reverseCampaignCommissions(db: Database, campaign: AdCampaign, ratio: n
         recipientId,
         title: "수수료 회수로 포인트 잔액이 마이너스가 되었습니다",
         message: `${campaign.title} · 회수 ${want.toLocaleString()}P (현재 잔액 ${txn.balance_after.toLocaleString()}P). 다음 충전·수수료 적립에서 먼저 차감됩니다.`,
-        link: "/advertiser/points",
       });
       notifyAdmins(db, {
         title: "실행사 수수료 회수 — 잔액 부족분 발생",
         message: `${campaign.title} · 부족분 ${shortfall.toLocaleString()}P (실행사 잔액 ${txn.balance_after.toLocaleString()}P)`,
-        link: "/admin/points",
+        link: "/admin/campaigns",
       });
     }
   }
@@ -882,12 +880,12 @@ export function cancelCampaign(db: Database, actor: Profile, campaignId: string)
   reverseCampaignCommissions(db, campaign, 1, `캠페인 취소로 수수료 회수 (${campaign.title})`);
 
   if (actor.role === "admin") {
-    notifyCampaignOwner(db, campaign, { title: "관리자가 캠페인을 취소했습니다", message: `${campaign.title} · 포인트 전액 환불`, category: "campaign_status" });
+    notifyCampaignOwner(db, campaign, { title: "관리자가 캠페인을 취소했습니다", message: `${campaign.title}${campaign.point_spent > 0 ? " · 포인트 전액 환불" : ""}`, category: "campaign_status" });
   } else if (wasPublished) {
     notifyAdmins(db, { title: "운영자가 캠페인을 취소했습니다", message: campaign.title, link: "/admin/campaigns" });
   }
   audit(db, { actorId: actor.id, action: "cancel_and_refund_campaign", targetTable: "ad_campaigns", targetId: campaign.id });
-  return { ok: true, status: 200, body: campaign, message: "캠페인이 취소되고 포인트가 환불되었습니다." };
+  return { ok: true, status: 200, body: campaign, message: campaign.point_spent > 0 ? "캠페인이 취소되고 포인트가 환불되었습니다." : "캠페인이 취소되었습니다." };
 }
 
 /**
@@ -944,7 +942,7 @@ export function settleCampaign(
 
   notifyCampaignOwner(db, campaign, {
     title: "캠페인이 완료되었습니다",
-    message: `${campaign.title}${opts.reason ? ` · ${opts.reason}` : ""} · 집행 ${consumed.toLocaleString()}P${refund > 0 ? ` · 미집행분 ${refund.toLocaleString()}P 환불` : ""}`,
+    message: `${campaign.title}${opts.reason ? ` · ${opts.reason}` : ""}${campaign.point_spent > 0 ? ` · 집행 ${consumed.toLocaleString()}P` : ""}${refund > 0 ? ` · 미집행분 ${refund.toLocaleString()}P 환불` : ""}`,
     category: "campaign_status",
   });
   audit(db, {
@@ -990,12 +988,12 @@ export function sweepExpiredCampaigns(db: Database, at: number = Date.now(), onl
         campaign.expired_review_notified_at = now();
         notifyAdmins(db, {
           title: "마감된 캠페인에 검토 대기 건이 있습니다",
-          message: `${campaign.title} · 검토 대기 ${prog.pendingReview}건을 처리하면 자동 정산됩니다.`,
+          message: `${campaign.title} · 검토 대기 ${prog.pendingReview}건을 처리하면 자동으로 종료됩니다.`,
           link: "/admin/campaigns",
         });
         notifyCampaignOwner(db, campaign, {
           title: "마감된 캠페인의 제출물을 검토해 주세요",
-          message: `${campaign.title} · 검토 대기 ${prog.pendingReview}건. 검토가 끝나면 미집행분이 자동 환불됩니다.`,
+          message: `${campaign.title} · 검토 대기 ${prog.pendingReview}건. 검토가 끝나면 자동으로 종료됩니다.`,
           category: "submission",
         });
       }

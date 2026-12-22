@@ -112,7 +112,7 @@ export async function saveCafe24SettingsAction(
 // 최고관리자 — 상품 등록 (카페24 표준 폼)
 // ===========================================================================
 const productSchema = z.object({
-  name: z.string().min(1, "상품명을 입력하세요."),
+  name: z.string().trim().min(1, "상품명을 입력하세요."),
   product_code: z.string().optional(),
   category_id: z.string().optional(),
   retail_price: z.coerce.number().int().min(0).default(0),
@@ -304,15 +304,17 @@ export async function deleteProductAction(fd: FormData): Promise<void> {
 // ===========================================================================
 // 크리에이터 — 채널 운영용 유튜브 계정
 // ===========================================================================
-export async function addYoutubeChannelAction(fd: FormData): Promise<void> {
+export async function addYoutubeChannelAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole("creator");
   const channelName = String(fd.get("channel_name") || "").trim();
   const channelUrl = String(fd.get("channel_url") || "").trim();
   const handle = String(fd.get("channel_handle") || "").trim() || null;
-  const subs = Math.max(0, Math.floor(Number(fd.get("subscriber_count") || 0)));
+  const subs = Number(fd.get("subscriber_count") || 0);
   const desc = String(fd.get("description") || "").trim() || null;
-  if (!channelName || !channelUrl) return;
-  if (!isHttpUrl(channelUrl)) return; // http(s) 주소만 허용
+  if (!channelName) return { ok: false, message: "채널명을 입력하세요.", fieldErrors: { channel_name: "채널명을 입력하세요." } };
+  // http(s) 주소만 허용
+  if (!isHttpUrl(channelUrl)) return { ok: false, message: "채널 URL을 확인하세요.", fieldErrors: { channel_url: "https:// 로 시작하는 채널 주소를 입력하세요." } };
+  if (!Number.isSafeInteger(subs) || subs < 0) return { ok: false, message: "구독자 수를 확인하세요.", fieldErrors: { subscriber_count: "0 이상의 숫자로 입력하세요." } };
   tx((db) => {
     const ch: CreatorYoutubeChannel = {
       id: genId(),
@@ -330,6 +332,7 @@ export async function addYoutubeChannelAction(fd: FormData): Promise<void> {
   });
   revalidatePath("/creator/social");
   revalidatePath("/creator/shorts-commerce");
+  return { ok: true, message: "운영 채널을 등록했습니다." };
 }
 
 export async function deleteYoutubeChannelAction(fd: FormData): Promise<void> {
