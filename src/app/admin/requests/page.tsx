@@ -1,6 +1,7 @@
 import { daysUntilDeadline, deadlineEndMs } from "@/lib/date";
 import { getDb } from "@/lib/db";
-import { PageHeader, EmptyState, Badge } from "@/components/ui";
+import Link from "next/link";
+import { PageHeader, EmptyState, LinkButton } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
 import { formatKRW } from "@/lib/money";
 import { nameOf } from "@/lib/queries";
@@ -55,12 +56,13 @@ export default async function AdminRequestsPage({ searchParams: searchParamsP }:
 
   return (
     <div className="space-y-4">
-      <PageHeader title="제작 의뢰 관리" description="영상 제작 의뢰 진행 현황, 크리에이터 제출물 검수" />
+      <PageHeader title="영상 제작 의뢰" description="의뢰를 등록하고 작업자 선정, 결과물 검수, 정산까지 진행하세요."
+        action={<Link href="/admin/requests/new" className="ops-add">＋ 의뢰 등록</Link>} />
       {notice && (
         <div className={`rounded-xl px-4 py-3 text-sm font-medium ${noticeIsError ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`} role={noticeIsError ? "alert" : "status"}>{notice}</div>
       )}
       {requests.length === 0 ? (
-        <EmptyState title="제작 의뢰가 없습니다" />
+        <EmptyState title="등록된 제작 의뢰가 없습니다" description="첫 의뢰를 등록하면 프로회원이 바로 신청할 수 있습니다." action={<LinkButton href="/admin/requests/new">의뢰 등록하기</LinkButton>} />
       ) : (
         requests.map((r) => {
           const deliveries = db.custom_video_deliveries.filter((d) => d.request_id === r.id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
@@ -88,7 +90,7 @@ export default async function AdminRequestsPage({ searchParams: searchParamsP }:
                   <p className="mt-0.5 text-sm text-gray-500 line-clamp-2">{r.requirements}</p>
                 </div>
                 <div className="text-right shrink-0">
-                  <div className="text-sm text-gray-500">예산</div>
+                  <div className="text-sm text-gray-500">제작비</div>
                   <div className="text-lg font-bold text-brand-purple">{formatKRW(r.budget)}</div>
                 </div>
               </div>
@@ -98,7 +100,7 @@ export default async function AdminRequestsPage({ searchParams: searchParamsP }:
                 <div className="flex gap-1.5">
                   <span className="text-gray-500">의뢰자</span>
                   <span className="font-medium text-gray-800">
-                    {r.requester_company ?? nameOf(db, r.buyer_id)}
+                    {r.requester_company ?? (db.profiles.some((p) => p.id === r.buyer_id && p.role === "admin") ? "셀러클립" : nameOf(db, r.buyer_id))}
                     {r.requester_name && ` (${r.requester_name})`}
                   </span>
                 </div>
@@ -106,6 +108,12 @@ export default async function AdminRequestsPage({ searchParams: searchParamsP }:
                   <span className="text-gray-500">작업자</span>
                   <span className="font-medium text-gray-800">{nameOf(db, r.assigned_creator_id)}</span>
                 </div>
+                {r.designated_creator_id && (
+                  <div className="flex gap-1.5">
+                    <span className="text-gray-500">지정 회원</span>
+                    <span className="font-medium text-gray-800">{nameOf(db, r.designated_creator_id)}</span>
+                  </div>
+                )}
                 {maxC != null && (
                   <div className="flex gap-1.5">
                     <span className="text-gray-500">진행</span>
@@ -182,15 +190,16 @@ export default async function AdminRequestsPage({ searchParams: searchParamsP }:
                           {d.message && <p className="text-xs text-gray-500 mt-0.5">{d.message}</p>}
                         </div>
                         {d.status === "submitted" && (
-                          <div className="flex gap-1 shrink-0">
+                          <div className="flex w-full flex-wrap items-center gap-2">
                             <form action={reviewDeliveryAction}>
                               <input type="hidden" name="delivery_id" value={d.id} />
                               <input type="hidden" name="decision" value="approve" />
-                              <SubmitButton size="sm">승인</SubmitButton>
+                              <SubmitButton size="sm" confirmMessage="결과물을 승인하고 제작비를 적립할까요?">승인</SubmitButton>
                             </form>
-                            <form action={reviewDeliveryAction}>
+                            <form action={reviewDeliveryAction} className="flex min-w-0 flex-1 items-center gap-2">
                               <input type="hidden" name="delivery_id" value={d.id} />
                               <input type="hidden" name="decision" value="revision" />
+                              <input name="note" required maxLength={1000} aria-label="수정 요청 내용" placeholder="수정할 내용 (작업자에게 전달)" className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm" />
                               <SubmitButton size="sm" variant="outline">수정요청</SubmitButton>
                             </form>
                           </div>
@@ -204,7 +213,7 @@ export default async function AdminRequestsPage({ searchParams: searchParamsP }:
                 <form action={cancelRequestAction} className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
                   <input type="hidden" name="request_id" value={r.id} />
                   <label htmlFor={`cancel-reason-${r.id}`} className="sr-only">취소 사유</label>
-                  <input id={`cancel-reason-${r.id}`} name="reason" aria-label="취소 사유" placeholder="취소 사유 (의뢰자에게 전달)" className="min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm" />
+                  <input id={`cancel-reason-${r.id}`} name="reason" aria-label="취소 사유" placeholder="취소 사유 (신청자와 작업자에게 전달)" className="min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm" />
                   <SubmitButton size="sm" variant="outline" confirmMessage={r.payment_id ? `의뢰를 취소하고 결제액 ${r.budget.toLocaleString("ko-KR")}원을 환불 처리할까요?` : "의뢰를 취소할까요?"}>
                     {r.payment_id ? "의뢰 취소·환불" : "의뢰 취소"}
                   </SubmitButton>

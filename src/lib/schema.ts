@@ -413,6 +413,7 @@ export interface CustomVideoRequest {
   current_submissions?: number;         // 현재 제출 수
   reference_url?: string | null;        // 참고 URL
   submitted_video_url?: string | null;  // 크리에이터가 제출한 영상 파일 경로
+  revision_note?: string | null;        // 최근 수정 요청 내용
   created_at: string;
   updated_at: string;
 }

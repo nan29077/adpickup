@@ -45,7 +45,7 @@ export async function requestPasswordResetAction(_prev: PasswordResetState, fd: 
   const db = getDb();
   const senderEmail = (db.settings.verification_sender_email || "").trim();
   if (!senderEmail || !process.env.RESEND_API_KEY) {
-    return { ok: false, message: "인증 메일 발송이 아직 설정되지 않았습니다. 고객센터(문의하기)로 요청해 주세요." };
+    return { ok: false, message: "인증 메일 발송이 아직 설정되지 않았습니다. 홈페이지 하단의 고객센터로 연락해 주세요." };
   }
 
   const user = db.profiles.find((p) => normalizeEmail(p.email) === email && p.status !== "withdrawn");

@@ -322,6 +322,13 @@ export function CreatorCampaignsUI({
     setTimeout(() => setToast(null), 3000);
   };
 
+  /** 상세 열기 — 다른 캠페인에서 쓰다 만 제출 입력값이 따라오지 않도록 비운다 */
+  const openEntry = (campaignId: string, participationType: ParticipationType) => {
+    setVideoUrl(""); setVideoNote(""); setVideoFile(null);
+    setDeployLink(""); setDeployNote("");
+    setSelectedEntry({ campaignId, participationType });
+  };
+
   async function toggleFavorite(campaignId: string) {
     const response = await fetch(`/api/creator/campaigns/${campaignId}/favorite`, { method: "POST" });
     if (!response.ok) {
@@ -517,7 +524,7 @@ export function CreatorCampaignsUI({
     return (
       <div
         className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm cursor-pointer hover:shadow-md transition-shadow"
-        onClick={() => setSelectedEntry({ campaignId: c.id, participationType })}
+        onClick={() => openEntry(c.id, participationType)}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
@@ -613,7 +620,7 @@ export function CreatorCampaignsUI({
     return (
       <div
         className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm cursor-pointer hover:shadow-md transition-shadow"
-        onClick={() => setSelectedEntry({ campaignId: c.id, participationType: ptype })}
+        onClick={() => openEntry(c.id, ptype)}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">

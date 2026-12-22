@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb, tx } from "../db";
-import { requireRole, getCurrentUser } from "../auth";
+import { requireAdmin, requireRole, getCurrentUser } from "../auth";
 import { genId } from "../crypto";
 import { addWalletTxOnce, audit, createPayment, notifyUser } from "../services";
 import { isHttpUrl } from "../url";
@@ -12,7 +12,7 @@ import { isOwnPrivateFileOrExternal, isPastDeadline, notifyAdmins } from "../cam
 import { displayName } from "../schema";
 import type { CustomVideoRequest, Platform } from "../schema";
 import type { ActionState } from "@/components/form";
-import { proOnlyError } from "../membership";
+import { isProMember, proOnlyError } from "../membership";
 
 const now = () => new Date().toISOString();
 
@@ -90,6 +90,83 @@ export async function createRequestAction(
   });
 
   redirect(`/payment/${pid}?next=/creator/requests`);
+}
+
+// === ADMIN: 제작 의뢰 등록 (결제 없이 바로 모집 시작) ====================
+// 금액(budget)은 회원에게 지급할 제작비 상한이다. 결제 건이 없으므로 취소·승인 시 환불이 생기지 않는다.
+const MAX_REFERENCE_LINKS = 5;
+const adminReqSchema = z.object({
+  title: z.string().trim().min(1, "제목을 입력하세요.").max(120, "제목은 120자 이하로 입력하세요."),
+  requirements: z.string().trim().min(1, "제작 내용을 입력하세요.").max(5000, "제작 내용은 5,000자 이하로 입력하세요."),
+  platform: z.enum(["youtube", "instagram", "tiktok"], { message: "플랫폼을 선택하세요." }),
+  duration_seconds: z.coerce.number({ message: "영상 길이를 숫자로 입력하세요." }).int("영상 길이는 초 단위 정수로 입력하세요.").min(1, "영상 길이를 입력하세요.").max(3600, "영상 길이는 3,600초 이하로 입력하세요."),
+  budget: z.coerce.number({ message: "제작비를 숫자로 입력하세요." }).int("제작비는 원 단위 정수로 입력하세요.").min(1, "제작비를 입력하세요.").max(100_000_000, "제작비는 1억 원 이하로 입력하세요."),
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "마감일을 선택하세요.").refine((v) => !Number.isNaN(Date.parse(v)) && !isPastDeadline(v), "마감일은 오늘 이후로 선택하세요."),
+  recruit: z.enum(["public", "designated"], { message: "모집 방식을 선택하세요." }),
+});
+
+export async function createAdminRequestAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const parsed = adminReqSchema.safeParse({
+    title: fd.get("title") ?? "",
+    requirements: fd.get("requirements") ?? "",
+    platform: fd.get("platform"),
+    duration_seconds: fd.get("duration_seconds"),
+    budget: String(fd.get("budget") ?? "").replace(/,/g, ""),
+    due_date: fd.get("due_date") ?? "",
+    recruit: fd.get("recruit"),
+  });
+  const fieldErrors: Record<string, string> = {};
+  if (!parsed.success) {
+    for (const i of parsed.error.issues) fieldErrors[String(i.path[0])] ??= i.message;
+  }
+  const links = String(fd.get("reference_links") || "").split(/\s+/).filter(Boolean);
+  if (links.length > MAX_REFERENCE_LINKS) fieldErrors.reference_links = `참고 링크는 ${MAX_REFERENCE_LINKS}개까지 입력할 수 있습니다.`;
+  else if (links.some((l) => l.length > 500 || !isHttpUrl(l))) fieldErrors.reference_links = "http:// 또는 https:// 로 시작하는 주소를 한 줄에 하나씩 입력하세요.";
+
+  const designatedId = fd.get("recruit") === "designated" ? String(fd.get("designated_creator_id") || "") : "";
+  if (fd.get("recruit") === "designated") {
+    const db = getDb();
+    const member = db.profiles.find((p) => p.id === designatedId);
+    if (!member || member.role !== "creator" || member.status !== "active" || !isProMember(db, member)) {
+      fieldErrors.designated_creator_id = "의뢰를 맡길 프로회원을 선택하세요.";
+    }
+  }
+  if (!parsed.success || Object.keys(fieldErrors).length > 0) {
+    return { ok: false, message: "입력값을 확인하세요.", fieldErrors };
+  }
+  const d = parsed.data;
+
+  tx((db) => {
+    const req: CustomVideoRequest = {
+      id: genId(),
+      buyer_id: admin.id,
+      assigned_creator_id: null,
+      title: d.title,
+      requirements: d.requirements,
+      reference_links: links.length ? links.join("\n") : null,
+      platform: d.platform,
+      category_id: null,
+      duration_seconds: d.duration_seconds,
+      budget: d.budget,
+      due_date: d.due_date,
+      attachment_urls: [],
+      is_public: !designatedId,
+      designated_creator_id: designatedId || null,
+      status: "open",
+      payment_id: null,
+      created_at: now(),
+      updated_at: now(),
+    };
+    db.custom_video_requests.push(req);
+    if (designatedId) {
+      notifyUser(db, { recipientId: designatedId, title: "지정 제작 의뢰가 도착했습니다", message: `${req.title} · 제작비 ${req.budget.toLocaleString("ko-KR")}원`, link: "/creator/requests" });
+    }
+    audit(db, { actorId: admin.id, action: "create_request", targetTable: "custom_video_requests", targetId: req.id, after: { budget: req.budget, designated: !!designatedId } });
+  });
+  revalidatePath("/creator/requests");
+  revalidatePath("/admin/requests");
+  redirect(`/admin/requests?${new URLSearchParams({ notice: designatedId ? "의뢰를 등록하고 지정한 회원에게 알렸습니다." : "의뢰를 등록했습니다. 프로회원이 바로 신청할 수 있습니다." })}`);
 }
 
 // === CREATOR: 의뢰 참여 신청 ==========================================
@@ -199,16 +276,23 @@ export async function cancelRequestAction(fd: FormData): Promise<void> {
     req.updated_at = now();
     db.custom_video_applications
       .filter((a) => a.request_id === req.id && (a.status === "applied" || a.status === "accepted"))
-      .forEach((a) => (a.status = "cancelled"));
+      .forEach((a) => {
+        // 결과를 기다리던 신청자에게도 취소를 알린다 (배정된 작업자는 아래에서 따로 알림)
+        if (a.creator_id !== req.assigned_creator_id) {
+          notifyUser(db, { recipientId: a.creator_id, title: "신청한 제작 의뢰가 취소되었습니다", message: `${req.title}${reason ? ` · 사유: ${reason}` : ""}`, link: "/creator/requests" });
+        }
+        a.status = "cancelled";
+      });
     audit(db, { actorId: user.id, action: "cancel_request", targetTable: "custom_video_requests", targetId: req.id, after: { refunded: wasPaid, reason } });
-    notifyUser(db, {
+    // 최고관리자가 등록한 의뢰는 회원 화면으로 가는 의뢰자 알림을 보내지 않는다
+    if (!db.profiles.some((p) => p.id === req.buyer_id && p.role === "admin")) notifyUser(db, {
       recipientId: req.buyer_id,
       title: wasPaid ? "제작 의뢰가 취소되고 환불 처리되었습니다" : "제작 의뢰가 취소되었습니다",
       message: `${req.title}${wasPaid ? ` · 환불 ${req.budget.toLocaleString("ko-KR")}원` : ""}${reason ? ` · 사유: ${reason}` : ""}`,
       link: "/creator/requests",
     });
     if (req.assigned_creator_id) {
-      notifyUser(db, { recipientId: req.assigned_creator_id, title: "배정된 제작 의뢰가 취소되었습니다", message: req.title, link: "/creator/requests" });
+      notifyUser(db, { recipientId: req.assigned_creator_id, title: "배정된 제작 의뢰가 취소되었습니다", message: `${req.title}${reason ? ` · 사유: ${reason}` : ""}`, link: "/creator/requests" });
     }
     done = true;
   });
@@ -260,6 +344,7 @@ export async function reviewDeliveryAction(fd: FormData): Promise<void> {
   if (!user || user.status !== "active" || (user.role !== "creator" && user.role !== "admin")) return;
   const deliveryId = String(fd.get("delivery_id") || "");
   const decision = String(fd.get("decision") || ""); // approve | revision
+  const note = String(fd.get("note") || "").trim().slice(0, 1000); // 수정 요청 내용
   let done = false;
 
   tx((db) => {
@@ -308,8 +393,9 @@ export async function reviewDeliveryAction(fd: FormData): Promise<void> {
     } else if (decision === "revision" && req.status === "submitted") {
       del.status = "revision_requested";
       req.status = "revision_requested";
+      req.revision_note = note || null;
       req.updated_at = now();
-      if (req.assigned_creator_id) notifyUser(db, { recipientId: req.assigned_creator_id, title: "제작 의뢰 결과물 수정 요청", message: req.title, link: "/creator/requests" });
+      if (req.assigned_creator_id) notifyUser(db, { recipientId: req.assigned_creator_id, title: "제작 의뢰 결과물 수정 요청", message: `${req.title}${note ? ` · ${note}` : ""}`, link: "/creator/requests" });
       done = true;
     }
   });
