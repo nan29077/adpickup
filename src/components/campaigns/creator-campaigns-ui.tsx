@@ -40,7 +40,7 @@ interface Props {
   /** 캠페인별 건당 예상 수익 (정책설정의 크리에이터 지급액 기준) */
   expectedRewards?: Record<string, { deploy: number; video: number }>;
   /** 캠페인별 배포 영상 풀 정보 (순차 게이트 + 분배/소진) */
-  distributionInfo?: Record<string, { pool: boolean; unlocked: boolean; remaining: number; total: number; deployFull?: boolean; videoFull?: boolean; capacity?: Record<ParticipationType, { limit: number; active: number }>; expired?: boolean }>;
+  distributionInfo?: Record<string, { pool: boolean; unlocked: boolean; remaining: number; total: number; deployFull?: boolean; videoFull?: boolean; capacity?: Record<ParticipationType, { limit: number; active: number }>; expired?: boolean; opensOn?: string | null }>;
   /** 내 배포 참여에 분배된 영상 (participation_id -> 영상) */
   myAssignedVideos?: Record<string, { id: string; url: string | null; file_data: string | null; file_name: string | null; status: string }>;
   favoriteCampaignIds?: string[];
@@ -520,6 +520,7 @@ export function CreatorCampaignsUI({
     const { campaign: c, participationType } = entry;
     const { limit = 0, active: currentCount = 0 } = distributionInfo[c.id]?.capacity?.[participationType] ?? {};
     const isFull = limit > 0 && currentCount >= limit;
+    const opensOn = distributionInfo[c.id]?.opensOn;
 
     return (
       <div
@@ -530,6 +531,9 @@ export function CreatorCampaignsUI({
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-1">
               {participationTypeBadge(participationType)}
+              {opensOn && (
+                <span className="inline-flex items-center rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-bold text-violet-800">시작 예정</span>
+              )}
               {isFull && (
                 <span className="inline-flex items-center rounded-full bg-gray-700 px-2.5 py-0.5 text-xs font-bold text-white">
                   참여마감
@@ -590,6 +594,8 @@ export function CreatorCampaignsUI({
             <span className="rounded-xl bg-gray-200 px-4 py-1.5 text-sm font-semibold text-gray-500 cursor-not-allowed">
               참여마감
             </span>
+          ) : opensOn ? (
+            <span className="rounded-xl bg-violet-50 px-4 py-1.5 text-sm font-semibold text-violet-800">{opensOn}부터 신청</span>
           ) : !canJoin ? (
             <span className="rounded-xl bg-gray-100 px-4 py-1.5 text-xs font-semibold text-gray-500">프로회원 전용</span>
           ) : (
@@ -768,8 +774,8 @@ export function CreatorCampaignsUI({
                   <DetailRow label="영상 길이" value={c.video_duration_tier ? (DURATION_LABELS[c.video_duration_tier] ?? c.video_duration_tier) : undefined} />
                   <DetailRow label="배포 건수" value={c.distribution_count > 0 ? `${c.distribution_count}건` : undefined} />
                   <DetailRow label="영상제작 건수" value={(c.video_production_count ?? 0) > 0 ? `${c.video_production_count}건` : undefined} />
-                  <DetailRow label="시작 희망일" value={c.start_date ? formatDate(c.start_date) : undefined} />
-                  <DetailRow label="종료 희망일" value={c.end_date ? formatDate(c.end_date) : undefined} />
+                  <DetailRow label="모집 시작일" value={c.start_date ? formatDate(c.start_date) : undefined} />
+                  <DetailRow label="모집 종료일" value={c.end_date ? formatDate(c.end_date) : undefined} />
                   <DetailRow label="타겟 키워드" value={c.target_keywords} />
                   <DetailRow
                     label="참고 링크"
@@ -1070,7 +1076,9 @@ export function CreatorCampaignsUI({
               </div>
             )}
 
-            {canJoin && !participation && ["recruiting", "published", "in_progress", "active"].includes(c.status) && (
+            {canJoin && !participation && ["recruiting", "published", "in_progress", "active"].includes(c.status) && (distributionInfo[c.id]?.opensOn ? (
+              <p className="rounded-xl bg-violet-50 py-3 text-center text-sm font-semibold text-violet-800">{distributionInfo[c.id].opensOn}부터 신청할 수 있습니다.</p>
+            ) : (
               <button
                 onClick={() => handleJoin(c.id, ptype)}
                 disabled={isPending}
@@ -1078,7 +1086,7 @@ export function CreatorCampaignsUI({
               >
                 {participationTypeLabel(ptype)} 신청하기
               </button>
-            )}
+            ))}
 
             {mySubmission && (
               <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-3">

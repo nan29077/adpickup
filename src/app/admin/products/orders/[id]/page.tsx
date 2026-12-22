@@ -56,7 +56,7 @@ export default async function OrderDetailPage({ params: paramsP }: { params: Pro
               <div className="flex gap-3"><dt className="w-24 shrink-0 text-gray-400">판매 크리에이터</dt><dd className="text-gray-900">{o.creator_name}</dd></div>
               <div className="flex gap-3"><dt className="w-24 shrink-0 text-gray-400">수수료율</dt><dd className="text-gray-900">{o.commission_rate}%</dd></div>
               <div className="flex gap-3"><dt className="w-24 shrink-0 text-gray-400">크리에이터 적립</dt><dd className="font-semibold text-brand-purple">{formatKRW(o.creator_commission)}</dd></div>
-              <div className="flex gap-3"><dt className="w-24 shrink-0 text-gray-400">카페24 주문번호</dt><dd className="text-gray-900">{o.cafe24_order_no ?? "미연동"}</dd></div>
+              <div className="flex gap-3"><dt className="w-24 shrink-0 text-gray-400">카페24 주문번호</dt><dd className="text-gray-900">{o.cafe24_order_no ?? "없음"}</dd></div>
               {o.tracking_no && (
                 <div className="flex gap-3"><dt className="w-24 shrink-0 text-gray-400">운송장</dt><dd className="text-gray-900">{o.courier} {o.tracking_no}</dd></div>
               )}
@@ -116,6 +116,13 @@ export default async function OrderDetailPage({ params: paramsP }: { params: Pro
                 <Input name="tracking_no" placeholder="숫자만 입력" className="w-48" />
               </div>
               <SubmitButton>발송 처리</SubmitButton>
+            </form>
+          )}
+          {o.status !== "shipped" && (
+            <form action={setOrderStatusAction} className="mt-5 border-t border-gray-100 pt-4">
+              <input type="hidden" name="order_id" value={o.id} />
+              <input type="hidden" name="status" value="cancelled" />
+              <SubmitButton size="sm" variant="danger" confirmLabel="주문 취소" confirmMessage={`이 주문을 취소할까요?${o.stock_deducted ? `\n재고 ${o.quantity}개가 되돌아가고` : "\n"} 크리에이터 수수료는 적립되지 않습니다. 구매자 환불은 결제한 쇼핑몰에서 따로 처리해야 합니다.`}>주문 취소</SubmitButton>
             </form>
           )}
         </Card>

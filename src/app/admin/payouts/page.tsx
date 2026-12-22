@@ -1,5 +1,5 @@
 import { getDb } from "@/lib/db";
-import { Card, PageHeader, Table, Th, Td, EmptyState, Badge } from "@/components/ui";
+import { Card, PageHeader, Table, Th, Td, EmptyState, Badge, Select } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
 import { formatKRW } from "@/lib/money";
 import { nameOf } from "@/lib/queries";
@@ -8,6 +8,22 @@ import { processPayoutAction, releaseWalletTxAction, clearSsnAction } from "@/li
 import { decryptSensitive } from "@/lib/crypto";
 import { requireAdmin } from "@/lib/auth";
 import { SsnReveal } from "@/components/admin/ssn-reveal";
+import type { PayoutRequest } from "@/lib/schema";
+import { calcWithholding, incomeTaxRateOn, totalRateLabel } from "@/lib/withholding";
+
+/** 지급 전: 오늘 지급할 때의 예상액, 지급 후: 확정해 기록한 금액 */
+function PayoutTax({ payout }: { payout: PayoutRequest }) {
+  if (payout.status === "rejected") return <>-</>;
+  const saved = payout.withholding;
+  if (payout.status === "paid" && !saved) return <span className="text-gray-400">기록 없음</span>;
+  const tax = saved ?? calcWithholding(payout.amount);
+  return (
+    <div className="whitespace-nowrap leading-5">
+      <div>소득세 {formatKRW(tax.income_tax)} · 지방소득세 {formatKRW(tax.local_tax)}</div>
+      <div><b className="text-gray-900">{formatKRW(tax.net_amount)}</b> {saved ? (tax.income_tax_rate ? `지급 (${totalRateLabel(tax.income_tax_rate)})` : "지급 (원천징수 안 함)") : `예상 (오늘 지급 시 ${totalRateLabel(tax.income_tax_rate)})`}</div>
+    </div>
+  );
+}
 
 export default async function AdminPayoutsPage({
   searchParams: searchParamsP,
@@ -68,7 +84,7 @@ export default async function AdminPayoutsPage({
         ) : (
           <Table>
             <thead>
-              <tr><Th>회원</Th><Th>신청 금액</Th><Th>원천징수 3.3% / 실지급액</Th><Th>계좌</Th><Th>주민번호</Th><Th>상태</Th><Th>처리</Th></tr>
+              <tr><Th>회원</Th><Th>신청 금액</Th><Th>원천징수 / 실지급액</Th><Th>계좌</Th><Th>주민번호</Th><Th>상태</Th><Th>처리</Th></tr>
             </thead>
             <tbody>
               {payouts.map((p) => (
@@ -76,8 +92,7 @@ export default async function AdminPayoutsPage({
                   <Td>{nameOf(db, p.user_id)}</Td>
                   <Td>{formatKRW(p.amount)}</Td>
                   <Td className="text-xs text-gray-600">
-                    {/* 소득세 3% + 지방소득세 0.3% (각각 원 단위 절사) — 이체 시 참고용 */}
-                    -{formatKRW(Math.floor(p.amount * 0.03) + Math.floor(p.amount * 0.003))} / <b>{formatKRW(p.amount - Math.floor(p.amount * 0.03) - Math.floor(p.amount * 0.003))}</b>
+                    <PayoutTax payout={p} />
                   </Td>
                   <Td className="text-xs text-gray-500">{p.bank_name} {decryptSensitive(p.bank_account_number)} ({p.account_holder})</Td>
                   <Td>
@@ -119,7 +134,13 @@ export default async function AdminPayoutsPage({
                         <form action={processPayoutAction}>
                           <input type="hidden" name="id" value={p.id} />
                           <input type="hidden" name="decision" value="paid" />
-                          <SubmitButton size="sm">지급완료</SubmitButton>
+                          <div className="flex min-w-[150px] flex-col gap-1.5">
+                            <Select name="withholding" aria-label="원천징수 방식" defaultValue="auto" className="h-9 py-1 text-xs">
+                              <option value="auto">원천징수 {totalRateLabel(incomeTaxRateOn(new Date()))}</option>
+                              <option value="none">안 함 (세금계산서)</option>
+                            </Select>
+                            <SubmitButton size="sm" confirmMessage={"실지급액을 이체한 뒤 눌러 주세요.\n지급완료로 바꾸면 세액이 확정되고 주민등록번호가 삭제됩니다. 신고에 필요하면 먼저 확인해 주세요."}>지급완료</SubmitButton>
+                          </div>
                         </form>
                       )}
                     </div>

@@ -7,6 +7,7 @@
 
 import { cancelledByReviewer } from "./participation-rules";
 import { genId } from "./crypto";
+import { formatDate } from "./date";
 import { campaignEligibility, deployablePlatforms, participationCapacity, platformCapacity, platformTargets } from "./campaign-eligibility";
 import {
   allocateVideoForParticipation,
@@ -76,6 +77,13 @@ export function isPastDeadline(endDate: string | null | undefined, at: number = 
   const t = Date.parse(value);
   if (Number.isNaN(t)) return false;
   return t < at;
+}
+
+/** 모집 시작일(한국 시간 0시) 전인가. 시작일이 없으면 바로 모집한다 */
+export function isBeforeStart(startDate: string | null | undefined, at: number = Date.now()): boolean {
+  if (!startDate) return false;
+  const t = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(startDate) ? `${startDate}T00:00:00+09:00` : startDate);
+  return !Number.isNaN(t) && t > at;
 }
 
 /** 캠페인 유형이 해당 참여 유형을 모집하는가 */
@@ -187,6 +195,7 @@ export function joinParticipation(
   if (!campaign) return fail(404, "캠페인을 찾을 수 없습니다.");
   if (!isCampaignActive(campaign)) return fail(409, "현재 참여할 수 없는 캠페인입니다.");
   if (isPastDeadline(campaign.end_date)) return fail(409, "참여 모집 기한이 종료되었습니다.");
+  if (isBeforeStart(campaign.start_date)) return fail(409, `${formatDate(campaign.start_date!)}부터 신청할 수 있습니다.`);
   if (!campaignAcceptsType(campaign, type)) {
     return fail(400, `이 캠페인은 ${type === "deploy" ? "배포" : "영상 제작"} 참여를 모집하지 않습니다.`);
   }

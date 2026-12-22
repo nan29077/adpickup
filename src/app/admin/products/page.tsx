@@ -43,7 +43,7 @@ export default async function AdminProductsPage() {
       <Card className={status.configured ? "border-green-200 bg-green-50" : "border-brand-yellow/40 bg-brand-yellow/5"}>
         <p className="text-sm text-gray-700">
           카페24 연동 상태: <b>{status.reason}</b>
-          {!status.configured && " — 키를 입력하기 전까지는 미리보기(mock)로 동작하며 실제 카페24에는 등록되지 않습니다."}
+          {!status.configured && " — 키를 입력하기 전까지는 미리보기로 동작하며 실제 카페24에는 등록되지 않습니다."}
         </p>
       </Card>
 
@@ -100,6 +100,9 @@ export default async function AdminProductsPage() {
                   {p.cafe24_product_no && (
                     <div className="mt-0.5 text-[10px] text-gray-400">No.{p.cafe24_product_no}</div>
                   )}
+                  {p.cafe24_sync_warning && (
+                    <div className="mt-0.5 max-w-[200px] text-[11px] leading-4 text-amber-700">{p.cafe24_sync_warning}</div>
+                  )}
                   {p.cafe24_sync_error && (
                     <div className="mt-0.5 max-w-[160px] truncate text-[10px] text-red-500" title={p.cafe24_sync_error}>
                       {p.cafe24_sync_error}
@@ -108,6 +111,7 @@ export default async function AdminProductsPage() {
                 </Td>
                 <Td>
                   <div className="flex flex-wrap gap-1">
+                    <LinkButton href={`/admin/products/${p.id}/edit`} size="sm" variant="outline">수정</LinkButton>
                     <form action={syncProductToCafe24Action}>
                       <input type="hidden" name="product_id" value={p.id} />
                       <SubmitButton size="sm" variant="outline">카페24 연동</SubmitButton>
@@ -120,7 +124,7 @@ export default async function AdminProductsPage() {
                     </form>
                     <form action={deleteProductAction}>
                       <input type="hidden" name="product_id" value={p.id} />
-                      <SubmitButton size="sm" variant="danger" confirmMessage="이 상품을 삭제할까요? 삭제 후에는 되돌릴 수 없습니다.">삭제</SubmitButton>
+                      <SubmitButton size="sm" variant="danger" confirmMessage="이 상품을 삭제할까요? 삭제 후에는 되돌릴 수 없습니다. 카페24에 등록된 상품은 카페24에서 따로 삭제해야 합니다.">삭제</SubmitButton>
                     </form>
                   </div>
                 </Td>

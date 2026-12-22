@@ -6,10 +6,20 @@ import { requestPayoutAction } from "@/lib/actions/payout-actions";
 import { Field, Input } from "@/components/ui";
 import { SubmitButton, FormMessage, FieldError, initialActionState } from "@/components/form";
 import { formatKRW } from "@/lib/money";
+import { totalRateLabel, withholdingAtRate } from "@/lib/withholding";
 
-export function PayoutForm({ available, minPayout = 1 }: { available: number; minPayout?: number }) {
+export function PayoutForm({ available, minPayout = 1, incomeTaxRate }: {
+  available: number;
+  minPayout?: number;
+  /** 오늘 지급할 때의 소득세율 % (서버에서 계산) */
+  incomeTaxRate: number;
+}) {
   const [state, formAction] = useFormActionState(requestPayoutAction, initialActionState);
   const [showRrn, setShowRrn] = useState(false);
+  const [amount, setAmount] = useState("");
+  const value = Math.floor(Number(amount));
+  const tax = value > 0 ? withholdingAtRate(value, incomeTaxRate) : null;
+  const rate = totalRateLabel(incomeTaxRate);
 
   return (
     <form action={formAction} className="space-y-4">
@@ -18,8 +28,13 @@ export function PayoutForm({ available, minPayout = 1 }: { available: number; mi
         {minPayout > 1 && <span className="ml-2 text-xs text-gray-400">(최소 출금액 {formatKRW(minPayout)})</span>}
       </p>
       <Field label="출금액(원)" required>
-        <Input type="number" name="amount" min={minPayout} max={available} required />
+        <Input type="number" name="amount" min={minPayout} max={available} value={amount} onChange={(e) => setAmount(e.target.value)} required />
         <FieldError state={state} name="amount" />
+        {tax && (
+          <p className="mt-1.5 text-xs text-gray-500" aria-live="polite">
+            세금 {formatKRW(tax.income_tax + tax.local_tax)}을 빼고 <b className="text-gray-900">{formatKRW(tax.net_amount)}</b>을 받습니다. (지급일 세율 {rate} 기준 예상)
+          </p>
+        )}
       </Field>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Field label="은행" required>
@@ -41,9 +56,9 @@ export function PayoutForm({ available, minPayout = 1 }: { available: number; mi
         <div className="mb-3 flex items-start gap-3">
           <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-400 text-xs font-bold text-white">!</div>
           <div>
-            <div className="text-sm font-bold text-orange-800">원천징수(3.3%) 안내</div>
+            <div className="text-sm font-bold text-orange-800">원천징수({rate}) 안내</div>
             <div className="mt-1 text-xs leading-relaxed text-orange-700">
-              수익금에는 소득세 3% + 지방소득세 0.3% = <strong>원천징수 3.3%</strong>가 적용됩니다.
+              수익금을 지급할 때 소득세와 지방소득세를 합해 <strong>{rate}</strong>를 원천징수합니다. 세율은 신청일이 아니라 지급일 기준이며, 2027년 1월 1일 지급분부터 2.2%입니다.
               원활한 세무 처리를 위해 주민등록번호를 수집합니다.
               <br />
               <span className="mt-1 block font-semibold text-orange-800">

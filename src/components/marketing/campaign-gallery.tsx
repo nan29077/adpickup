@@ -60,7 +60,7 @@ export function CampaignGallery({ items, role, initialWork }: { items: CampaignC
       }}>
         <div className="cover">
           <Image src={item.cover} alt="" fill unoptimized />
-          <span className="deadline">{item.days === null ? "상시 모집" : item.days ? `D-${item.days}` : "오늘 마감"}</span>
+          <span className="deadline">{item.opensOn ? `${item.opensOn} 시작` : item.days === null ? "상시 모집" : item.days ? `D-${item.days}` : "오늘 마감"}</span>
         </div>
         <p className="brand-line">{item.brand} <span>·</span> {item.industry} <span>·</span> {channelLabel(item)}</p>
         <h3>{item.title}</h3>
@@ -76,6 +76,7 @@ export function CampaignGallery({ items, role, initialWork }: { items: CampaignC
           <h2 id="campaign-name">{active.title}</h2>
           <p>{channelLabel(active)}</p>
           <Terms item={active}/>
+          {active.opensOn && <p><b>{active.opensOn}부터 신청할 수 있어요.</b></p>}
           <p>승인된 작업 1건 기준입니다. 배포 보상은 채널별로 달라질 수 있어요. 참여 조건은 프로 크리에이터 계정에서 확인하세요.</p>
           {process.env.NODE_ENV === "development" && <small>로컬 미리보기용 캠페인입니다.</small>}
           <Link className="clip-button primary" href={!role ? `/login?campaign=${encodeURIComponent(active.id)}` : role === "creator" ? `/creator/campaigns/${active.id}` : roleHome(role)}>

@@ -1,7 +1,8 @@
 import { requireRole } from "@/lib/auth";
 import { formatDate } from "@/lib/date";
 import { PageHeader } from "@/components/ui";
-import { ROLE_LABELS } from "@/lib/schema";
+import { DEFAULT_MIN_PAYOUT, ROLE_LABELS } from "@/lib/schema";
+import { checkWithdrawal } from "@/lib/withdrawal";
 import { CreatorSettingsForms } from "@/components/creator-settings-forms";
 import { getDb } from "@/lib/db";
 import { canBeMentor, memberGradeLabel } from "@/lib/membership";
@@ -26,6 +27,7 @@ export default async function CreatorSettingsPage() {
         joinedAt={formatDate(user.created_at)}
         creatorGender={user.creator_gender ?? ""}
         creatorAgeGroup={user.creator_age_group ?? ""}
+        withdrawal={checkWithdrawal(db, user.id, db.settings.min_payout_amount ?? DEFAULT_MIN_PAYOUT)}
       />
     </div>
   );

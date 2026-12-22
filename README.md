@@ -4,7 +4,7 @@
 
 ## 로컬 실행
 
-Node.js 20.9 이상과 npm을 사용합니다.
+Node.js 22 이상(권장 24)과 npm을 사용합니다.
 
 ```sh
 npm ci

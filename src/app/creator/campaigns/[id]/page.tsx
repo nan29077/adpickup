@@ -12,7 +12,7 @@ import {
   submitParticipationWorkAction as _submitParticipationWorkAction,
 } from "@/lib/actions/campaign-actions";
 import { safeHref } from "@/lib/url";
-import { canCreatorViewCampaign, isCampaignActive } from "@/lib/campaign-workflow";
+import { canCreatorViewCampaign, isBeforeStart, isCampaignActive } from "@/lib/campaign-workflow";
 import { formatDate } from "@/lib/date";
 import { ProOnlyNotice } from "@/components/membership/pro-only-notice";
 import { isProMember } from "@/lib/membership";
@@ -75,6 +75,8 @@ export default async function CreatorCampaignDetailPage({
   let kpiGoals: string[] = [];
   try { if (campaign.kpi_goals) kpiGoals = JSON.parse(campaign.kpi_goals); } catch { /* ignore */ }
 
+  const opensOn = isBeforeStart(campaign.start_date) ? formatDate(campaign.start_date!) : null;
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -116,8 +118,8 @@ export default async function CreatorCampaignDetailPage({
           <div><span className="text-gray-500">캠페인 유형</span><div className="font-medium">{CAMPAIGN_TYPE_LABELS[campaign.campaign_type]}</div></div>
           {campaign.platforms.length > 0 && <div><span className="text-gray-500">플랫폼</span><div className="font-medium">{campaign.platforms.map((pl) => PLATFORM_LABELS[pl]).join(", ")}</div></div>}
           {campaign.distribution_count > 0 && <div><span className="text-gray-500">배포 건수</span><div className="font-medium">{campaign.distribution_count}건</div></div>}
-          {campaign.start_date && <div><span className="text-gray-500">시작 희망일</span><div className="font-medium">{formatDate(campaign.start_date)}</div></div>}
-          {campaign.end_date && <div><span className="text-gray-500">종료 희망일</span><div className="font-medium">{formatDate(campaign.end_date)}</div></div>}
+          {campaign.start_date && <div><span className="text-gray-500">모집 시작일</span><div className="font-medium">{formatDate(campaign.start_date)}</div></div>}
+          {campaign.end_date && <div><span className="text-gray-500">모집 종료일</span><div className="font-medium">{formatDate(campaign.end_date)}</div></div>}
           {campaign.target_keywords && <div><span className="text-gray-500">타겟 키워드</span><div className="font-medium">{campaign.target_keywords}</div></div>}
         </div>
       </Card>
@@ -205,6 +207,7 @@ export default async function CreatorCampaignDetailPage({
       {isCampaignActive(campaign) && (campaign.distribution_count > 0 || (campaign.video_production_count ?? 0) > 0) && (
         <Card>
           <div className="font-semibold text-gray-800 mb-3">캠페인 참여</div>
+          {opensOn && <p className="mb-3 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-900">{opensOn}부터 신청할 수 있습니다.</p>}
           <div className="space-y-4">
 
             {campaign.distribution_count > 0 && (
@@ -214,7 +217,7 @@ export default async function CreatorCampaignDetailPage({
                     <div className="text-sm font-semibold text-blue-800">배포 참여</div>
                     <div className="text-xs text-blue-600 mt-0.5">배포 건수: {campaign.distribution_count}건</div>
                   </div>
-                  {pro && (!myDeployPt || !blocksReapply(myDeployPt)) && (
+                  {pro && !opensOn && (!myDeployPt || !blocksReapply(myDeployPt)) && (
                     <form action={joinParticipationAction}>
                       <input type="hidden" name="campaign_id" value={campaign.id} />
                       <input type="hidden" name="participation_type" value="deploy" />
@@ -276,7 +279,7 @@ export default async function CreatorCampaignDetailPage({
                     <div className="text-sm font-semibold text-purple-800">영상제작 참여</div>
                     <div className="text-xs text-purple-600 mt-0.5">영상제작 건수: {campaign.video_production_count}건</div>
                   </div>
-                  {pro && (!myVideoPt || !blocksReapply(myVideoPt)) && (
+                  {pro && !opensOn && (!myVideoPt || !blocksReapply(myVideoPt)) && (
                     <form action={joinParticipationAction}>
                       <input type="hidden" name="campaign_id" value={campaign.id} />
                       <input type="hidden" name="participation_type" value="video_production" />

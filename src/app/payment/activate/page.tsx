@@ -122,7 +122,7 @@ export default async function ActivatePage() {
       </h1>
       <p className="mt-2 text-center text-sm leading-6 text-gray-500">
         {isCreator
-          ? `지금은 ${GENERAL_MEMBER_LABEL}입니다. 가입비를 결제하면 바로 ${PRO_MEMBER_LABEL}으로 전환되어 캠페인 참여, 영상 제작 의뢰, 쇼츠 커머스, AI 숏츠, 출금, SNS 맞구독을 이용할 수 있고, 내 추천 코드로 멘티를 받을 수 있습니다.`
+          ? `지금은 ${GENERAL_MEMBER_LABEL}입니다. 가입비를 결제하면 바로 ${PRO_MEMBER_LABEL}으로 전환되어 캠페인 참여, 영상 제작 의뢰, 쇼츠 커머스, AI 숏츠, 출금, 크리에이터 채널 둘러보기를 이용할 수 있고, 내 추천 코드로 멘티를 받을 수 있습니다.`
           : "서비스 이용을 시작하려면 최고관리자가 정책 설정에서 지정한 가입비를 결제해 주세요."}
       </p>
       <div className="mt-6">

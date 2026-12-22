@@ -4,7 +4,9 @@ import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { PageHeader, Card, StatCard } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
-import { ROLE_LABELS, SOCIAL_PLATFORM_LABELS } from "@/lib/schema";
+import { DEFAULT_MIN_PAYOUT, ROLE_LABELS, SOCIAL_PLATFORM_LABELS } from "@/lib/schema";
+import { checkWithdrawal } from "@/lib/withdrawal";
+import { WithdrawMemberForm } from "@/components/admin/withdraw-member-form";
 import { formatKRW } from "@/lib/money";
 import { statusLabel, statusTone, WALLET_TX_TYPE_LABELS } from "@/lib/labels";
 import { setProMemberAction, setMemberStatusAction } from "@/lib/actions/admin-actions";
@@ -132,7 +134,7 @@ export default async function MemberDetailPage({
             </div>
           </div>
           {/* 상태 변경 */}
-          <div className="flex gap-2">
+          {member.status !== "withdrawn" && <div className="flex gap-2">
             {member.status !== "active" && member.status !== "pending" && (
               <form action={setMemberStatusAction}>
                 <input type="hidden" name="id" value={member.id} />
@@ -161,12 +163,19 @@ export default async function MemberDetailPage({
                 <SubmitButton size="sm" variant="danger" confirmMessage="이 회원의 계정을 정지할까요? 정지된 회원은 로그인할 수 없습니다.">계정 정지</SubmitButton>
               </form>
             )}
-          </div>
+          </div>}
         </div>
+        {member.status === "withdrawn" && (
+          <p className="mt-4 rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">
+            {member.withdrawn_at ? `${formatDate(member.withdrawn_at)}에 탈퇴해 개인정보를 삭제했습니다.` : "탈퇴한 회원입니다."} 정산과 결제 기록만 보관합니다.
+          </p>
+        )}
         {member.status !== "withdrawn" && (
           <div className="mt-4 border-t border-gray-100 pt-4">
             <p className="mb-2 text-xs text-gray-500">회원이 비밀번호를 잊었는데 이메일 재설정을 쓸 수 없을 때(메일 미수신 등) 사용하세요. 본인 확인 후 발급하세요.</p>
             <TempPasswordForm memberId={member.id} />
+            <p className="mb-2 mt-5 text-xs text-gray-500">회원이 문의로 탈퇴를 요청했을 때 사용하세요. 정산과 결제 기록은 남고 개인정보만 삭제됩니다.</p>
+            <WithdrawMemberForm memberId={member.id} check={checkWithdrawal(db, member.id, db.settings.min_payout_amount ?? DEFAULT_MIN_PAYOUT)} />
           </div>
         )}
       </Card>

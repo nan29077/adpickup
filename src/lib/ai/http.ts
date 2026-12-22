@@ -199,12 +199,12 @@ export async function call(url: string, opts: CallOptions = {}): Promise<any> {
   }
 }
 
-export async function download(url: string, headers: Record<string, string> = {}): Promise<Buffer> {
+export async function download(url: string, headers: Record<string, string> = {}, { maxBytes = MAX_DOWNLOAD, timeout = 300_000 } = {}): Promise<Buffer> {
   if (url.startsWith("data:")) {
     const m = url.match(/^data:([^,]*),(.*)$/s);
     if (!m) throw new VendorError("결과 파일을 읽지 못했습니다.");
     const buffer = m[1].includes(";base64") ? Buffer.from(m[2], "base64") : Buffer.from(decodeURIComponent(m[2]));
-    if (buffer.length > MAX_DOWNLOAD) throw new VendorError("결과 파일이 너무 큽니다.", { retryable: false });
+    if (buffer.length > maxBytes) throw new VendorError("결과 파일이 너무 큽니다.", { retryable: false });
     return buffer;
   }
   let current = url;
@@ -213,7 +213,7 @@ export async function download(url: string, headers: Record<string, string> = {}
     if (!(await safeUrl(current))) throw new VendorError("안전하지 않은 결과 주소입니다.", { retryable: false });
     let res: Response;
     try {
-      res = await fetch(current, { headers: sendHeaders, signal: AbortSignal.timeout(300_000), redirect: "manual" });
+      res = await fetch(current, { headers: sendHeaders, signal: AbortSignal.timeout(timeout), redirect: "manual" });
     } catch (e) {
       throw new VendorError("결과 파일을 내려받지 못했습니다: " + (e as Error).message, { transient: true });
     }
@@ -226,7 +226,7 @@ export async function download(url: string, headers: Record<string, string> = {}
       continue;
     }
     if (!res.ok) throw new VendorError(`결과 파일을 내려받지 못했습니다(${res.status}).`, { transient: res.status >= 500 });
-    return readLimited(res, MAX_DOWNLOAD);
+    return readLimited(res, maxBytes);
   }
   throw new VendorError("결과 주소가 너무 여러 번 바뀌었습니다.", { retryable: false });
 }

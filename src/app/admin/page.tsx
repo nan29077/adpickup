@@ -1,3 +1,4 @@
+import { launchReadiness } from "@/lib/launch-readiness";
 import Image from "next/image";
 import Link from "next/link";
 import { CalendarDays, ChevronRight, Users, Megaphone, Wallet, CreditCard, MessageSquare, ShieldCheck, ArrowUpRight, Settings } from "lucide-react";
@@ -37,8 +38,9 @@ export default async function AdminDashboard() {
     { title:"선발 및 작업물 검토", count:db.campaign_participations.filter(p=>["applied","video_submitted","deploy_submitted","disputed"].includes(p.status)).length, href:"/admin/campaigns?tab=review", Icon:Megaphone },
     { title:"채널 인증 요청", count:db.social_accounts.filter(a=>a.verified_status==="pending").length, href:"/admin/members#channels", Icon:ShieldCheck },
     { title:"출금 신청 처리", count:payouts.length, href:"/admin/payouts", Icon:Wallet },
-    { title:"답변 대기 문의", count:db.support_threads.filter(t=>t.status==="waiting").length, href:"/admin/inquiries", Icon:MessageSquare },
+    { title:"답변 대기 문의", count:db.support_threads.filter(t=>t.status==="waiting").length+(db.guest_inquiries ?? []).filter(i=>i.status==="waiting").length, href:"/admin/inquiries", Icon:MessageSquare },
   ];
+  const launchTodo = launchReadiness(db).filter(i=>i.state==="todo").length;
   const metrics = [
     {title:"전체 회원", value:stats.totalMembers+"명", text:`프로 ${pro}명 · 일반 ${members.length-pro}명`, Icon:Users, href:"/admin/members"},
     {title:"진행 중인 일거리",value:active+"건",text:`전체 ${campaigns.length}건 · 완료 ${campaigns.filter(c=>c.status==="completed").length}건`, Icon:Megaphone, href:"/admin/campaigns?tab=active"},
@@ -85,6 +87,7 @@ export default async function AdminDashboard() {
             <span><Icon size={18}/></span>{title}<b className={count?"has-work":""}>{count}건</b><ChevronRight size={16}/>
           </Link>)}
         </div>
+        {launchTodo > 0 && <p className="ops-note">오픈 전에 준비할 항목이 {launchTodo}개 남았습니다. <Link href="/admin/launch" className="font-bold text-brand-purple underline">확인하기</Link></p>}
       </section>
       <section className="ops-panel">
         <PanelTitle title="최근 등록 일거리" href="/admin/campaigns?tab=all"/>

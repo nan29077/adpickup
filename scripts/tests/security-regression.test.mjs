@@ -303,7 +303,7 @@ test("site banners and how-to blocks are rendered and links are restricted", () 
   assert.match(read("src/app/page.tsx"), /<SiteBanners banners=\{db\.settings\.site_banners\}/);
   assert.match(read("src/app/page.tsx"), /settings\.site_howto_blocks/);
   assert.match(read("src/components/site/site-content.tsx"), /isInternalPath\(v\) \|\| isHttpUrl\(v\)/);
-  assert.match(read("src/lib/actions/site-actions.ts"), /!isInternalPath\(banner\.cta_href\) && !isHttpUrl\(banner\.cta_href\)/);
+  assert.match(read("src/lib/actions/site-actions.ts"), /cta_href: isInternalPath\(href\) \|\| isHttpUrl\(href\) \? href : ""/);
 });
 
 test("Supabase profiles self-update cannot change privileged columns", () => {
@@ -685,4 +685,96 @@ test("AI 숏츠 결과물은 저장소와 같은 폴더에서 읽는다", () => 
 test("출금 신청은 관리자에게 알리고 쇼츠 링크는 유튜브 도메인만 받는다", () => {
   assert.match(read("src/lib/actions/payout-actions.ts"), /notifyAdmins\(db, \{ title: "새 출금 신청이 접수되었습니다"/);
   assert.match(read("src/lib/actions/commerce-actions.ts"), /shortsHost\.endsWith\("\.youtube\.com"\)/);
+});
+
+test("원천징수 세율은 한국 시간 지급일 기준이고 세목별로 10원 미만을 버린다", async () => {
+  const { calcWithholding, incomeTaxRateOn, totalRateLabel } = await loadPureModule("src/lib/withholding.ts");
+  assert.equal(incomeTaxRateOn(new Date("2026-12-31T14:59:59Z")), 3);
+  assert.equal(incomeTaxRateOn(new Date("2026-12-31T15:00:00Z")), 2);
+  assert.deepEqual(calcWithholding(12345, new Date("2026-12-22T00:00:00Z")), { income_tax_rate: 3, income_tax: 370, local_tax: 30, net_amount: 11945 });
+  assert.equal(calcWithholding(100000, new Date("2027-01-02T00:00:00Z")).net_amount, 97800);
+  assert.equal(totalRateLabel(3), "3.3%");
+  assert.equal(totalRateLabel(2), "2.2%");
+});
+
+test("회원 탈퇴는 남은 작업과 정산을 막고 개인정보만 지운다", async () => {
+  const { anonymizeMember, checkWithdrawal } = await loadPureModule("src/lib/withdrawal.ts");
+  const user = { id: "u1", name: "홍길동", nickname: "길동", email: "hong@example.com", phone: "010", password_hash: "x", role: "creator", status: "active", session_version: 1 };
+  const empty = () => ({
+    settings: {}, social_accounts: [], creator_youtube_channels: [], creator_shorts_links: [], email_verifications: [],
+    custom_video_applications: [], custom_video_requests: [], payments: [], campaign_comments: [], participation_comments: [],
+    campaign_direct_messages: [], product_orders: [], payout_requests: [], wallets: [], campaign_participations: [], notifications: [],
+  });
+  const db = {
+    ...empty(),
+    social_accounts: [{ creator_id: "u1" }, { creator_id: "u2" }],
+    wallets: [{ user_id: "u1", available_balance: 50000, pending_balance: 0 }],
+    campaign_participations: [{ creator_id: "u1", status: "accepted" }, { creator_id: "u1", status: "applied" }],
+    payout_requests: [{ user_id: "u1", status: "paid", amount: 30000, resident_id_number: "enc", bank_account_number: "enc-acc" }],
+    notifications: [{ recipient_id: "admin", message: "홍길동님이 신청했습니다" }, { recipient_id: "u1", message: "내 알림" }],
+  };
+  assert.deepEqual(checkWithdrawal(db, "u1", 10000).blockers.map((b) => b.kind), ["work", "balance"]);
+  assert.deepEqual(checkWithdrawal({ ...empty(), wallets: [] }, "u1", 10000), { blockers: [], notices: [] });
+  anonymizeMember(db, user, "2026-12-22T00:00:00Z");
+  assert.equal(user.status, "withdrawn");
+  assert.equal(user.password_hash, "");
+  assert.equal(user.session_version, 2);
+  assert.doesNotMatch(JSON.stringify([user, db]), /홍길동|hong@example/);
+  assert.deepEqual(db.social_accounts, [{ creator_id: "u2" }]);
+  assert.equal(db.payout_requests[0].resident_id_number, null);
+  assert.equal(db.payout_requests[0].bank_account_number, "enc-acc");
+  assert.equal(db.payout_requests[0].amount, 30000);
+  assert.equal(db.wallets[0].available_balance, 50000);
+  assert.equal(db.campaign_participations[1].status, "cancelled");
+  const settings = read("src/lib/actions/settings-actions.ts");
+  const body = settings.slice(settings.indexOf("export async function withdrawAccountAction"));
+  assert.match(body, /verifyPassword/);
+  assert.match(body, /checkWithdrawal/);
+});
+
+test("모집 시작일 전에는 서버에서 신청을 막는다", async () => {
+  const src = read("src/lib/campaign-workflow.ts");
+  const join = src.slice(src.indexOf("export function joinParticipation"));
+  assert.match(join, /if \(isBeforeStart\(campaign\.start_date\)\) return fail\(409/);
+  const fn = src.slice(src.indexOf("export function isBeforeStart"), src.indexOf("/** 캠페인 유형이 해당 참여 유형을"));
+  const { outputText } = ts.transpileModule(fn, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
+  const { isBeforeStart } = await import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"));
+  assert.equal(isBeforeStart("2027-01-10", Date.parse("2027-01-09T14:59:59Z")), true);
+  assert.equal(isBeforeStart("2027-01-10", Date.parse("2027-01-09T15:00:00Z")), false);
+  assert.equal(isBeforeStart(null), false);
+  assert.equal(isBeforeStart("잘못된 값"), false);
+});
+
+test("비회원 문의는 횟수 제한과 동의를 거치고 답변 메일이 실패하면 완료로 바꾸지 않는다", () => {
+  const src = read("src/lib/actions/inquiry-actions.ts");
+  const submit = src.slice(src.indexOf("export async function submitGuestInquiryAction"), src.indexOf("export async function replyGuestInquiryAction"));
+  assert.match(submit, /rateLimitIp\("guest-inquiry-ip"/);
+  assert.match(submit, /agree_privacy/);
+  const reply = src.slice(src.indexOf("export async function replyGuestInquiryAction"));
+  assert.equal((reply.match(/await requireAdmin\(\)/g) ?? []).length, 2);
+  assert.ok(reply.indexOf("await sendInquiryReplyEmail(") < reply.indexOf('status: "resolved"'));
+  assert.match(read("src/lib/email-verification.ts"), /escapeHtml\(value\)/);
+});
+
+test("상품과 배너, 주문 등록은 최고관리자만 하고 카페24 재고는 선택할 때만 보낸다", () => {
+  const commerce = read("src/lib/actions/commerce-actions.ts");
+  for (const name of ["createProductAction", "updateProductAction", "createOrderAction"]) {
+    const body = commerce.slice(commerce.indexOf(`export async function ${name}`));
+    assert.match(body.slice(0, 500), /await require(Admin\(\)|Role\("admin"\))/, name);
+  }
+  assert.match(read("src/lib/cafe24-sync.ts"), /sendStock = false/);
+  assert.match(read("src/lib/cafe24.ts"), /NODE_ENV !== "production" && process\.env\.CAFE24_API_URL/);
+  assert.match(read("src/lib/cafe24-sync.ts"), /encryptSensitive\(/);
+});
+
+test("오픈 준비 화면은 비밀값을 돌려주지 않는다", () => {
+  const src = read("src/lib/launch-readiness.ts");
+  assert.doesNotMatch(src, /\$\{env\./);
+  assert.match(src, /productionSecretProblems\(env\)/);
+  assert.match(read("src/app/admin/launch/page.tsx"), /await requireAdmin\(\)/);
+});
+
+test("서로 구독을 주고받도록 권하는 문구를 쓰지 않는다", () => {
+  const walk = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
+  for (const file of walk("src").filter((f) => /\.tsx?$/.test(f))) assert.doesNotMatch(read(file), /맞구독|먼저 구독해/, file);
 });

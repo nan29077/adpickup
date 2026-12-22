@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/date";
 import { requireRole } from "@/lib/auth";
 import { deployablePlatforms, platformTargets } from "@/lib/campaign-eligibility";
 import { getDb } from "@/lib/db";
@@ -7,7 +8,7 @@ import { creatorDeployPayout, creatorVideoPayout } from "@/lib/queries";
 import { displayName } from "@/lib/schema";
 import { hasVideoPool, isDistributionUnlocked, poolStats, campaignPoolVideos } from "@/lib/distribution";
 import { participationCapacity } from "@/lib/campaign-eligibility";
-import { campaignAcceptsType, hasDisputed, isPastDeadline } from "@/lib/campaign-workflow";
+import { campaignAcceptsType, hasDisputed, isPastDeadline, isBeforeStart } from "@/lib/campaign-workflow";
 import { ProOnlyNotice } from "@/components/membership/pro-only-notice";
 import { isProMember } from "@/lib/membership";
 
@@ -127,6 +128,7 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
       capacity: Record<"deploy" | "video_production", { limit: number; active: number }>;
       /** 참여 기한 경과 여부 (한국 시간 마감일 23:59 기준) */
       expired: boolean;
+      opensOn: string | null;
     }
   > = {};
   for (const c of campaigns) {
@@ -148,6 +150,7 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
         video_production: { limit: videoCap.limit, active: videoCap.active },
       },
       expired: isPastDeadline(c.end_date),
+      opensOn: isBeforeStart(c.start_date) ? formatDate(c.start_date!) : null,
     };
   }
   // 내 배포 참여에 분배된 영상 (participation_id -> 영상 정보)

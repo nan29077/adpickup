@@ -9,18 +9,19 @@ import { tx, getDb } from "../db";
 import { requireRole } from "../auth";
 import { genId } from "../crypto";
 import { addWalletTxOnce, audit, notifyUser } from "../services";
-import { cafe24CreateProduct } from "../cafe24";
+import { syncProduct } from "../cafe24-sync";
 import { isSellable } from "../commerce";
 import type {
   Product,
-  ProductOption,
   ProductCategory,
   CreatorYoutubeChannel,
   CreatorShortsLink,
   Database,
 } from "../schema";
 import type { ActionState } from "@/components/form";
-import { isHttpUrl } from "../url";
+import { formatDate } from "../date";
+import { displayName } from "../schema";
+import { isHttpUrl, isInternalPath } from "../url";
 import { proOnlyError } from "../membership";
 
 /**
@@ -88,6 +89,7 @@ export async function saveCafe24SettingsAction(
   }
   tx((db) => {
     const prev = db.settings.cafe24;
+    const tokensChanged = ["client_secret", "access_token", "refresh_token"].some((k) => !!String(fd.get(k) || "").trim() || fd.get(`clear_${k}`) === "on");
     db.settings.cafe24 = {
       enabled: fd.get("enabled") === "on",
       mall_id: mallId,
@@ -97,9 +99,13 @@ export async function saveCafe24SettingsAction(
       access_token: keepOrReplaceSecret(fd, "access_token", prev?.access_token),
       refresh_token: keepOrReplaceSecret(fd, "refresh_token", prev?.refresh_token),
       api_version: String(fd.get("api_version") || "2024-06-01").trim(),
-      shop_no: Math.max(1, Math.floor(Number(fd.get("shop_no") || 1))),
+      shop_no: Math.max(1, Math.floor(Number(fd.get("shop_no"))) || 1),
+      // 토큰을 새로 입력하거나 지우면 갱신 기록도 초기화한다
+      token_refreshed_at: tokensChanged ? null : prev?.token_refreshed_at ?? null,
+      token_error: tokensChanged ? null : prev?.token_error ?? null,
     };
-    const rate = Math.max(0, Math.min(90, Math.floor(Number(fd.get("default_commission_rate") || 10))));
+    const rateInput = String(fd.get("default_commission_rate") ?? "").trim();
+    const rate = Math.max(0, Math.min(90, Math.floor(Number(rateInput || 10)) || 0));
     db.settings.shorts_commerce_default_commission_rate = rate;
     db.settings.updated_at = now();
     db.settings.updated_by = admin.id;
@@ -111,114 +117,99 @@ export async function saveCafe24SettingsAction(
 // ===========================================================================
 // 최고관리자 — 상품 등록 (카페24 표준 폼)
 // ===========================================================================
+const text = (max: number) => z.string().trim().max(max, `${max.toLocaleString("ko-KR")}자 이내로 입력하세요.`).default("");
+const wholeNumber = (max = 1_000_000_000) =>
+  z.coerce.number({ message: "숫자로 입력하세요." }).int("소수점 없이 입력하세요.").min(0, "0 이상으로 입력하세요.").max(max, `${max.toLocaleString("ko-KR")} 이하로 입력하세요.`);
+const splitList = (value: string) => [...new Set(value.split(/[\n,]/).map((v) => v.trim()).filter(Boolean))];
+const imageUrl = (value: string) => isHttpUrl(value) || isInternalPath(value);
+
 const productSchema = z.object({
-  name: z.string().trim().min(1, "상품명을 입력하세요."),
-  product_code: z.string().optional(),
-  category_id: z.string().optional(),
-  retail_price: z.coerce.number().int().min(0).default(0),
-  price: z.coerce.number().int().min(0, "판매가를 입력하세요."),
-  supply_price: z.coerce.number().int().min(0).default(0),
-  stock: z.coerce.number().int().min(0).default(0),
-  summary: z.string().optional(),
-  description: z.string().optional(),
-  main_image_url: z.string().optional(),
-  additional_image_urls: z.string().optional(),
+  name: z.string().trim().min(1, "상품명을 입력하세요.").max(250, "250자 이내로 입력하세요."),
+  product_code: text(40),
+  category_id: text(64),
+  retail_price: wholeNumber(),
+  price: wholeNumber(),
+  supply_price: wholeNumber(),
+  stock: wholeNumber(1_000_000),
+  summary: text(255),
+  description: text(100_000),
+  main_image_url: text(2000).refine((v) => !v || imageUrl(v), "https://로 시작하는 이미지 주소를 입력하세요."),
+  additional_image_urls: text(50_000).transform(splitList)
+    .refine((urls) => urls.every(imageUrl), "https://로 시작하는 이미지 주소만 입력하세요.")
+    .refine((urls) => urls.length <= 20, "추가 이미지는 20개까지 등록할 수 있습니다."),
   shipping_fee_type: z.enum(["free", "fixed", "conditional"]).default("conditional"),
-  shipping_fee: z.coerce.number().int().min(0).default(0),
-  shipping_info: z.string().optional(),
-  brand: z.string().optional(),
-  manufacturer: z.string().optional(),
-  origin: z.string().optional(),
-  model_name: z.string().optional(),
-  keywords: z.string().optional(),
-  option_name: z.string().optional(),
-  option_values: z.string().optional(),
-  commission_rate: z.coerce.number().int().min(0).max(90).optional(),
+  shipping_fee: wholeNumber(),
+  shipping_info: text(500),
+  brand: text(100),
+  manufacturer: text(100),
+  origin: text(100),
+  model_name: text(100),
+  keywords: text(1000).transform(splitList),
+  option_name: text(50),
+  option_values: text(1000).transform(splitList),
+  commission_rate: wholeNumber(90),
   display_status: z.enum(["displayed", "hidden"]).default("displayed"),
   sell_status: z.enum(["selling", "stopped", "soldout"]).default("selling"),
-  sync_cafe24: z.string().optional(), // "on"이면 등록 즉시 카페24 동기화
 });
+
+type ProductInput = Pick<Product,
+  | "name" | "category_id" | "retail_price" | "price" | "supply_price" | "stock" | "options" | "summary" | "description"
+  | "main_image_url" | "additional_image_urls" | "shipping_fee_type" | "shipping_fee" | "shipping_info" | "brand" | "manufacturer"
+  | "origin" | "model_name" | "keywords" | "display_status" | "sell_status" | "commission_rate">;
+
+/** 상품 등록·수정 폼 공통 검증 */
+function readProductForm(fd: FormData): { error: ActionState } | { code: string; input: ProductInput } {
+  const raw: Record<string, string> = {};
+  for (const key of Object.keys(productSchema.shape)) {
+    const value = fd.get(key);
+    if (typeof value === "string") raw[key] = value;
+  }
+  const settings = getDb().settings;
+  for (const key of ["retail_price", "supply_price", "stock", "shipping_fee"]) raw[key] ||= "0";
+  raw.commission_rate ||= String(settings.shorts_commerce_default_commission_rate ?? 10);
+  const parsed = productSchema.safeParse(raw);
+  const fieldErrors: Record<string, string> = {};
+  if (!raw.price) fieldErrors.price = "판매가를 입력하세요.";
+  if (!parsed.success) for (const i of parsed.error.issues) fieldErrors[String(i.path[0])] ??= i.message;
+  if (!parsed.success || Object.keys(fieldErrors).length > 0) {
+    return { error: { ok: false, message: "입력값을 확인하세요.", fieldErrors } };
+  }
+  const { product_code, category_id, option_name, option_values, ...d } = parsed.data;
+  if (Boolean(option_name) !== option_values.length > 0) {
+    return { error: { ok: false, message: "옵션명과 옵션값을 함께 입력하세요.", fieldErrors: { option_name: "옵션명과 옵션값을 모두 입력하거나 모두 비워 주세요." } } };
+  }
+  return {
+    code: product_code,
+    input: {
+      ...d,
+      category_id: category_id || null,
+      options: option_name ? [{ name: option_name, values: option_values }] : [],
+      brand: d.brand || null,
+      manufacturer: d.manufacturer || null,
+      origin: d.origin || null,
+      model_name: d.model_name || null,
+    },
+  };
+}
+
+const duplicateCode: ActionState = { ok: false, message: "입력값을 확인하세요.", fieldErrors: { product_code: "다른 상품이 쓰고 있는 상품코드입니다." } };
 
 export async function createProductAction(
   _prev: ActionState,
   fd: FormData
 ): Promise<ActionState> {
   const admin = await requireRole("admin");
-  const parsed = productSchema.safeParse({
-    name: fd.get("name"),
-    product_code: fd.get("product_code") || undefined,
-    category_id: fd.get("category_id") || undefined,
-    retail_price: fd.get("retail_price") || 0,
-    price: fd.get("price"),
-    supply_price: fd.get("supply_price") || 0,
-    stock: fd.get("stock") || 0,
-    summary: fd.get("summary") || undefined,
-    description: fd.get("description") || undefined,
-    main_image_url: fd.get("main_image_url") || undefined,
-    additional_image_urls: fd.get("additional_image_urls") || undefined,
-    shipping_fee_type: fd.get("shipping_fee_type") || "conditional",
-    shipping_fee: fd.get("shipping_fee") || 0,
-    shipping_info: fd.get("shipping_info") || undefined,
-    brand: fd.get("brand") || undefined,
-    manufacturer: fd.get("manufacturer") || undefined,
-    origin: fd.get("origin") || undefined,
-    model_name: fd.get("model_name") || undefined,
-    keywords: fd.get("keywords") || undefined,
-    option_name: fd.get("option_name") || undefined,
-    option_values: fd.get("option_values") || undefined,
-    commission_rate: fd.get("commission_rate") || undefined,
-    display_status: fd.get("display_status") || "displayed",
-    sell_status: fd.get("sell_status") || "selling",
-    sync_cafe24: fd.get("sync_cafe24") || undefined,
-  });
-  if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const i of parsed.error.issues) fieldErrors[String(i.path[0])] = i.message;
-    return { ok: false, message: "입력값을 확인하세요.", fieldErrors };
-  }
-  const d = parsed.data;
-
-  const options: ProductOption[] = [];
-  if (d.option_name && d.option_values) {
-    const values = d.option_values.split(",").map((v) => v.trim()).filter(Boolean);
-    if (values.length > 0) options.push({ name: d.option_name, values });
-  }
-  const additional = (d.additional_image_urls || "")
-    .split(/[\n,]/).map((u) => u.trim()).filter(Boolean);
-  const keywords = (d.keywords || "")
-    .split(/[\n,]/).map((k) => k.trim()).filter(Boolean);
-
-  const productId = genId();
-  const defaultRate = getDb().settings.shorts_commerce_default_commission_rate ?? 10;
-
-  tx((db) => {
-    const code = (d.product_code || "").trim() || `SC-${Date.now().toString().slice(-8)}`;
-    const product: Product = {
-      id: productId,
+  const form = readProductForm(fd);
+  if ("error" in form) return form.error;
+  const id = genId();
+  const code = form.code || `SC-${Date.now().toString().slice(-8)}`;
+  const created = tx((db) => {
+    if (db.products.some((p) => p.product_code === code)) return false;
+    db.products.push({
+      id,
       product_code: code,
+      ...form.input,
       cafe24_product_no: null,
-      name: d.name,
-      category_id: d.category_id ?? null,
-      retail_price: d.retail_price,
-      price: d.price,
-      supply_price: d.supply_price,
-      stock: d.stock,
-      options,
-      summary: d.summary ?? "",
-      description: d.description ?? "",
-      main_image_url: d.main_image_url ?? "",
-      additional_image_urls: additional,
-      shipping_fee_type: d.shipping_fee_type,
-      shipping_fee: d.shipping_fee,
-      shipping_info: d.shipping_info ?? "",
-      brand: d.brand ?? null,
-      manufacturer: d.manufacturer ?? null,
-      origin: d.origin ?? null,
-      model_name: d.model_name ?? null,
-      keywords,
-      display_status: d.display_status,
-      sell_status: d.sell_status,
-      commission_rate: d.commission_rate ?? defaultRate,
       cafe24_sync_status: "not_synced",
       cafe24_synced_at: null,
       cafe24_sync_error: null,
@@ -226,64 +217,70 @@ export async function createProductAction(
       created_at: now(),
       updated_at: now(),
       created_by: admin.id,
-    };
-    db.products.push(product);
-    audit(db, { actorId: admin.id, action: "create_product", targetTable: "products", targetId: product.id });
+    });
+    audit(db, { actorId: admin.id, action: "create_product", targetTable: "products", targetId: id });
+    return true;
   });
+  if (!created) return duplicateCode;
 
   // 등록 즉시 카페24 동기화 (옵션 체크 시)
-  if (d.sync_cafe24 === "on") {
-    await syncProductToCafe24(productId);
-  }
+  if (fd.get("sync_cafe24") === "on") await syncProduct(id, admin.id);
 
   revalidatePath("/admin/products");
   redirect("/admin/products");
 }
 
-// 내부 동기화 헬퍼 (액션/직접 호출 공용)
-async function syncProductToCafe24(productId: string): Promise<void> {
-  const db = getDb();
-  const product = db.products.find((p) => p.id === productId);
-  if (!product) return;
-  // 진행중 표시
-  tx((d) => {
-    const p = d.products.find((x) => x.id === productId);
-    if (p) { p.cafe24_sync_status = "pending"; p.updated_at = now(); }
+export async function updateProductAction(
+  _prev: ActionState,
+  fd: FormData
+): Promise<ActionState> {
+  const admin = await requireRole("admin");
+  const id = String(fd.get("product_id") || "");
+  const form = readProductForm(fd);
+  if ("error" in form) return form.error;
+  const error = tx<ActionState | null>((db) => {
+    const p = db.products.find((x) => x.id === id);
+    if (!p) return { ok: false, message: "상품을 찾을 수 없습니다. 이미 삭제됐는지 확인하세요." };
+    const code = form.code || p.product_code;
+    if (db.products.some((x) => x.id !== id && x.product_code === code)) return duplicateCode;
+    // 폼을 열어 둔 사이 주문으로 재고가 줄었으면 예전 값으로 되돌리지 않는다
+    const stockAtOpen = Number(fd.get("stock_at_open"));
+    if (p.stock !== stockAtOpen && form.input.stock === stockAtOpen) form.input.stock = p.stock;
+    // 폼은 첫 번째 옵션만 다루므로 나머지 옵션은 그대로 둔다
+    form.input.options = [...form.input.options, ...p.options.slice(1)];
+    const before = { price: p.price, stock: p.stock, commission_rate: p.commission_rate };
+    Object.assign(p, form.input, { product_code: code, updated_at: now() });
+    audit(db, {
+      actorId: admin.id, action: "update_product", targetTable: "products", targetId: id,
+      before, after: { price: p.price, stock: p.stock, commission_rate: p.commission_rate },
+    });
+    return null;
   });
-  const result = await cafe24CreateProduct(db.settings.cafe24, product);
-  tx((d) => {
-    const p = d.products.find((x) => x.id === productId);
-    if (!p) return;
-    if (result.ok) {
-      p.cafe24_sync_status = "synced";
-      p.cafe24_product_no = result.cafe24_product_no;
-      p.cafe24_synced_at = now();
-      p.cafe24_sync_error = null;
-      p.cafe24_mode = result.mode;
-    } else {
-      p.cafe24_sync_status = "failed";
-      p.cafe24_sync_error = result.error;
-      p.cafe24_mode = result.mode;
-    }
-    p.updated_at = now();
-    audit(d, { actorId: null, action: "cafe24_sync", targetTable: "products", targetId: productId, after: { ok: result.ok, mode: result.mode } });
-  });
+  if (error) return error;
+  if (fd.get("sync_cafe24") === "on") await syncProduct(id, admin.id, { sendStock: fd.get("sync_stock") === "on" });
+  revalidatePath("/admin/products");
+  redirect("/admin/products");
 }
 
 export async function syncProductToCafe24Action(fd: FormData): Promise<void> {
-  await requireRole("admin");
+  const admin = await requireRole("admin");
   const id = String(fd.get("product_id") || "");
-  if (id) await syncProductToCafe24(id);
+  if (id) await syncProduct(id, admin.id);
   revalidatePath("/admin/products");
 }
 
 export async function toggleProductDisplayAction(fd: FormData): Promise<void> {
-  await requireRole("admin");
+  const admin = await requireRole("admin");
   const id = String(fd.get("product_id") || "");
-  tx((db) => {
+  const linked = tx((db) => {
     const p = db.products.find((x) => x.id === id);
-    if (p) { p.display_status = p.display_status === "displayed" ? "hidden" : "displayed"; p.updated_at = now(); }
+    if (!p) return false;
+    p.display_status = p.display_status === "displayed" ? "hidden" : "displayed";
+    p.updated_at = now();
+    return p.cafe24_mode === "real" && !!p.cafe24_product_no;
   });
+  // 앱에서 숨긴 상품이 카페24에서 계속 보이지 않도록 함께 반영한다
+  if (linked) await syncProduct(id, admin.id);
   revalidatePath("/admin/products");
 }
 
@@ -442,6 +439,92 @@ const ORDER_TRANSITIONS: Record<string, string[]> = {
   cancelled: [],
 };
 
+const orderSchema = z.object({
+  product_id: z.string().min(1, "상품을 선택하세요."),
+  creator_id: z.string().min(1, "판매한 크리에이터를 선택하세요."),
+  cafe24_order_no: z.string().trim().max(40, "40자 이내로 입력하세요.").regex(/^[A-Za-z0-9-]*$/, "영문, 숫자, 하이픈만 입력하세요."),
+  quantity: wholeNumber(10_000).refine((v) => v >= 1, "1개 이상 입력하세요."),
+  unit_price: wholeNumber(),
+  buyer_name: z.string().trim().min(1, "받는 사람을 입력하세요.").max(50, "50자 이내로 입력하세요."),
+  buyer_phone: z.string().trim().regex(/^[0-9+() -]{8,20}$/, "연락처를 확인하세요."),
+  zipcode: z.string().trim().regex(/^\d{5}$/, "우편번호 5자리를 입력하세요."),
+  address: z.string().trim().min(5, "주소를 입력하세요.").max(200, "200자 이내로 입력하세요."),
+  delivery_memo: text(200),
+});
+
+/** 하루 단위로 이어지는 주문번호 (한국 날짜 기준, 예: 20261223-1000001) */
+function nextOrderNo(db: Database): string {
+  const day = formatDate(new Date()).replaceAll("-", "");
+  const last = db.product_orders
+    .filter((o) => o.order_no.startsWith(`${day}-`))
+    .reduce((max, o) => Math.max(max, Number(o.order_no.slice(9)) || 0), 1_000_000);
+  return `${day}-${last + 1}`;
+}
+
+// 최고관리자 주문 직접 등록: 카페24 등 외부에서 결제된 주문을 옮겨 적어 발주·배송·수수료 정산으로 잇는다.
+export async function createOrderAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const admin = await requireRole("admin");
+  const raw = Object.fromEntries(Object.keys(orderSchema.shape).map((k) => [k, String(fd.get(k) ?? "")]));
+  const parsed = orderSchema.safeParse(raw);
+  const fieldErrors: Record<string, string> = {};
+  for (const k of ["quantity", "unit_price"]) if (!raw[k].trim()) fieldErrors[k] = "숫자를 입력하세요.";
+  if (!parsed.success) for (const i of parsed.error.issues) fieldErrors[String(i.path[0])] ??= i.message;
+  if (!parsed.success || Object.keys(fieldErrors).length > 0) return { ok: false, message: "입력값을 확인하세요.", fieldErrors };
+  const d = parsed.data;
+  const invalid = (field: string, message: string): ActionState => ({ ok: false, message: "입력값을 확인하세요.", fieldErrors: { [field]: message } });
+  let orderId = "";
+  const error = tx<ActionState | null>((db) => {
+    const product = db.products.find((p) => p.id === d.product_id);
+    if (!product) return invalid("product_id", "상품을 찾을 수 없습니다.");
+    const creator = db.profiles.find((p) => p.id === d.creator_id && p.role === "creator" && p.status === "active");
+    if (!creator) return invalid("creator_id", "활동 중인 크리에이터를 선택하세요.");
+    if (d.cafe24_order_no && db.product_orders.some((o) => o.cafe24_order_no === d.cafe24_order_no && o.product_id === product.id && o.status !== "cancelled")) {
+      return invalid("cafe24_order_no", "이미 등록한 주문번호와 상품입니다.");
+    }
+    if (product.stock < d.quantity) return invalid("quantity", `남은 재고는 ${product.stock.toLocaleString("ko-KR")}개입니다.`);
+    product.stock -= d.quantity;
+    product.updated_at = now();
+    const amount = d.unit_price * d.quantity;
+    // 이 상품을 연결한 쇼츠가 하나뿐이면 유입 쇼츠로 기록한다
+    const links = db.creator_shorts_links.filter((s) => s.creator_id === creator.id && s.linked_product_ids.includes(product.id));
+    orderId = genId();
+    db.product_orders.push({
+      id: orderId,
+      order_no: nextOrderNo(db),
+      product_id: product.id,
+      product_name: product.name,
+      product_image: product.main_image_url,
+      creator_id: creator.id,
+      creator_name: displayName(creator),
+      shorts_link_id: links.length === 1 ? links[0].id : null,
+      quantity: d.quantity,
+      unit_price: d.unit_price,
+      amount,
+      commission_rate: product.commission_rate,
+      creator_commission: Math.floor((amount * product.commission_rate) / 100),
+      buyer_name: d.buyer_name,
+      buyer_phone: d.buyer_phone,
+      zipcode: d.zipcode,
+      address: d.address,
+      delivery_memo: d.delivery_memo,
+      status: "paid",
+      courier: null,
+      tracking_no: null,
+      cafe24_order_no: d.cafe24_order_no || null,
+      stock_deducted: true,
+      ordered_at: now(),
+      shipped_at: null,
+      updated_at: now(),
+    });
+    notifyUser(db, { recipientId: creator.id, title: "쇼츠 커머스 판매가 등록되었습니다", message: `${product.name} · ${d.quantity}개 · 배송이 완료되면 수수료가 적립됩니다.`, link: "/creator/shorts-commerce" });
+    audit(db, { actorId: admin.id, action: "create_order", targetTable: "product_orders", targetId: orderId, after: { product_id: product.id, creator_id: creator.id, quantity: d.quantity, amount } });
+    return null;
+  });
+  if (error) return error;
+  revalidatePath("/admin/products/orders");
+  redirect(`/admin/products/orders/${orderId}`);
+}
+
 /** 배송 완료 시 판매 크리에이터에게 수수료 적립 (주문당 1회) */
 function creditCommerceCommission(db: Database, o: { id: string; creator_id: string; creator_commission: number; order_no: string; product_name: string }) {
   if (!o.creator_id || !(o.creator_commission > 0)) return;
@@ -484,6 +567,7 @@ export async function updateOrderShippingAction(fd: FormData): Promise<void> {
     audit(db, { actorId: admin.id, action: "order_ship", targetTable: "product_orders", targetId: id });
   });
   revalidatePath("/admin/products/orders");
+  revalidatePath(`/admin/products/orders/${id}`);
 }
 
 export async function setOrderStatusAction(fd: FormData): Promise<void> {
@@ -498,6 +582,12 @@ export async function setOrderStatusAction(fd: FormData): Promise<void> {
     if (!(ORDER_TRANSITIONS[o.status] ?? []).includes(status)) return; // 허용되지 않은 상태 변경 차단
     const before = o.status;
     o.status = status;
+    // 직접 등록할 때 뺀 재고만 되돌린다 (예전 주문은 재고를 빼지 않았다)
+    if (status === "cancelled" && o.stock_deducted) {
+      const product = db.products.find((p) => p.id === o.product_id);
+      if (product) { product.stock += o.quantity; product.updated_at = now(); }
+      o.stock_deducted = false;
+    }
     if (status === "shipped" && !o.shipped_at) o.shipped_at = now();
     if (status === "delivered") {
       if (!o.shipped_at) o.shipped_at = now();
@@ -507,4 +597,5 @@ export async function setOrderStatusAction(fd: FormData): Promise<void> {
     audit(db, { actorId: admin.id, action: `order_status_${status}`, targetTable: "product_orders", targetId: id, before: { status: before } });
   });
   revalidatePath("/admin/products/orders");
+  revalidatePath(`/admin/products/orders/${id}`);
 }

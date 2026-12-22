@@ -2,8 +2,45 @@
 
 import { useFormActionState } from "@/components/form";
 import { Card, Field, Input, Select } from "@/components/ui";
-import { SubmitButton, FormMessage, initialActionState } from "@/components/form";
-import { updateNicknameAction, changePasswordAction, updateCreatorEligibilityAction } from "@/lib/actions/settings-actions";
+import { FieldError, SubmitButton, FormMessage, initialActionState } from "@/components/form";
+import { updateNicknameAction, changePasswordAction, updateCreatorEligibilityAction, withdrawAccountAction } from "@/lib/actions/settings-actions";
+import type { WithdrawalCheck } from "@/lib/withdrawal";
+
+function WithdrawalCard({ check }: { check: WithdrawalCheck }) {
+  const [state, action] = useFormActionState(withdrawAccountAction, initialActionState);
+  const blocked = check.blockers.length > 0;
+  return (
+    <Card>
+      <h2 className="text-lg font-bold text-gray-900">회원 탈퇴</h2>
+      <p className="mt-1 text-sm leading-6 text-gray-500">
+        탈퇴하면 이름, 이메일, 연락처, 등록한 채널과 AI 숏츠 작업물이 바로 삭제되며 되돌릴 수 없습니다. 정산과 결제 기록은 법에서 정한 기간 동안 보관합니다.
+      </p>
+      {blocked ? (
+        <div className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-semibold">아래 내용을 마무리하면 탈퇴할 수 있습니다.</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">{check.blockers.map((b) => <li key={b.text}>{b.text}</li>)}</ul>
+        </div>
+      ) : (
+        <form action={action} className="mt-4 max-w-md space-y-3">
+          {check.notices.length > 0 && (
+            <ul className="list-disc space-y-1 rounded-xl bg-amber-50 py-3 pl-8 pr-4 text-sm text-amber-900">{check.notices.map((n) => <li key={n}>{n}</li>)}</ul>
+          )}
+          <Field label="비밀번호 확인" required>
+            <Input type="password" name="withdraw_password" autoComplete="current-password" required />
+            <FieldError state={state} name="withdraw_password" />
+          </Field>
+          <label className="flex items-start gap-2 text-sm text-gray-700">
+            <input type="checkbox" name="agree_withdraw" value="1" required className="mt-0.5 h-4 w-4 rounded border-gray-300" />
+            안내를 확인했으며, 개인정보 삭제와 회원 탈퇴에 동의합니다.
+          </label>
+          <FieldError state={state} name="agree_withdraw" />
+          <FormMessage state={state} />
+          <SubmitButton variant="danger" confirmLabel="탈퇴하기" confirmMessage={"정말 탈퇴할까요?\n탈퇴 후에는 계정과 개인정보를 복구할 수 없습니다."}>회원 탈퇴</SubmitButton>
+        </form>
+      )}
+    </Card>
+  );
+}
 
 export function CreatorSettingsForms({
   name,
@@ -15,6 +52,7 @@ export function CreatorSettingsForms({
   joinedAt,
   creatorGender,
   creatorAgeGroup,
+  withdrawal,
 }: {
   name: string;
   email: string;
@@ -26,6 +64,7 @@ export function CreatorSettingsForms({
   joinedAt: string;
   creatorGender: string;
   creatorAgeGroup: string;
+  withdrawal: WithdrawalCheck;
 }) {
   const [nickState, nickAction] = useFormActionState(updateNicknameAction, initialActionState);
   const [pwState, pwAction] = useFormActionState(changePasswordAction, initialActionState);
@@ -126,6 +165,7 @@ export function CreatorSettingsForms({
           </div>
         </dl>
       </Card>
+      <WithdrawalCard check={withdrawal} />
     </div>
   );
 }

@@ -1,13 +1,14 @@
 import { getDb } from "@/lib/db";
-import { PageHeader, Card, Field, Input, Textarea } from "@/components/ui";
+import { PageHeader, Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
 import { SiteImageManager } from "@/components/site/site-image-manager";
-import { BANNER_IMAGE_SLOTS, MARGIN_IMAGE_SLOTS } from "@/lib/site-images";
+import { BANNER_GRADIENTS, BANNER_IMAGE_SLOTS, MARGIN_IMAGE_SLOTS } from "@/lib/site-images";
 import { BUSINESS_INFO_FIELDS, businessInfo, legalEffectiveDate } from "@/lib/legal";
 import {
   updateAnnouncementAction,
   updateLegalSettingsAction,
   addBannerAction,
+  updateBannerAction,
   toggleBannerAction,
   deleteBannerAction,
   updateHowtoBlockAction,
@@ -19,19 +20,45 @@ import {
   IconBarChart, IconZap, IconCheckCircle,
 } from "@/components/icons";
 import { requireAdmin } from "@/lib/auth";
+import type { SiteBanner } from "@/lib/schema";
 
 const ROLE_OPTIONS = [
   { value: "all",        label: "전체" },
   { value: "creator",    label: "크리에이터" },
 ];
 
-const GRADIENT_OPTIONS = [
-  { label: "퍼플→핑크 (기본)", value: "linear-gradient(135deg, #7c3aed 0%, #ec4899 100%)" },
-  { label: "옐로우→레드",      value: "linear-gradient(135deg, #f59e0b 0%, #ef4444 100%)" },
-  { label: "블루→사이언",      value: "linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%)" },
-  { label: "그린→에메랄드",    value: "linear-gradient(135deg, #10b981 0%, #34d399 100%)" },
-  { label: "다크",             value: "linear-gradient(135deg, #1f2937 0%, #374151 100%)" },
-];
+/** 배너 추가·수정 폼의 공통 입력칸 */
+function BannerFields({ banner }: { banner?: SiteBanner }) {
+  const custom = banner && !BANNER_GRADIENTS.some((g) => g.value === banner.gradient);
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label="제목" required>
+          <Input name="title" defaultValue={banner?.title} maxLength={100} placeholder="숏폼 영상으로 부업 시작하기" required />
+        </Field>
+        <Field label="부제목">
+          <Input name="subtitle" defaultValue={banner?.subtitle} maxLength={200} placeholder="한 줄 설명" />
+        </Field>
+        <Field label="버튼 문구">
+          <Input name="cta_label" defaultValue={banner?.cta_label} maxLength={40} placeholder="지금 시작하기" />
+        </Field>
+        <Field label="버튼 링크">
+          <Input name="cta_href" defaultValue={banner?.cta_href} placeholder="/signup" />
+        </Field>
+        <Field label="배경색">
+          <Select name="gradient" defaultValue={banner?.gradient ?? BANNER_GRADIENTS[0].value}>
+            {custom && <option value={banner.gradient}>지금 색 유지</option>}
+            {BANNER_GRADIENTS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+          </Select>
+        </Field>
+      </div>
+      <label className="flex items-center gap-2 text-sm text-gray-700">
+        <input type="checkbox" name="is_active" defaultChecked={banner?.is_active ?? true} className="h-4 w-4 rounded" />
+        홈에 표시
+      </label>
+    </>
+  );
+}
 
 export default async function SiteManagementPage() {
   await requireAdmin();
@@ -145,7 +172,7 @@ export default async function SiteManagementPage() {
                 <div className="flex-1 min-w-0">
                   <div className="font-semibold text-gray-900 truncate">{b.title}</div>
                   <div className="text-xs text-gray-400 truncate">{b.subtitle}</div>
-                  <div className="text-xs text-gray-400">CTA: {b.cta_label} → {b.cta_href}</div>
+                  <div className="text-xs text-gray-500">버튼: {b.cta_label || "없음"} {b.cta_href && `(${b.cta_href})`}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
@@ -164,6 +191,14 @@ export default async function SiteManagementPage() {
                     <SubmitButton size="sm" variant="danger" confirmMessage="이 배너를 삭제할까요?">삭제</SubmitButton>
                   </form>
                 </div>
+                <details className="w-full">
+                  <summary className="w-fit cursor-pointer text-sm font-semibold text-brand-purple">내용 수정</summary>
+                  <form action={updateBannerAction} className="mt-3 space-y-3 border-t border-gray-100 pt-3">
+                    <input type="hidden" name="id" value={b.id} />
+                    <BannerFields key={`${b.title}|${b.subtitle}|${b.cta_label}|${b.cta_href}|${b.gradient}|${b.is_active}`} banner={b} />
+                    <SubmitButton size="sm" successMessage="배너를 저장했습니다">배너 저장</SubmitButton>
+                  </form>
+                </details>
               </div>
             ))}
           </div>
@@ -173,40 +208,7 @@ export default async function SiteManagementPage() {
         <Card>
           <h3 className="mb-4 text-sm font-bold text-gray-700">+ 배너 추가</h3>
           <form action={addBannerAction} className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="제목" required>
-                <Input name="title" placeholder="숏폼 영상으로 부업 시작하기" required />
-              </Field>
-              <Field label="부제목">
-                <Input name="subtitle" placeholder="한 줄 설명" />
-              </Field>
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="CTA 버튼 텍스트">
-                <Input name="cta_label" placeholder="지금 시작하기" />
-              </Field>
-              <Field label="CTA 링크">
-                <Input name="cta_href" placeholder="/signup" />
-              </Field>
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="배경 그라디언트">
-                <select
-                  name="gradient"
-                  className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand-purple focus:outline-none"
-                >
-                  {GRADIENT_OPTIONS.map((g) => (
-                    <option key={g.value} value={g.value}>{g.label}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="활성화">
-                <label className="flex items-center gap-2 pt-2 text-sm">
-                  <input type="checkbox" name="is_active" defaultChecked className="h-4 w-4 rounded" />
-                  즉시 표시
-                </label>
-              </Field>
-            </div>
+            <BannerFields />
             <SubmitButton size="sm" successMessage="배너를 추가했습니다">배너 추가</SubmitButton>
           </form>
         </Card>
@@ -296,7 +298,7 @@ export default async function SiteManagementPage() {
       </section>
 
       <section>
-        <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-gray-800">
+        <h2 id="mail-heading" className="mb-4 flex items-center gap-2 text-base font-bold text-gray-800">
           <IconCheckCircle size={16} className="text-brand-purple" />
           회원 이메일 인증
         </h2>

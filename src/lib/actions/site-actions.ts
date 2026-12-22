@@ -5,7 +5,7 @@ import { tx } from "../db";
 import { audit } from "../services";
 import { requireAdmin } from "../auth";
 import { isHttpUrl, isInternalPath } from "../url";
-import { BANNER_IMAGE_SLOTS, getSiteImageOptions, MARGIN_IMAGE_SLOTS } from "../site-images";
+import { BANNER_GRADIENTS, BANNER_IMAGE_SLOTS, getSiteImageOptions, MARGIN_IMAGE_SLOTS } from "../site-images";
 import { BUSINESS_INFO_FIELDS, type BusinessInfo } from "../legal";
 import type { SiteBanner, SiteHowtoBlock, SiteRevenueStat } from "../schema";
 
@@ -98,24 +98,47 @@ export async function updateAnnouncementAction(fd: FormData): Promise<void> {
   revalidatePath("/", "layout");
 }
 
-// === 배너 추가 =============================================================
-export async function addBannerAction(fd: FormData): Promise<void> {
-  await requireAdmin();
-  const banner: SiteBanner = {
-    id: uid(),
-    title:     String(fd.get("title") ?? ""),
-    subtitle:  String(fd.get("subtitle") ?? ""),
-    cta_label: String(fd.get("cta_label") ?? ""),
-    cta_href:  String(fd.get("cta_href") ?? ""),
-    gradient:  String(fd.get("gradient") ?? "linear-gradient(135deg, #7c3aed 0%, #ec4899 100%)"),
+// === 배너 추가 / 수정 =====================================================
+function readBanner(fd: FormData): Omit<SiteBanner, "id"> | null {
+  const value = (name: string) => String(fd.get(name) ?? "").trim();
+  const href = value("cta_href");
+  if (!value("title")) return null;
+  return {
+    title: value("title").slice(0, 100),
+    subtitle: value("subtitle").slice(0, 200),
+    cta_label: value("cta_label").slice(0, 40),
+    // 버튼 링크는 사이트 내부 경로(/...) 또는 http(s) 주소만 허용
+    cta_href: isInternalPath(href) || isHttpUrl(href) ? href : "",
+    gradient: BANNER_GRADIENTS.find((g) => g.value === value("gradient"))?.value ?? BANNER_GRADIENTS[0].value,
     is_active: fd.get("is_active") === "on",
   };
-  if (!banner.title) return;
-  // 버튼 링크는 사이트 내부 경로(/...) 또는 http(s) 주소만 허용
-  if (banner.cta_href && !isInternalPath(banner.cta_href) && !isHttpUrl(banner.cta_href)) banner.cta_href = "";
+}
+
+export async function addBannerAction(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const banner = readBanner(fd);
+  if (!banner) return;
   tx((db) => {
-    db.settings.site_banners = [...(db.settings.site_banners ?? []), banner];
+    db.settings.site_banners = [...(db.settings.site_banners ?? []), { id: uid(), ...banner }];
     db.settings.updated_at = now();
+  });
+  revalidatePath("/admin/site");
+  revalidatePath("/", "layout");
+}
+
+export async function updateBannerAction(fd: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  const id = String(fd.get("id") ?? "");
+  const banner = readBanner(fd);
+  if (!banner) return;
+  tx((db) => {
+    const b = db.settings.site_banners?.find((x) => x.id === id);
+    if (!b) return;
+    // 목록에 없는 예전 배경색은 관리자가 다른 색을 고르기 전까지 유지한다
+    if (fd.get("gradient") === b.gradient) banner.gradient = b.gradient;
+    Object.assign(b, banner);
+    db.settings.updated_at = now();
+    audit(db, { actorId: admin.id, action: "update_banner", targetTable: "settings", targetId: id });
   });
   revalidatePath("/admin/site");
   revalidatePath("/", "layout");

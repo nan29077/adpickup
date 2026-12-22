@@ -16,7 +16,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const db = getDb();
   const badges = {
     "/admin/campaigns": db.campaign_participations.filter(p => ["applied","video_submitted","deploy_submitted","disputed"].includes(p.status)).length,
-    "/admin/inquiries": db.support_threads.filter(t => t.status === "waiting").length,
+    "/admin/inquiries": db.support_threads.filter(t => t.status === "waiting").length + (db.guest_inquiries ?? []).filter(i => i.status === "waiting").length,
     "/admin/payouts": db.payout_requests.filter(p => ["approved","requested"].includes(p.status)).length,
     "/admin/notifications": (db.notifications ?? []).filter(n => n.recipient_id === user.id && !n.read_at).length,
   };

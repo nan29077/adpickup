@@ -59,14 +59,15 @@ export function resetCodeMatches(email: string, code: string, expectedHash: stri
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-async function sendCodeEmail(params: {
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+async function sendEmail(params: {
   to: string;
   senderEmail: string;
   idempotencyKey: string;
   subject: string;
-  title: string;
-  lead: string;
-  code: string;
+  text: string;
+  html: string;
 }): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) throw new Error("서버에 RESEND_API_KEY가 설정되지 않았습니다.");
@@ -82,14 +83,48 @@ async function sendCodeEmail(params: {
       from: `SellerClip <${params.senderEmail}>`,
       to: [params.to],
       subject: params.subject,
-      text: `${params.lead} 인증번호는 ${params.code}입니다. 인증번호는 10분 동안 유효합니다.`,
-      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px;border:1px solid #d9d2ff;border-radius:18px"><h1 style="font-size:22px">${params.title}</h1><p>${params.lead}</p><p style="font-size:32px;font-weight:800;letter-spacing:8px;color:#6040ed">${params.code}</p><p style="color:#777">인증번호는 10분 동안 유효합니다. 본인이 요청하지 않았다면 이 메일을 무시하세요.</p></div>`,
+      text: params.text,
+      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px;border:1px solid #d9d2ff;border-radius:18px">${params.html}</div>`,
     }),
   });
   if (!response.ok) {
     const detail = await response.text();
-    throw new Error(`인증 메일 발송에 실패했습니다. (${response.status}) ${detail.slice(0, 200)}`);
+    throw new Error(`메일 발송에 실패했습니다. (${response.status}) ${detail.slice(0, 200)}`);
   }
+}
+
+async function sendCodeEmail(params: {
+  to: string;
+  senderEmail: string;
+  idempotencyKey: string;
+  subject: string;
+  title: string;
+  lead: string;
+  code: string;
+}): Promise<void> {
+  await sendEmail({
+    ...params,
+    text: `${params.lead} 인증번호는 ${params.code}입니다. 인증번호는 10분 동안 유효합니다.`,
+    html: `<h1 style="font-size:22px">${params.title}</h1><p>${params.lead}</p><p style="font-size:32px;font-weight:800;letter-spacing:8px;color:#6040ed">${params.code}</p><p style="color:#777">인증번호는 10분 동안 유효합니다. 본인이 요청하지 않았다면 이 메일을 무시하세요.</p>`,
+  });
+}
+
+/** 비회원 문의 답변 */
+export async function sendInquiryReplyEmail(params: {
+  to: string;
+  senderEmail: string;
+  idempotencyKey: string;
+  name: string;
+  question: string;
+  reply: string;
+}): Promise<void> {
+  const block = (value: string) => `<p style="white-space:pre-wrap;line-height:1.7">${escapeHtml(value)}</p>`;
+  await sendEmail({
+    ...params,
+    subject: "[SellerClip] 문의하신 내용에 답변드립니다",
+    text: `${params.name}님, 안녕하세요.\n\n${params.reply}\n\n--- 문의하신 내용 ---\n${params.question}`,
+    html: `<h1 style="font-size:20px">${escapeHtml(params.name)}님, 문의에 답변드립니다</h1>${block(params.reply)}<hr style="border:0;border-top:1px solid #e4dfff"><p style="color:#777;font-size:13px">문의하신 내용</p><div style="color:#777;font-size:13px">${block(params.question)}</div>`,
+  });
 }
 
 export async function sendVerificationEmail(params: {

@@ -9,6 +9,7 @@ import { maskBankAccount } from "@/lib/crypto";
 import { ProOnlyNotice } from "@/components/membership/pro-only-notice";
 import { isProMember } from "@/lib/membership";
 import { DEFAULT_MIN_PAYOUT } from "@/lib/schema";
+import { incomeTaxRateOn } from "@/lib/withholding";
 
 export default async function CreatorWalletPage() {
   const user = await requireRole("creator");
@@ -38,7 +39,7 @@ export default async function CreatorWalletPage() {
       <Card>
         <h2 className="mb-3 text-base font-bold">출금 신청</h2>
         {isProMember(db, user) ? (
-          <PayoutForm available={w.available_balance} minPayout={db.settings.min_payout_amount ?? DEFAULT_MIN_PAYOUT} />
+          <PayoutForm available={w.available_balance} minPayout={db.settings.min_payout_amount ?? DEFAULT_MIN_PAYOUT} incomeTaxRate={incomeTaxRateOn(new Date())} />
         ) : (
           <ProOnlyNotice feature="출금 신청" signupFee={db.settings.fees.creator.signup_fee_amount} compact />
         )}
@@ -75,12 +76,14 @@ export default async function CreatorWalletPage() {
           <h2 className="mb-3 text-base font-bold">출금 신청 내역</h2>
           <Table>
             <thead>
-              <tr><Th>금액</Th><Th>계좌</Th><Th>상태</Th><Th>신청일</Th></tr>
+              <tr><Th>신청 금액</Th><Th>세금</Th><Th>실수령액</Th><Th>계좌</Th><Th>상태</Th><Th>신청일</Th></tr>
             </thead>
             <tbody>
               {payouts.map((p) => (
                 <tr key={p.id}>
                   <Td>{formatKRW(p.amount)}</Td>
+                  <Td className="text-gray-500">{p.withholding ? formatKRW(p.withholding.income_tax + p.withholding.local_tax) : "-"}</Td>
+                  <Td className="font-semibold">{p.withholding ? formatKRW(p.withholding.net_amount) : p.status === "requested" || p.status === "approved" ? <span className="font-normal text-gray-500">지급할 때 확정</span> : "-"}</Td>
                   <Td className="text-xs text-gray-500">{p.bank_name} {maskBankAccount(p.bank_account_number)}</Td>
                   <Td><Badge tone={payoutStatusLabel(p.status).tone}>{payoutStatusLabel(p.status).label}</Badge></Td>
                   <Td className="text-xs text-gray-400">{formatDate(p.requested_at)}</Td>

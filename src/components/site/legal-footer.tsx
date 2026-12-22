@@ -14,6 +14,7 @@ export function LegalFooter({ tone = "dark", className = "" }: { tone?: "dark" |
         <Link href="/terms" className={`font-semibold ${strong}`}>이용약관</Link>
         <Link href="/privacy" className={`font-bold ${strong}`}>개인정보처리방침</Link>
         <Link href="/refund" className={`font-semibold ${strong}`}>환불정책</Link>
+        <Link href="/contact" className={`font-semibold ${strong}`}>문의하기</Link>
       </nav>
       {lines.length > 0 && (
         <p className="mt-2 break-keep">

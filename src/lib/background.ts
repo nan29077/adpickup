@@ -2,8 +2,9 @@
 // - AI 숏츠 작업 엔진 (AI_ENGINE=off 로 끌 수 있음 — 별도 서버에서만 처리하고 싶을 때)
 // - 마감일이 지난 캠페인 자동 정산 (시작 10초 후 + 30분마다, CAMPAIGN_SWEEP=off 로 끌 수 있음)
 // - AI 합성 임시 폴더 정리 (시작 시 1회)
-// - DB 하루 1회 백업(sellerclip-data 내 backups, 14일 보관) · 연결되지 않은 업로드 파일 정리 (시작 1분 후 + 6시간마다, MAINTENANCE=off 로 끌 수 있음)
+// - DB 하루 1회 백업(sellerclip-data 내 backups, 14일 보관) · 연결되지 않은 업로드 파일 정리 · 카페24 토큰 유지 (시작 1분 후 + 6시간마다, MAINTENANCE=off 로 끌 수 있음)
 import { startAiEngine } from "./ai/engine";
+import { keepCafe24TokenAlive } from "./cafe24-sync";
 import { cleanupStaleAiTemp } from "./ai/compose";
 import { backupDbSnapshot, getDb, tx } from "./db";
 import { cleanupOrphanUploads } from "./maintenance";
@@ -38,6 +39,11 @@ export async function startBackground(): Promise<void> {
         if (n > 0) console.log(`[maintenance] 연결되지 않은 업로드 파일 ${n}개 정리`);
       } catch (err) {
         console.error("[maintenance] 업로드 파일 정리 실패", err);
+      }
+      try {
+        if (await keepCafe24TokenAlive()) console.log("[maintenance] 카페24 토큰 갱신");
+      } catch (err) {
+        console.error("[maintenance] 카페24 토큰 갱신 실패", (err as Error).message);
       }
     };
     const firstMaint = setTimeout(() => void runMaintenance(), 60_000);

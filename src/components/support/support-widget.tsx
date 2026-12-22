@@ -313,7 +313,7 @@ export function SupportWidget({ isAuthenticated }: { isAuthenticated: boolean })
             ))}
             {!isAuthenticated && (
               <p className="sc-support-login-note">
-                관리자 답변을 받으려면 <Link href="/login">로그인</Link>해 주세요.
+                <Link href="/contact">비회원 문의 남기기</Link> 또는 <Link href="/login">로그인</Link>하고 상담하기
               </p>
             )}
           </div>

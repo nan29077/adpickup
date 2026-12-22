@@ -26,8 +26,13 @@ export default async function AdminOrdersPage() {
     <div className="space-y-6">
       <PageHeader
         title="쇼츠 판매 / 발주 / 배송"
-        description="크리에이터가 쇼츠 커머스로 판매한 내역을 확인하고, 발주서를 확인해 배송 처리합니다. (카페24 주문 방식)"
-        action={<LinkButton href="/admin/products" variant="outline" size="sm">상품 목록</LinkButton>}
+        description="크리에이터가 쇼츠 커머스로 판매한 내역을 확인하고, 발주서를 확인해 배송 처리합니다. 카페24에서 결제된 주문은 직접 등록해 주세요."
+        action={
+          <div className="flex gap-2">
+            <LinkButton href="/admin/products" variant="outline" size="sm">상품 목록</LinkButton>
+            <LinkButton href="/admin/products/orders/new" size="sm">+ 주문 등록</LinkButton>
+          </div>
+        }
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -37,7 +42,7 @@ export default async function AdminOrdersPage() {
       </div>
 
       {orders.length === 0 ? (
-        <EmptyState title="판매 내역이 없습니다" description="크리에이터가 쇼츠로 상품을 판매하면 여기에 표시됩니다." />
+        <EmptyState title="판매 내역이 없습니다" description="카페24에서 결제된 쇼츠 판매 주문을 등록하면 여기에 표시됩니다." />
       ) : (
         <Table>
           <thead>

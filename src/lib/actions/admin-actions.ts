@@ -8,9 +8,12 @@ import { decryptSensitive, genId, hashPassword } from "../crypto";
 import { randomInt } from "crypto";
 import type { ActionState } from "@/components/form";
 import { audit, createReferralRewardRecord, makeWalletTxAvailable, notifyUser } from "../services";
-import { displayName } from "../schema";
+import { DEFAULT_MIN_PAYOUT, displayName } from "../schema";
+import { storage } from "../storage";
+import { anonymizeMember, checkWithdrawal } from "../withdrawal";
+import { calcWithholding, withholdingAtRate } from "../withholding";
 import { isProMember } from "../membership";
-import type { CommissionBasis, Platform, Role, UserStatus } from "../schema";
+import type { CommissionBasis, Platform, PrivateFile, Role, UserStatus } from "../schema";
 
 const now = () => new Date().toISOString();
 const num = (fd: FormData, k: string) => {
@@ -205,11 +208,12 @@ export async function setMemberStatusAction(fd: FormData): Promise<void> {
   const admin = await requireAdmin();
   const id = String(fd.get("id") || "");
   const status = String(fd.get("status") || "active") as UserStatus;
-  // 관리자가 바꿀 수 있는 상태만 허용 (pending 은 가입비 결제 흐름 전용)
-  if (!["active", "suspended", "withdrawn"].includes(status)) return;
+  // 관리자가 바꿀 수 있는 상태만 허용 (pending 은 가입비 결제 흐름 전용, 탈퇴는 withdrawMemberAction 에서 개인정보 삭제와 함께 처리)
+  if (!["active", "suspended"].includes(status)) return;
   tx((db) => {
     const u = db.profiles.find((x) => x.id === id);
-    if (!u || u.role === "admin") return;
+    // 탈퇴한 회원은 개인정보가 지워져 되돌릴 수 없다
+    if (!u || u.role === "admin" || u.status === "withdrawn") return;
     const before = u.status;
     u.status = status;
     u.updated_at = now();
@@ -223,6 +227,37 @@ export async function setMemberStatusAction(fd: FormData): Promise<void> {
     });
   });
   revalidatePath("/admin/members");
+}
+
+// === 회원 탈퇴 처리 (관리자가 회원 요청을 받아 대신 처리) =====================
+// 진행 중인 작업이 있으면 막고, 받을 돈만 남은 경우에는 정산을 확인했다고 표시해야 처리한다.
+export async function withdrawMemberAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const id = String(fd.get("id") || "");
+  const balanceSettled = fd.get("balance_settled") === "1";
+  const at = now();
+  let files: PrivateFile[] = [];
+  const result = tx<ActionState>((db) => {
+    const u = db.profiles.find((x) => x.id === id);
+    if (!u) return { ok: false, message: "회원을 찾을 수 없습니다." };
+    if (u.role === "admin") return { ok: false, message: "관리자 계정은 탈퇴 처리할 수 없습니다." };
+    if (u.status === "withdrawn") return { ok: false, message: "이미 탈퇴한 회원입니다." };
+    const { blockers } = checkWithdrawal(db, u.id, db.settings.min_payout_amount ?? DEFAULT_MIN_PAYOUT);
+    const work = blockers.find((b) => b.kind === "work");
+    if (work) return { ok: false, message: work.text };
+    if (blockers.length > 0 && !balanceSettled) {
+      return { ok: false, message: `${blockers[0].text} 정산을 마쳤다면 확인란을 선택해 주세요.` };
+    }
+    files = anonymizeMember(db, u, at);
+    audit(db, { actorId: admin.id, action: "withdraw_member", targetTable: "profiles", targetId: u.id, after: { by: "admin", balance_settled: balanceSettled } });
+    return { ok: true, message: "탈퇴 처리와 개인정보 삭제를 마쳤습니다." };
+  });
+  for (const f of files) await storage.delete(f.storage_name).catch(() => {});
+  if (result.ok) {
+    revalidatePath("/admin/members");
+    revalidatePath(`/admin/members/${id}`);
+  }
+  return result;
 }
 
 // === 임시 비밀번호 발급 (회원이 비밀번호를 잊고 이메일 재설정도 쓸 수 없을 때) ===
@@ -263,7 +298,7 @@ export async function setProMemberAction(fd: FormData): Promise<void> {
   const grant = fd.get("grant") === "1";
   tx((db) => {
     const u = db.profiles.find((x) => x.id === id);
-    if (!u || u.role !== "creator") return;
+    if (!u || u.role !== "creator" || u.status === "withdrawn") return;
     const before = u.pro_member_at ?? null;
     if (grant) {
       if (u.pro_member_at) return;
@@ -355,6 +390,8 @@ export async function processPayoutAction(fd: FormData): Promise<void> {
     } else if (decision === "paid" && pr.status === "approved") {
       pr.status = "paid";
       pr.processed_at = now();
+      // 세율은 지급일(한국 시간) 기준. 세금계산서를 발행하는 사업자 회원은 원천징수하지 않는다
+      pr.withholding = fd.get("withholding") === "none" ? withholdingAtRate(pr.amount, 0) : calcWithholding(pr.amount, new Date(pr.processed_at));
       if (pr.resident_id_number) pr.resident_id_cleared_at = now();
       pr.resident_id_number = null;
       const w = db.wallets.find((x) => x.user_id === pr.user_id);
@@ -372,7 +409,7 @@ export async function processPayoutAction(fd: FormData): Promise<void> {
     notifyUser(db, {
       recipientId: pr.user_id,
       title: decision === "approve" ? "출금 신청이 승인되었습니다" : decision === "paid" ? "출금이 완료되었습니다" : "출금 신청이 반려되었습니다",
-      message: `${pr.amount.toLocaleString()}원${decision === "reject" ? " · 신청 금액은 지급가능 잔액으로 환원되었습니다." : ""}`,
+      message: `${pr.amount.toLocaleString("ko-KR")}원${decision === "reject" ? " · 신청 금액은 지급가능 잔액으로 환원되었습니다." : ""}${decision === "paid" && pr.withholding ? ` · 세금 ${(pr.withholding.income_tax + pr.withholding.local_tax).toLocaleString("ko-KR")}원을 뺀 ${pr.withholding.net_amount.toLocaleString("ko-KR")}원을 보냈습니다.` : ""}`,
       link: "/creator/wallet",
     });
     audit(db, {
@@ -380,6 +417,7 @@ export async function processPayoutAction(fd: FormData): Promise<void> {
       action: `payout_${decision}`,
       targetTable: "payout_requests",
       targetId: id,
+      after: decision === "paid" ? { withholding: pr.withholding } : undefined,
     });
   });
   revalidatePath("/admin/payouts");

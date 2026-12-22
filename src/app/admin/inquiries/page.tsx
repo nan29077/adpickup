@@ -2,6 +2,7 @@ import { getDb } from "@/lib/db";
 import { PageHeader, Card, Field, Input } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
 import { AdminInquiries } from "@/components/support/admin-inquiries";
+import { GuestInquiries } from "@/components/support/guest-inquiries";
 import { updateSupportHoursAction } from "@/lib/actions/site-actions";
 import { supportHoursConfig } from "@/lib/support-hours";
 import { requireAdmin } from "@/lib/auth";
@@ -10,12 +11,16 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminInquiriesPage() {
   await requireAdmin();
-  const settings = getDb().settings;
+  const db = getDb();
+  const settings = db.settings;
+  const guest = [...(db.guest_inquiries ?? [])]
+    .sort((a, b) => Number(a.status === "resolved") - Number(b.status === "resolved") || b.created_at.localeCompare(a.created_at))
+    .slice(0, 100);
   const hours = supportHoursConfig(settings);
 
   return (
     <div className="space-y-6">
-      <PageHeader title="회원 문의" description="회원별 문의 내역을 확인하고 문의 가능한 운영 시간을 관리합니다." />
+      <PageHeader title="고객 문의" description="회원과 비회원의 문의를 확인하고 문의 가능한 운영 시간을 관리합니다." />
       <Card>
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -47,6 +52,7 @@ export default async function AdminInquiriesPage() {
         </form>
       </Card>
       <AdminInquiries />
+      <GuestInquiries items={guest} />
     </div>
   );
 }

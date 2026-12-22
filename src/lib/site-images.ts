@@ -40,3 +40,12 @@ export function getSiteImage(slot: SiteImageSlot, selections?: SiteImageSelectio
   const options = getSiteImageOptions(slot);
   return options.find((option) => option.id === selections?.[slot.id]) ?? options[0];
 }
+
+/** 메인 배너 배경색 */
+export const BANNER_GRADIENTS = [
+  { label: "퍼플→핑크 (기본)", value: "linear-gradient(135deg, #7c3aed 0%, #ec4899 100%)" },
+  { label: "옐로우→레드",      value: "linear-gradient(135deg, #f59e0b 0%, #ef4444 100%)" },
+  { label: "블루→사이언",      value: "linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%)" },
+  { label: "그린→에메랄드",    value: "linear-gradient(135deg, #10b981 0%, #34d399 100%)" },
+  { label: "다크",             value: "linear-gradient(135deg, #1f2937 0%, #374151 100%)" },
+];

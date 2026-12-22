@@ -2,6 +2,9 @@
   "name": "sellerclip",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "description": "셀러클립 | 숏폼 캠페인과 크리에이터 커머스",
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3071",
@@ -28,11 +31,11 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^20.14.0",
+    "@types/node": "^24.19.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.19",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "eslint-config-next": "^16.4.6",
     "postcss": "^8.5.32",
     "tailwindcss": "^3.4.19",

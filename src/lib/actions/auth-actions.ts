@@ -283,7 +283,7 @@ export async function loginAction(
     return { ok: false, message: "탈퇴한 계정입니다." };
   }
   if (user.status === "suspended") {
-    return { ok: false, message: "정지된 계정입니다. 관리자에게 문의하세요." };
+    return { ok: false, message: "정지된 계정입니다. 화면 아래 문의하기로 연락해 주세요." };
   }
 
   await setSession(user.id, user.session_version ?? 0);

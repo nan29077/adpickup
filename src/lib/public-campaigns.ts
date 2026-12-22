@@ -1,6 +1,7 @@
 import type { Database } from "./schema";
-import { campaignAcceptsType, isPastDeadline } from "./campaign-workflow";
+import { campaignAcceptsType, isBeforeStart, isPastDeadline } from "./campaign-workflow";
 import { participationCapacity } from "./campaign-eligibility";
+import { formatDateKo } from "./date";
 import { isDistributionUnlocked } from "./distribution";
 import { creatorDeployPayout, creatorVideoPayout } from "./queries";
 
@@ -23,6 +24,7 @@ export function publicCampaigns(db: Database) {
       cover, platforms: c.platforms, days: Number.isFinite(closing) ? day(closing) - day(now) : null,
       videoPay: creation ? creatorVideoPayout(db, c.video_duration_tier, c) : null,
       deployPay: deploy ? creatorDeployPayout(db, c.platforms, c) : null,
+      opensOn: isBeforeStart(c.start_date, now) ? formatDateKo(c.start_date!, { month: "long", day: "numeric" }) : null,
       published: c.published_at || c.created_at,
     }];
   }).sort((a,b) => b.published.localeCompare(a.published));

@@ -5,6 +5,7 @@ import { Card, Field, Input, Select } from "@/components/ui";
 import { SubmitButton, FormMessage, initialActionState } from "@/components/form";
 import { saveCafe24SettingsAction } from "@/lib/actions/commerce-actions";
 import type { Cafe24Settings } from "@/lib/schema";
+import { formatDateTime } from "@/lib/date";
 
 export function Cafe24SettingsForm({
   settings,
@@ -24,8 +25,13 @@ export function Cafe24SettingsForm({
         <h2 className="mb-1 text-base font-bold">카페24 Open API 연동</h2>
         <p className="mb-4 text-sm text-gray-500">
           아래 값을 입력하고 &quot;실제 연동 사용&quot;을 켜면 상품 등록 시 카페24에 자동 등록됩니다.
-          입력 전에는 미리보기(mock) 모드로 동작합니다.
+          입력 전에는 미리보기 모드로 동작합니다. Client ID, Client Secret, Refresh Token을 함께 넣으면 만료되는 토큰을 자동으로 갱신합니다.
         </p>
+        {settings.token_error ? (
+          <p role="alert" className="mb-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{settings.token_error}</p>
+        ) : settings.token_refreshed_at ? (
+          <p className="mb-4 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-700">토큰을 {formatDateTime(settings.token_refreshed_at)}에 자동 갱신했습니다.</p>
+        ) : null}
         <label className="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-800">
           <input
             type="checkbox" name="enabled" defaultChecked={settings.enabled}

@@ -718,7 +718,7 @@ export function NewCampaignForm({
 
               {/* 일정 & 키워드 */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="시작 희망일">
+                <Field label="모집 시작일" hint="이 날짜 0시부터 신청을 받습니다. 비우면 등록하자마자 모집합니다.">
                   <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
                 </Field>
                 <Field label="모집 종료일" required hint="종료일 밤 12시까지 신청과 제출을 받고, 승인된 작업만 정산한 뒤 자동으로 종료됩니다.">

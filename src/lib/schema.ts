@@ -82,6 +82,8 @@ export interface Profile {
   // (가입비 제도가 꺼져 있으면 가입 즉시 프로회원)
   pro_member_at?: string | null;
   session_version?: number; // 로그아웃·비밀번호 변경 시 증가 → 이전 세션 토큰 무효화
+  /** 탈퇴 처리(개인정보 삭제) 시각 */
+  withdrawn_at?: string | null;
   /** 가입 시 약관·개인정보 동의 기록 (이 기능 이전 가입자는 없음) */
   agreements?: SignupAgreement | null;
   created_at: string;
@@ -103,6 +105,19 @@ export interface SupportMessage {
   sender_id: string | null;
   content: string;
   created_at: string;
+}
+
+/** 로그인하지 않은 방문자의 문의. 답변은 이메일로 보낸다 */
+export interface GuestInquiry {
+  id: string;
+  name: string;
+  email: string;
+  content: string;
+  status: "waiting" | "resolved";
+  /** 메일로 보낸 답변 (메일 없이 처리 완료로 바꾸면 null) */
+  reply: string | null;
+  created_at: string;
+  resolved_at: string | null;
 }
 
 export interface EmailVerification {
@@ -247,6 +262,10 @@ export interface Cafe24Settings {
   refresh_token: string;     // OAuth Refresh Token
   api_version: string;       // API 버전 (예: "2024-06-01")
   shop_no: number;           // 멀티쇼핑몰 번호 (기본 1)
+  /** 서버가 마지막으로 토큰을 갱신한 시각 (직접 입력한 토큰은 null — 발급 시각을 알 수 없음) */
+  token_refreshed_at?: string | null;
+  /** 마지막 토큰 갱신 실패 사유 (성공하면 null) */
+  token_error?: string | null;
 }
 
 // 6.4 referral_relations --------------------------------------------------
@@ -604,7 +623,9 @@ export interface PayoutRequest {
   bank_name: string;
   bank_account_number: string;
   account_holder: string;
-  resident_id_number?: string | null; // 원천징수 3.3% 처리 후 즉시 폐기
+  resident_id_number?: string | null; // 원천징수 처리 후 즉시 폐기
+  /** 지급 완료 시점에 확정한 원천징수 내역 (지급 전이거나 이 기능 이전에 지급한 건은 없음) */
+  withholding?: import("./withholding").Withholding | null;
   /** 주민등록번호를 폐기한 시각 (지급 완료·관리자 삭제). 없으면 처음부터 입력하지 않은 것 */
   resident_id_cleared_at?: string | null;
   status: PayoutStatus;
@@ -854,6 +875,10 @@ export interface Product {
   cafe24_sync_status: Cafe24SyncStatus;
   cafe24_synced_at: string | null;
   cafe24_sync_error: string | null;
+  /** 연동은 됐지만 이미지·재고 등 일부를 보내지 못한 사유 */
+  cafe24_sync_warning?: string | null;
+  /** 카페24에 마지막으로 보낸 이미지 주소 (바뀐 이미지만 다시 보내기 위해) */
+  cafe24_sent_images?: { main: string; additional: string[] } | null;
   cafe24_mode: "real" | "mock" | null; // 마지막 동기화가 실제/미리보기 중 무엇이었는지
   created_at: string;
   updated_at: string;
@@ -932,7 +957,9 @@ export interface ProductOrder {
   status: OrderStatus;
   courier: string | null;        // 택배사
   tracking_no: string | null;    // 운송장 번호
-  cafe24_order_no: string | null; // 카페24 주문번호 (연동 시)
+  cafe24_order_no: string | null; // 카페24 등 외부 주문번호 (직접 등록할 때 입력)
+  /** 주문을 등록하면서 앱 재고를 뺐는지 (취소하면 되돌리고 false) */
+  stock_deducted?: boolean;
   ordered_at: string;
   shipped_at: string | null;
   updated_at: string;
@@ -1163,6 +1190,7 @@ export interface Database {
   product_orders: ProductOrder[];
   support_threads: SupportThread[];
   support_messages: SupportMessage[];
+  guest_inquiries?: GuestInquiry[];
   email_verifications: EmailVerification[];
   password_resets?: PasswordReset[];
   // AI 숏츠 제작 + 크레딧 (구버전 db.json 에는 없을 수 있음 → json-provider 에서 빈 배열로 채움)

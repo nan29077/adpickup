@@ -11,7 +11,7 @@ import {
   type Profile,
   type SocialAccount,
 } from "@/lib/schema";
-import { IconHeartHandshake } from "@/components/icons";
+import { IconGlobe } from "@/components/icons";
 import { safeHref } from "@/lib/url";
 import { ProOnlyNotice } from "@/components/membership/pro-only-notice";
 import { isProMember } from "@/lib/membership";
@@ -40,7 +40,7 @@ function PlatformBadge({
       rel="noopener noreferrer"
       className="group inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-all hover:scale-105 hover:shadow-md"
       style={{ color, background: bg, border: `1px solid ${color}33` }}
-      title={`${label} ${followerText}명 · 구독 / 팔로우하기`}
+      title={`${label} ${followerText}명 · 채널 열기`}
     >
       <PlatformIcon platform={platform} size={13} />
       <span>{label}</span>
@@ -187,13 +187,13 @@ export default async function CreatorCommunityPage({
   const threshold = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
   // 모든 크리에이터 (활성)
-  // 맞구독 목록에는 프로회원(가입비 결제 완료)만 보인다
+  // 채널 목록에는 프로회원(가입비 결제 완료)만 보인다
   const allCreators = db.profiles.filter((p) => p.role === "creator" && p.status === "active" && isProMember(db, p));
   if (!isProMember(db, me)) {
     return (
       <div className="space-y-6">
-        <PageHeader title="SNS 맞구독" description="크리에이터들의 SNS 채널을 맞구독하며 함께 성장하세요." />
-        <ProOnlyNotice feature="SNS 맞구독" signupFee={db.settings.fees.creator.signup_fee_amount} />
+        <PageHeader title="크리에이터 채널" description="함께 활동하는 크리에이터의 채널을 둘러보고 콘텐츠를 참고하세요." />
+        <ProOnlyNotice feature="크리에이터 채널 둘러보기" signupFee={db.settings.fees.creator.signup_fee_amount} />
       </div>
     );
   }
@@ -248,18 +248,18 @@ export default async function CreatorCommunityPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="SNS 맞구독"
-        description="크리에이터들의 SNS 채널을 맞구독하며 함께 성장하세요."
+        title="크리에이터 채널"
+        description="함께 활동하는 크리에이터의 채널을 둘러보고 콘텐츠를 참고하세요."
       />
 
       {/* 안내 카드 */}
       <Card className="border-violet-200 bg-violet-50">
         <div className="flex items-start gap-3">
-          <IconHeartHandshake size={22} className="shrink-0 text-brand-purple" strokeWidth={1.75} />
+          <IconGlobe size={22} className="shrink-0 text-brand-purple" strokeWidth={1.75} />
           <div>
-            <p className="font-bold text-violet-900">서로 구독하고 팔로우하세요</p>
+            <p className="font-bold text-violet-900">어떤 콘텐츠를 만드는지 살펴보세요</p>
             <p className="mt-0.5 text-sm text-brand-purple">
-              아래 버튼(채널명)을 클릭하면 해당 SNS 채널로 이동합니다. 구독·팔로우는 각 플랫폼에서 직접 진행하세요.
+              채널 이름을 누르면 해당 SNS로 이동합니다. 서로 구독이나 좋아요를 주고받기로 약속하는 행동은 플랫폼 정책 위반이며, 채널이 제재를 받을 수 있습니다.
               내 채널이 보이려면 먼저{" "}
               <Link href="/creator/social" className="font-bold underline">
                 SNS 계정 관리
@@ -276,7 +276,7 @@ export default async function CreatorCommunityPage({
           전체 ({total}명)
         </TabLink>
         <TabLink href="?tab=new" active={activeTab === "new"}>
-          🆕 신규 가입 ({newCount}명)
+          신규 가입 ({newCount}명)
         </TabLink>
         <span className="text-gray-300">|</span>
         {ALL_SOCIAL_PLATFORMS.map((p) => {
@@ -311,7 +311,7 @@ export default async function CreatorCommunityPage({
               NEW
             </span>
             <h2 className="text-sm font-bold text-gray-700">
-              신규 가입 크리에이터 — 먼저 구독해 주세요!
+              새로 합류한 크리에이터
             </h2>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -358,13 +358,13 @@ export default async function CreatorCommunityPage({
 
       {/* 내 채널 등록 CTA */}
       <Card className="border-gray-200 bg-gray-50 text-center">
-        <p className="font-bold text-gray-700">내 채널을 등록하면 다른 크리에이터가 구독할 수 있어요!</p>
+        <p className="font-bold text-gray-700">내 채널을 등록하면 다른 크리에이터에게 소개됩니다</p>
         <Link
           href="/creator/social"
           className="mt-3 inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-black text-white transition hover:opacity-80"
           style={{ background: "#6040ed" }}
         >
-          내 SNS 계정 관리 →
+          내 SNS 계정 관리
         </Link>
       </Card>
     </div>

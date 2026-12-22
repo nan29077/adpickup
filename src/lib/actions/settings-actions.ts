@@ -1,13 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { tx } from "../db";
 import { requireUser } from "../auth";
 import { hashPassword, verifyPassword } from "../crypto";
-import { setSession } from "../session";
+import { clearSession, setSession } from "../session";
 import { audit } from "../services";
 import type { ActionState } from "@/components/form";
-import type { NotificationCategory } from "../schema";
+import { notifyAdmins } from "../campaign-workflow";
+import { formatWait, rateLimit } from "../rate-limit";
+import { DEFAULT_MIN_PAYOUT, type NotificationCategory, type PrivateFile } from "../schema";
+import { storage } from "../storage";
+import { anonymizeMember, checkWithdrawal } from "../withdrawal";
 
 const now = () => new Date().toISOString();
 
@@ -96,6 +101,38 @@ export async function changePasswordAction(
   if (newVersion !== null) await setSession(user.id, newVersion);
   revalidatePath("/creator/settings");
   return outcome;
+}
+
+// --- 회원 탈퇴 ----------------------------------------------------------
+export async function withdrawAccountAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  if (user.role !== "creator") return { ok: false, message: "관리자 계정은 이 화면에서 탈퇴할 수 없습니다." };
+  if (fd.get("agree_withdraw") !== "1") {
+    return { ok: false, message: "안내를 확인하고 동의해 주세요.", fieldErrors: { agree_withdraw: "동의가 필요합니다." } };
+  }
+  const wait = rateLimit(`withdraw:${user.id}`, 10, 15 * 60 * 1000);
+  if (wait > 0) return { ok: false, message: `시도가 너무 많습니다. ${formatWait(wait)} 후 다시 시도하세요.` };
+  const password = String(fd.get("withdraw_password") || "");
+  const at = now();
+  let files: PrivateFile[] = [];
+  const result = tx<ActionState>((db) => {
+    const p = db.profiles.find((x) => x.id === user.id);
+    if (!p || p.status === "withdrawn") return { ok: false, message: "회원 정보를 찾을 수 없습니다." };
+    if (!verifyPassword(password, p.password_hash)) {
+      return { ok: false, message: "비밀번호가 올바르지 않습니다.", fieldErrors: { withdraw_password: "비밀번호를 확인하세요." } };
+    }
+    const { blockers } = checkWithdrawal(db, p.id, db.settings.min_payout_amount ?? DEFAULT_MIN_PAYOUT);
+    if (blockers.length > 0) return { ok: false, message: blockers[0].text };
+    files = anonymizeMember(db, p, at);
+    notifyAdmins(db, { title: "회원이 탈퇴했습니다", message: "본인 요청으로 탈퇴했고 개인정보를 삭제했습니다.", link: `/admin/members/${p.id}` });
+    audit(db, { actorId: p.id, action: "withdraw_member", targetTable: "profiles", targetId: p.id, after: { by: "self" } });
+    return { ok: true };
+  });
+  if (!result.ok) return result;
+  for (const f of files) await storage.delete(f.storage_name).catch(() => {});
+  await clearSession();
+  revalidatePath("/admin/members");
+  redirect("/login?withdrawn=1");
 }
 
 // --- 알림 수신 설정 (광고주) ----------------------------------------------

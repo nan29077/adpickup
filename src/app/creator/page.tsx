@@ -100,7 +100,7 @@ export default async function CreatorDashboard() {
             <div>
               <div className="font-bold text-amber-900">지금은 {GENERAL_MEMBER_LABEL}입니다</div>
               <div className="text-sm text-amber-800">
-                가입비({formatKRW(signupFee)})를 결제하면 {PRO_MEMBER_LABEL}으로 전환되어 캠페인 참여·영상 제작 의뢰·쇼츠 커머스·AI 숏츠·출금·SNS 맞구독을 이용하고, 내 추천 코드로 멘티를 받을 수 있습니다.
+                가입비({formatKRW(signupFee)})를 결제하면 {PRO_MEMBER_LABEL}으로 전환되어 캠페인 참여·영상 제작 의뢰·쇼츠 커머스·AI 숏츠·출금·크리에이터 채널 둘러보기를 이용하고, 내 추천 코드로 멘티를 받을 수 있습니다.
               </div>
             </div>
             <LinkButton href="/payment/activate">가입비 결제하고 {PRO_MEMBER_LABEL} 되기</LinkButton>
