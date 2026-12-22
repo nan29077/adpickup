@@ -1,0 +1,63 @@
+# 셀러클립 · SellerClip
+
+셀러클립은 브랜드의 숏폼 캠페인과 크리에이터의 영상 제작·배포를 연결합니다. 역할별 대시보드에서 캠페인, 쇼츠 커머스, 포인트, 수익·출금과 AI 숏츠를 관리합니다.
+
+## 로컬 실행
+
+Node.js 20.9 이상과 npm을 사용합니다.
+
+```sh
+npm ci
+npm run dev
+```
+
+[홈](http://localhost:3071) · [로그인](http://localhost:3071/login) · [광고주 센터](http://localhost:3071/for-advertisers)
+
+- 개발 서버는 루프백 주소의 3071 포트에 바인딩됩니다. Windows에서는 `start-dev.bat`도 사용할 수 있습니다.
+- 첫 실행 시 예시 계정과 캠페인을 생성합니다. `/login`의 테스트 버튼에서 프로 크리에이터, 일반 크리에이터, 광고주 실행사·대행사, 최고관리자를 선택할 수 있습니다. 결제는 개발용 모의 결제입니다.
+- 계정별 활동은 로컬 DB에 남습니다. 예시 캠페인도 마감일과 정원을 따릅니다. `npm run seed:reset`은 개발 DB를 삭제하므로 서버를 정지하고 보존할 데이터를 따로 백업한 뒤 사용합니다.
+- 일반회원의 프로 전환은 기본 990,000원입니다. 가입비·보상 단가와 추천 수당은 관리자 정책에 따릅니다. 운영 정책은 출시 전에 검토하세요.
+
+## 구성
+
+| 항목 | 위치 |
+| --- | --- |
+| Next.js App Router, React, TypeScript, Tailwind | `src/app`, `src/components` |
+| 홈 및 공개 안내 페이지 | `src/app/page.tsx`, `src/app/sellerclip.css`, `src/components/marketing` |
+| 공개 캠페인 필터·공개 필드 | `src/lib/public-campaigns.ts` |
+| 로그인과 권한 | `src/lib/actions/auth-actions.ts`, `src/lib/auth.ts`, `src/lib/membership.ts` |
+| 저장 경로 공통 설정 | `src/lib/runtime-path.mjs` |
+| 데이터 스키마·신규 DB | `src/lib/schema.ts`, `src/lib/seed.ts`, `src/lib/db/json-provider.ts` |
+| 로고·콘텐츠·폰트 | `public/images/brand`, `public/images/clips`, `public/fonts` |
+| 소개서 원본·생성 | `scripts/guides` · Playwright와 Chromium이 설치된 환경에서 `node scripts/guides/render.mjs` |
+
+## 환경과 데이터
+
+데이터 저장은 단일 서버의 JSON 파일 방식입니다. 같은 환경의 DB와 잠금, 비공개 파일과 백업은 같은 디렉터리를 사용합니다.
+
+| 환경 | DB | Next.js 출력 |
+| --- | --- | --- |
+| 개발 | `sellerclip-data/development/db.json` | `.next-sellerclip` |
+| 운영 | `sellerclip-data/production/db.json` | `.next-sellerclip-build` |
+
+환경별 `private-uploads/`와 `backups/`는 Git에 포함하지 않습니다. 관리 CLI도 같은 규칙을 사용하므로 운영 작업을 할 때는 명령 실행 전 `NODE_ENV=production`을 설정합니다. Docker에서는 전용 볼륨을 `/app/sellerclip-data`에 마운트합니다. `supabase/`는 설계 참고용 SQL입니다.
+
+## 검증
+
+```sh
+npm test
+npm run typecheck
+npm run lint
+npm run audit:ledgers
+npm run build
+```
+
+원장 점검은 DB가 생성된 뒤 실행하세요. 제작·배포 시나리오는 [테스트 안내](docs/TEST_SCENARIOS.md)에 있습니다.
+
+## 운영 전 설정
+
+- `.env.example`을 참고해 환경별 비밀값을 분리합니다. 운영용 `SESSION_SECRET`과 `DATA_ENCRYPTION_KEY`에 서로 다른 32자 이상의 무작위 값을 설정합니다. 메일 인증용 키도 별도 발급할 수 있습니다.
+- 운영 주소를 `NEXT_PUBLIC_SITE_URL`과 `NEXT_PUBLIC_APP_URL`에 설정하고 빌드합니다. 개발 서버와 운영 서버는 기본 포트가 같아 한 번에 하나만 실행합니다.
+- 운영 DB는 테스트 계정 없이 시작합니다. 최초 기동 시 `ADMIN_EMAIL`, `ADMIN_PASSWORD`로 관리자를 생성하거나 운영 환경에서 `npm run admin:create`를 사용합니다.
+- 실제 가입·비밀번호 재설정에는 전용 Resend 키와 사이트 관리의 발신 주소가 필요합니다. 실결제 사업자 연동, 사업자 정보·약관, 백업 정책 및 외부 AI 모델·키를 별도로 준비합니다. 로컬 테스트 로그인은 운영에서 차단됩니다.
+- FFmpeg 실행 파일은 `ffmpeg-static` 설치 과정에서 내려받습니다. 별도 경로를 쓸 때는 `FFMPEG_PATH`로 지정하세요.

@@ -1,0 +1,41 @@
+{
+  "name": "sellerclip",
+  "version": "0.1.0",
+  "private": true,
+  "description": "셀러클립 | 숏폼 캠페인과 크리에이터 커머스",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 3071",
+    "build": "next build",
+    "start": "next start -p 3071",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "audit:ledgers": "node ./scripts/reconcile-ledgers.mjs",
+    "audit:ledgers:repair": "node ./scripts/reconcile-ledgers.mjs --apply",
+    "test": "node --test ./scripts/tests/security-regression.test.mjs",
+    "seed:reset": "node ./scripts/reset-db.mjs",
+    "admin:create": "node ./scripts/admin-create.mjs",
+    "migrate:security": "node ./scripts/migrate-2026-10-security.mjs"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "ffmpeg-static": "^5.3.0",
+    "lucide-react": "^0.400.0",
+    "nanoid": "^3.3.19",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^2.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.4.19",
+    "eslint": "^10.14.0",
+    "eslint-config-next": "^16.4.6",
+    "postcss": "^8.5.32",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.9.3"
+  }
+}

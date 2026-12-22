@@ -1,0 +1,252 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: Pretendard;
+  src: url("/fonts/PretendardVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root { color-scheme:light; --primary:#6741fa; --ink:#19192e; }
+body { background:#f8f9fc; color:var(--ink); font-family:Pretendard, sans-serif; -webkit-font-smoothing:antialiased; }
+table { font-variant-numeric:tabular-nums; }
+.sc-site-logo, .sc-auth-brand {
+  display:inline-flex; align-items:center; flex-shrink:0; font-weight:870; letter-spacing:-.058em; line-height:1.05;
+}
+.sc-site-logo::before {
+  content:""; width:1.4em; height:1.4em; margin-right:.18em;
+  background:url('/images/brand/sellerclip-mark.svg') center/contain no-repeat;
+}
+.sc-site-logo b, .sc-auth-brand b { font-weight:inherit; }
+.sc-auth-brand { gap:0; }
+.sc-auth-brand img { width:1.5em; height:1.5em; margin-right:.2em; }
+.sc-shell-logo { font-size:24px; }
+body:has(.sc-auth-page) { background:radial-gradient(ellipse at top,#ece9ff,transparent 74%), #f9faff; }
+.sc-auth-page { letter-spacing:-.02em; }
+.sc-sidebar-home { display:flex; gap:.5rem; align-items:center; justify-content:center; font-size:.86rem; font-weight:700; background:#f1eeff; color:#5839da; padding:.72rem; margin-top:14px; border-radius:12px; }
+.sc-sidebar-home:hover { background:#e8e2ff; }
+.sc-app-shell { background:#f7f8fc; }
+/* Member support chat: floating outside the desktop menu card and above mobile navigation. */
+.sc-support { position:relative; z-index:80; }
+.sc-support-launcher {
+  position:fixed;
+  z-index:82;
+  right:1.5rem;
+  bottom:1.5rem;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:.45rem;
+  min-width:116px;
+  height:48px;
+  padding:0 1rem;
+  border:2px solid #fff;
+  border-radius:999px;
+  background:#c0b1ff;
+  color:#171717;
+  box-shadow:0 10px 28px rgba(118,82,0,.28);
+  font-size:.78rem;
+  font-weight:900;
+  transition:transform .2s ease, box-shadow .2s ease;
+}
+.sc-support-launcher:hover { transform:translateY(-2px); box-shadow:0 14px 32px rgba(118,82,0,.34); }
+.sc-support-panel {
+  position:fixed;
+  z-index:81;
+  right:1.5rem;
+  bottom:5.4rem;
+  display:flex;
+  width:min(380px, calc(100vw - 2rem));
+  height:min(610px, calc(100dvh - 7.5rem));
+  flex-direction:column;
+  overflow:hidden;
+  border:1px solid #d4caff;
+  border-radius:24px;
+  background:#fffdf7;
+  box-shadow:0 22px 60px rgba(45,34,0,.24);
+  animation:sc-support-in .2s ease-out;
+}
+.sc-support-head { display:flex; align-items:center; justify-content:space-between; padding:1rem 1.1rem; background:linear-gradient(135deg,#d4caff,#c0b1ff); color:#171717; }
+.sc-support-head strong { display:block; font-size:.98rem; }
+.sc-support-head span { display:flex; align-items:center; gap:.35rem; margin-top:.15rem; font-size:.68rem; font-weight:700; color:#261c4a; }
+.sc-support-head i { width:7px; height:7px; border-radius:50%; background:#23a455; box-shadow:0 0 0 3px rgba(35,164,85,.15); }
+.sc-support-head button { display:grid; width:34px; height:34px; place-items:center; border-radius:11px; background:rgba(255,255,255,.62); }
+/* ── FAQ 탐색기 ── */
+.sc-support-faq { border-bottom:1px solid #e4dfff; background:#f8f7ff; max-height:210px; display:flex; flex-direction:column; }
+.sc-support-faq-header { display:flex; align-items:center; gap:.4rem; padding:.55rem .75rem .35rem; border-bottom:1px solid #e4dfff; }
+.sc-support-faq-back { width:24px; height:24px; display:grid; place-items:center; border:1px solid #d4caff; border-radius:8px; background:#f8f7ff; color:#554488; flex-shrink:0; transition:background .15s, border-color .15s; }
+.sc-support-faq-back:hover { border-color:#c0b1ff; background:#e4dfff; }
+.sc-support-faq-title { font-size:.68rem; font-weight:900; color:#554488; letter-spacing:.02em; }
+.sc-support-faq-list { overflow-y:auto; padding:.3rem .5rem .5rem; display:flex; flex-direction:column; gap:.25rem; scrollbar-width:thin; scrollbar-color:#d4caff transparent; }
+.sc-support-faq-item { display:flex; align-items:center; justify-content:space-between; text-align:left; border-radius:10px; padding:.48rem .65rem; font-size:.7rem; font-weight:700; color:#261c4a; background:#fff; border:1px solid #e4dfff; transition:background .12s, border-color .12s; }
+.sc-support-faq-item:hover { background:#f8f7ff; border-color:#c0b1ff; }
+.sc-support-faq-item:disabled { opacity:.4; cursor:not-allowed; }
+.sc-support-faq-item.is-category { color:#261c4a; font-weight:800; }
+.sc-support-faq-item.is-question { color:#261c4a; font-weight:700; justify-content:flex-start; }
+.sc-support-faq-item-main { display:flex; min-width:0; align-items:center; gap:.55rem; }
+.sc-support-faq-icon { display:grid; width:26px; height:26px; flex:0 0 26px; place-items:center; border:1px solid #d4caff; border-radius:8px; background:#f0edff; color:#554488; }
+.sc-support-faq-arrow { color:#6945dc; flex-shrink:0; margin-left:.3rem; }
+.sc-support-faq-toggle { width:100%; padding:.55rem; border-bottom:1px solid #e4dfff; background:#f8f7ff; color:#554488; font-size:.68rem; font-weight:800; text-align:center; }
+.sc-support-hours { padding:.55rem .8rem; border-bottom:1px solid #e4dfff; text-align:center; font-size:.67rem; font-weight:800; }
+.sc-support-hours.is-open { background:#effcf2; color:#24733b; }
+.sc-support-hours.is-closed { background:#f8f7ff; color:#6945dc; }
+.sc-support-messages { flex:1; overflow-y:auto; padding:1rem; background:linear-gradient(180deg,#fffef9,#f8f7ff); }
+.sc-support-message { display:flex; flex-direction:column; align-items:flex-start; margin-bottom:.75rem; }
+.sc-support-message.is-user { align-items:flex-end; }
+.sc-support-message p { max-width:84%; margin:0; border:1px solid #e4dfff; border-radius:17px 17px 17px 5px; padding:.7rem .8rem; background:#fff; color:#261c4a; font-size:.78rem; line-height:1.55; box-shadow:0 3px 10px rgba(67,48,0,.06); }
+.sc-support-message.is-user p { border-color:#c0b1ff; border-radius:17px 17px 5px 17px; background:#c0b1ff; color:#171717; }
+.sc-support-message.is-admin p { border-color:#262626; background:#262626; color:#fff; }
+.sc-support-speaker { margin:0 0 .22rem .25rem; color:#6945dc; font-size:.57rem; font-weight:900; letter-spacing:.06em; }
+.sc-support-login-note { margin:.5rem 0 0; border-radius:12px; padding:.65rem; background:#e4dfff; color:#261c4a; text-align:center; font-size:.7rem; }
+.sc-support-login-note a { font-weight:900; text-decoration:underline; }
+.sc-support-form { display:flex; gap:.5rem; padding:.75rem; border-top:1px solid #e4dfff; background:#fff; }
+.sc-support-form input { min-width:0; flex:1; border:1px solid #d4caff; border-radius:13px; padding:.7rem .8rem; color:#261c4a; font-size:.78rem; outline:none; }
+.sc-support-form input:focus { border-color:#6945dc; box-shadow:0 0 0 3px rgba(111,70,244,.22); }
+.sc-support-form input:disabled { cursor:not-allowed; background:#f8f7ff; color:#c0b1ff; }
+.sc-support-form button { display:grid; width:42px; height:42px; flex:0 0 auto; place-items:center; border-radius:13px; background:#171717; color:#c0b1ff; }
+.sc-support-form button:disabled { opacity:.35; }
+@keyframes sc-support-in { from { opacity:0; transform:translateY(12px) scale(.98); } to { opacity:1; transform:none; } }
+
+@media (max-width:767px) {
+  .sc-support-launcher {
+    right:1rem;
+    bottom:calc(16px + env(safe-area-inset-bottom));
+    width:62px;
+    min-width:62px;
+    height:62px;
+    flex-direction:column;
+    gap:.1rem;
+    padding:0;
+    border-radius:50%;
+  }
+  .sc-support-launcher span { font-size:.59rem; }
+  .sc-support-panel {
+    right:.75rem;
+    bottom:calc(84px + env(safe-area-inset-bottom));
+    width:calc(100vw - 1.5rem);
+    height:min(590px, calc(100dvh - 112px));
+    border-radius:22px;
+  }
+}
+
+@media (max-width:767px) {
+  .sc-mobile-sidebar-panel {
+    padding-bottom:calc(1rem + env(safe-area-inset-bottom)) !important;
+  }
+  .sc-mobile-sidebar-footer {
+    position:relative;
+    z-index:2;
+    box-shadow:0 -10px 24px rgba(72,52,0,.06);
+  }
+  .sc-app-shell .sc-support-launcher {
+    bottom:calc(1rem + env(safe-area-inset-bottom));
+  }
+  .sc-app-shell .sc-support-panel {
+    bottom:calc(5.75rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* ── 관리자 앱셸 모바일 최적화 ─────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  /* 메인 콘텐츠 패딩 축소 */
+  .sc-app-shell main { padding: 12px 12px 24px; }
+
+  /* StatCard: 작은 화면에서 수치 크기 조정 */
+  .sc-app-shell [class*="rounded-2xl"][class*="bg-gradient"] .text-2xl {
+    font-size: 1.15rem;
+    line-height: 1.3;
+  }
+  .sc-app-shell [class*="rounded-2xl"][class*="bg-gradient"] .text-sm {
+    font-size: .7rem;
+  }
+
+  /* Card 패딩 축소 */
+  .sc-app-shell .rounded-2xl.border.bg-white { padding: 14px; }
+
+  /* 처리 대기 알림 카드: 세로 레이아웃 */
+  .sc-app-shell .grid.gap-3 > div {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .sc-app-shell .grid.gap-3 > div > .flex-1 { min-width: 0; }
+
+  /* 테이블: 작은 패딩 */
+  .sc-app-shell table th,
+  .sc-app-shell table td { padding: 8px 10px; font-size: .75rem; }
+
+  /* 테이블 액션 버튼: 세로 스택 */
+  .sc-app-shell table td .flex.items-center.gap-1\.5 { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .sc-app-shell table td .flex.items-center.gap-1\.5 a,
+  .sc-app-shell table td .flex.items-center.gap-1\.5 button { width: 100%; justify-content: center; }
+
+  /* PageHeader 간격 축소 */
+  .sc-app-shell [class*="space-y-8"] > :first-child { margin-bottom: 0; }
+  .sc-app-shell [class*="mb-3"] { margin-bottom: .5rem; }
+
+  /* 탭 버튼: 작은 화면 대응 */
+  .sc-app-shell .flex.flex-wrap.gap-2 a,
+  .sc-app-shell .flex.flex-wrap.gap-2 button { font-size: .75rem; padding: 6px 10px; }
+
+  /* 그리드 gap 축소 */
+  .sc-app-shell .grid.gap-4 { gap: 8px; }
+  .sc-app-shell .grid.gap-6 { gap: 12px; }
+
+  /* 2열 그리드: 좁은 화면에서 1열로 */
+  .sc-app-shell .grid.lg\:grid-cols-2 { grid-template-columns: minmax(0, 1fr); /* 1fr 은 내용(말줄임 문구 등) 길이만큼 늘어나 화면 밖으로 넘친다 */ }
+}
+/* Main-page notification center beside the login action. */
+.sc-topbar-tools { display:flex; align-items:center; gap:.5rem; }
+.sc-notification { position:relative; display:flex; align-items:center; }
+.sc-notification-trigger { position:relative; display:grid; width:36px; height:36px; place-items:center; border:1px solid #e4dfff; border-radius:50%; background:#f8f7ff; color:#554488; transition:background .2s, border-color .2s; }
+.sc-notification-trigger:hover, .sc-notification-trigger[aria-expanded="true"] { background:#e4dfff; border-color:#d4caff; }
+.sc-notification-trigger:focus-visible { outline:3px solid #c0b1ff; outline-offset:2px; }
+.sc-notification-count { position:absolute; top:-5px; right:-7px; display:grid; min-width:18px; height:18px; place-items:center; border:2px solid #fffdf7; border-radius:999px; padding:0 2px; background:#c0b1ff; color:#fff; font-size:9px; font-weight:900; line-height:1; }
+.sc-notification-panel { position:absolute; z-index:90; top:calc(100% + 12px); right:0; width:min(360px, calc(100vw - 24px)); overflow:hidden; border:1px solid #e4dfff; border-radius:18px; background:#fffdf8; color:#261c4a; box-shadow:0 18px 50px rgba(46,32,10,.2); }
+.sc-notification-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:1rem 1.1rem; border-bottom:1px solid #f0edff; }
+.sc-notification-heading > div { display:flex; align-items:baseline; gap:.55rem; }
+.sc-notification-heading strong { font-size:1rem; }
+.sc-notification-heading span { color:#6945dc; font-size:.7rem; }
+.sc-notification-heading button { color:#554488; font-size:.72rem; font-weight:800; white-space:nowrap; }
+.sc-notification-heading button:hover { text-decoration:underline; }
+.sc-notification-list { max-height:min(58vh,390px); overflow-y:auto; }
+.sc-notification-item { display:block; width:100%; border-bottom:1px solid #f0edff; padding:.82rem 1.1rem; text-align:left; transition:background .2s; }
+.sc-notification-item:hover { background:#f0edff; }
+.sc-notification-item.is-unread { background:#f8f7ff; border-left:3px solid #c0b1ff; padding-left:calc(1.1rem - 3px); }
+.sc-notification-item-title, .sc-notification-item-message { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sc-notification-item-title { color:#261c4a; font-size:.82rem; font-weight:850; }
+.sc-notification-item-message { margin-top:.24rem; color:#6945dc; font-size:.75rem; }
+.sc-notification-item time { display:block; margin-top:.32rem; color:#c0b1ff; font-size:.67rem; }
+.sc-notification-empty { padding:2rem 1rem; text-align:center; }
+.sc-notification-empty p { color:#6945dc; font-size:.8rem; }
+.sc-notification-empty a { display:inline-flex; margin-top:1rem; border-radius:999px; padding:.6rem 1rem; background:#c0b1ff; color:#261c4a; font-size:.75rem; font-weight:850; }
+.sc-notification-all { display:block; border-top:1px solid #f0edff; padding:.8rem 1rem; color:#554488; font-size:.76rem; font-weight:850; text-align:center; }
+.sc-notification-all:hover { background:#f0edff; }
+@media (max-width:767px) {
+
+  .sc-topbar-tools { margin-left:auto; gap:.35rem; }
+  .sc-notification-panel { position:fixed; top:64px; right:.75rem; width:calc(100vw - 1.5rem); }
+}
+/* 확인 창·편집 모달이 열려 있는 동안(body[data-sc-modal]) 떠 있는 문의하기 버튼이 버튼을 가리지 않도록 숨긴다 */
+body[data-sc-modal] .sc-support { display:none !important; }
+@media (max-width:767px) {
+  /* 회원 화면(모바일): 문의하기 버튼을 작게 줄여 폼 버튼을 덜 가리게 한다 */
+  .sc-app-shell .sc-support-launcher { width:50px; min-width:50px; height:50px; }
+  .sc-app-shell .sc-support-launcher span { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+}
+
+
+.sc-support .sc-support-launcher {
+  width:54px; min-width:54px; height:54px; padding:0; border:0; background:#6842f5; color:#fff;
+  box-shadow:0 6px 24px #4b32b535; bottom:calc(22px + env(safe-area-inset-bottom)); border-radius:50%;
+}
+.sc-support-launcher span { display:none; }
+.sc-support-head { background:#f1edff; }
+.sc-support-form button,.sc-support-message.is-user p { background:#6640ef; color:white; }
+.sc-support-panel { border-color:#e2def8; background:#faf9ff; box-shadow:0 18px 50px #21184726; }
+.sc-notification-panel { background:white; }
+.sc-notification-trigger,.sc-notification-trigger:hover { background:#f6f5ff; color:#412893; border-color:#dedaf4; }
+@media(max-width:767px) {
+  .sc-support .sc-support-launcher { width:46px; height:46px; min-width:46px; right:14px; bottom:calc(14px + env(safe-area-inset-bottom)); }
+  .sc-support .sc-support-panel { bottom:calc(72px + env(safe-area-inset-bottom)); }
+}

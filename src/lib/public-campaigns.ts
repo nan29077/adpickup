@@ -1,0 +1,31 @@
+import type { Database } from "./schema";
+import { campaignAcceptsType, isPastDeadline } from "./campaign-workflow";
+import { participationCapacity } from "./campaign-eligibility";
+import { isDistributionUnlocked } from "./distribution";
+import { creatorDeployPayout, creatorVideoPayout } from "./queries";
+
+const covers = new Set(["matcha", "serum", "burger", "sneaker", "audio", "lip", "orange", "canvas", "puppy"]);
+
+// 홈에는 공개 모집에 필요한 항목만 전송한다. 원본 영상, 담당자, 첨부와 내부 메모는 제외한다.
+export function publicCampaigns(db: Database) {
+  const now = Date.now();
+  const day = (ms: number) => Math.floor((ms + 9 * 3600000) / 86400000);
+  return db.ad_campaigns.flatMap(c => {
+    if (!["published", "recruiting", "in_progress"].includes(c.status) || isPastDeadline(c.end_date, now)) return [];
+    const creation = campaignAcceptsType(c, "video_production") && !participationCapacity(db, c, "video_production").full;
+    const deploy = campaignAcceptsType(c, "deploy") && isDistributionUnlocked(db, c) && !participationCapacity(db, c, "deploy").full;
+    if (!creation && !deploy) return [];
+    const closing = Date.parse(c.end_date ?? "");
+    const cover = c.cover_key && covers.has(c.cover_key) ? `/images/clips/${c.cover_key}.webp`
+      : creation ? "/images/site-presets/banner-first-shoot.jpg" : "/images/site-presets/banner-mobile-studio.jpg";
+    return [{
+      id: c.id, title: c.title, brand: c.brand_name || "셀러클립", industry: c.industry || "브랜드",
+      cover, platforms: c.platforms, days: Number.isFinite(closing) ? day(closing) - day(now) : null,
+      videoPay: creation ? creatorVideoPayout(db, c.video_duration_tier, c) : null,
+      deployPay: deploy ? creatorDeployPayout(db, c.platforms, c) : null,
+      published: c.published_at || c.created_at,
+    }];
+  }).sort((a,b) => b.published.localeCompare(a.published));
+}
+
+export type CampaignCard = ReturnType<typeof publicCampaigns>[number];

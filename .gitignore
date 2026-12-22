@@ -1,0 +1,17 @@
+node_modules
+.next
+.next-*
+out
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+next-env.d.ts
+
+# 로컬 전용 데이터 · 백업 · 검증 자료
+/sellerclip-data/
+/data/
+/.local-archive/
+/.work/
+/_audit_tmp/
