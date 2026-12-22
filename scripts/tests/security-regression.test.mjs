@@ -655,3 +655,34 @@ test("인증번호 해시는 메일을 보내기 전에 계산해 쓸 수 없는
   assert.ok(reset.indexOf("codeHash = hashResetCode(") < reset.indexOf("await sendPasswordResetEmail("));
   assert.match(read("src/lib/email-verification.ts"), /NODE_ENV === "development" \? "sellerclip-dev-secret" : ""/);
 });
+
+test("최고관리자는 결제 없이 영상 제작 의뢰를 등록하고 입력값은 서버에서 검증한다", () => {
+  const page = read("src/app/admin/requests/new/page.tsx");
+  assert.match(page, /await requireAdmin\(\)/);
+  assert.match(read("src/app/admin/requests/page.tsx"), /href="\/admin\/requests\/new"/);
+  const src = read("src/lib/actions/request-actions.ts");
+  const body = src.slice(src.indexOf("export async function createAdminRequestAction"), src.indexOf("export async function applyRequestAction"));
+  assert.match(body, /await requireAdmin\(\)/);
+  assert.match(body, /!isHttpUrl\(l\)/);
+  assert.match(body, /!isProMember\(db, member\)/);
+  assert.match(body, /status: "open"/);
+  assert.doesNotMatch(body, /createPayment/);
+});
+
+test("수정 요청 내용과 취소 사유가 회원에게 전달된다", () => {
+  const src = read("src/lib/actions/request-actions.ts");
+  assert.match(src, /req\.revision_note = note \|\| null/);
+  assert.match(src, /신청한 제작 의뢰가 취소되었습니다/);
+  assert.match(read("src/components/requests/request-detail-modal.tsx"), /request\.revision_note/);
+});
+
+test("AI 숏츠 결과물은 저장소와 같은 폴더에서 읽는다", () => {
+  const media = read("src/app/api/ai-shorts/media/[id]/route.ts");
+  assert.match(media, /path\.resolve\(UPLOAD_DIR\)/);
+  assert.doesNotMatch(media, /process\.cwd\(\)/);
+});
+
+test("출금 신청은 관리자에게 알리고 쇼츠 링크는 유튜브 도메인만 받는다", () => {
+  assert.match(read("src/lib/actions/payout-actions.ts"), /notifyAdmins\(db, \{ title: "새 출금 신청이 접수되었습니다"/);
+  assert.match(read("src/lib/actions/commerce-actions.ts"), /shortsHost\.endsWith\("\.youtube\.com"\)/);
+});

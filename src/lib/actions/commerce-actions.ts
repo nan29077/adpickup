@@ -368,7 +368,9 @@ export async function saveShortsLinkAction(
 
   if (!shortsUrl) return { ok: false, message: "쇼츠 링크를 입력하세요." };
   if (!isHttpUrl(shortsUrl)) return { ok: false, message: "쇼츠 링크는 http(s) 주소여야 합니다." };
-  if (!/youtu\.?be|youtube\.com/i.test(shortsUrl)) {
+  // 주소 어딘가에 youtube 글자가 있는지가 아니라 실제 도메인을 확인한다
+  const shortsHost = new URL(shortsUrl).hostname.toLowerCase();
+  if (shortsHost !== "youtu.be" && shortsHost !== "youtube.com" && !shortsHost.endsWith(".youtube.com")) {
     return { ok: false, message: "유튜브 쇼츠 링크 형식이 아닙니다." };
   }
 

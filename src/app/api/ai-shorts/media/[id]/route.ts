@@ -5,7 +5,7 @@ import path from "path";
 import { Readable } from "stream";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { storage } from "@/lib/storage";
+import { storage, UPLOAD_DIR } from "@/lib/storage";
 import { config } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 /** 로컬 저장소의 실제 파일 경로 (저장 폴더 밖으로 나가는 경로는 거절) */
 function localPath(storageName: string): string | null {
   if (config.storage.type === "s3") return null;
-  const base = path.resolve(process.cwd(), "data", "private-uploads");
+  const base = path.resolve(UPLOAD_DIR);
   const target = path.resolve(base, storageName);
   const rel = path.relative(base, target);
   if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return null;

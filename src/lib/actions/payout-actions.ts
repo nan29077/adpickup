@@ -8,7 +8,8 @@ import { encryptSensitive, genId } from "../crypto";
 import { addWalletTx, audit, ensureWallet } from "../services";
 import type { ActionState } from "@/components/form";
 import { proOnlyError } from "../membership";
-import { DEFAULT_MIN_PAYOUT } from "../schema";
+import { notifyAdmins } from "../campaign-workflow";
+import { DEFAULT_MIN_PAYOUT, displayName } from "../schema";
 
 const now = () => new Date().toISOString();
 
@@ -77,10 +78,14 @@ export async function requestPayoutAction(
       relatedId: pr.id,
       memo: "출금 신청",
     });
+    notifyAdmins(db, { title: "새 출금 신청이 접수되었습니다", message: `${displayName(user)} · ${d.amount.toLocaleString("ko-KR")}원`, link: "/admin/payouts" });
     audit(db, { actorId: user.id, action: "request_payout", targetTable: "payout_requests", targetId: pr.id });
     return { ok: true, message: "출금 신청이 접수되었습니다." };
   });
 
-  if (result.ok) revalidatePath("/creator/wallet");
+  if (result.ok) {
+    revalidatePath("/creator/wallet");
+    revalidatePath("/admin/payouts");
+  }
   return result;
 }

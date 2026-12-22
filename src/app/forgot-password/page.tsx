@@ -72,7 +72,7 @@ export default function ForgotPasswordPage() {
         <p className="mt-5 text-center text-sm text-gray-500">
           <Link href="/login" className="font-semibold text-brand-purple hover:underline">로그인으로 돌아가기</Link>
         </p>
-        <p className="mt-2 text-center text-xs text-gray-400">메일이 오지 않으면 화면 오른쪽 아래 &lsquo;문의하기&rsquo;로 알려 주세요.</p>
+        <p className="mt-2 text-center text-xs text-gray-400">메일이 오지 않으면 스팸함을 확인한 뒤 홈페이지 하단의 고객센터로 연락해 주세요.</p>
       </Card>
     </main>
   );

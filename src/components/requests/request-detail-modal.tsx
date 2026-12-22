@@ -137,10 +137,10 @@ export function RequestDetailModal({
       setUploading(true);
       const fd = new FormData();
       fd.append("file", videoFile);
-      const res = await fetch("/api/creator/requests/upload", { method: "POST", body: fd });
+      const res = await fetch("/api/creator/requests/upload", { method: "POST", body: fd }).catch(() => null);
+      const data = (await res?.json().catch(() => ({})) ?? {}) as { url?: string; error?: string };
       setUploading(false);
-      if (!res.ok) { showToast("업로드 실패"); return; }
-      const data = await res.json();
+      if (!res?.ok || !data.url) { showToast(data.error ?? "업로드에 실패했습니다. 잠시 후 다시 시도해 주세요."); return; }
       finalUrl = data.url;
       setVideoUrl(finalUrl);
     }
@@ -201,7 +201,7 @@ export function RequestDetailModal({
           {/* Info grid */}
           <div className="rounded-xl bg-gray-50 p-4 space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-gray-500">예산/보상</span>
+              <span className="text-gray-500">제작비</span>
               <span className="font-bold text-brand-purple">{formatKRW(request.budget)}</span>
             </div>
             <div className="flex justify-between">
@@ -219,6 +219,13 @@ export function RequestDetailModal({
               </div>
             )}
           </div>
+
+          {status === "revision_requested" && request.revision_note && (
+            <div className="rounded-xl border border-orange-200 bg-orange-50 p-4">
+              <div className="mb-1 text-sm font-semibold text-orange-800">수정 요청 내용</div>
+              <p className="whitespace-pre-line text-sm text-orange-900">{request.revision_note}</p>
+            </div>
+          )}
 
           {/* 의뢰자 정보 */}
           {(request.requester_name || request.requester_company) && (
@@ -269,14 +276,13 @@ export function RequestDetailModal({
           {(request.reference_url || request.reference_links) && (
             <div>
               <div className="text-xs font-semibold text-gray-500 mb-2 uppercase tracking-wide">참고 자료</div>
-              <a
-                href={safeHref(request.reference_url ?? request.reference_links ?? "#")}
-                target="_blank"
-                rel="noreferrer"
-                className="text-sm text-blue-600 underline hover:text-blue-800 break-all"
-              >
-                {request.reference_url ?? request.reference_links}
-              </a>
+              <ul className="space-y-1">
+                {[request.reference_url, ...(request.reference_links ?? "").split(/\s+/)].filter((l): l is string => !!l).map((link) => (
+                  <li key={link}>
+                    <a href={safeHref(link)} target="_blank" rel="noreferrer" className="break-all text-sm text-blue-600 underline hover:text-blue-800">{link}</a>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 
@@ -315,7 +321,7 @@ export function RequestDetailModal({
                 />
               </div>
               <div>
-                <label htmlFor="req-price" className="mb-1 block text-xs font-medium text-gray-600">제안 금액 (선택, 원) · 비워 두면 예산 {formatKRW(request.budget)}</label>
+                <label htmlFor="req-price" className="mb-1 block text-xs font-medium text-gray-600">제안 금액 (선택, 원) · 비워 두면 제작비 {formatKRW(request.budget)}</label>
                 <input
                   id="req-price"
                   type="number"
@@ -346,7 +352,7 @@ export function RequestDetailModal({
               {/* File upload */}
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
-                  영상 파일 업로드 (mp4, mov, avi 등)
+                  영상 파일 업로드 (mp4, mov)
                 </label>
                 <div
                   className="flex items-center gap-3 cursor-pointer rounded-xl border-2 border-dashed border-violet-300 bg-white p-3 hover:border-violet-500 transition-colors"
@@ -355,7 +361,7 @@ export function RequestDetailModal({
                   <input
                     ref={fileRef}
                     type="file"
-                    accept="video/*"
+                    accept="video/mp4,video/quicktime"
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];

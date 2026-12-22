@@ -51,7 +51,8 @@ export interface StorageProvider {
 // Local Provider (현재 운영 중)
 // ---------------------------------------------------------------------------
 
-const UPLOAD_DIR = path.join(DATA_DIR, "private-uploads");
+/** 로컬 저장 폴더 — 파일을 직접 여는 곳도 반드시 이 값을 쓴다 (경로를 따로 적으면 저장 위치가 바뀔 때 어긋난다) */
+export const UPLOAD_DIR = path.join(DATA_DIR, "private-uploads");
 
 class LocalStorageProvider implements StorageProvider {
   async save(
