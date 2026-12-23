@@ -9,6 +9,9 @@ import type { Role } from "@/lib/schema";
 import { roleHome } from "@/lib/routes";
 
 const channels = { blog: "블로그", youtube: "유튜브 쇼츠", instagram: "인스타그램 릴스", tiktok: "틱톡", facebook: "페이스북 릴스" };
+const workFilters = new Map([
+  ["all", "전체"], ["blog", "블로그 배포"], ["instagram", "Instagram 배포"], ["video", "숏폼 제작"], ["short", "숏폼 배포"],
+]);
 
 function channelLabel(item: CampaignCard) {
   if (item.type === "instagram_post") return "Instagram 피드";
@@ -31,7 +34,7 @@ export function CampaignGallery({ items, role, initialWork }: { items: CampaignC
   }, [active]);
   const [expanded, setExpanded] = useState(false);
   const [category, setCategory] = useState("전체");
-  const [work, setWork] = useState(initialWork === "blog" ? "블로그 배포" : initialWork === "instagram" ? "Instagram 배포" : "전체");
+  const [work, setWork] = useState(workFilters.get(initialWork ?? "") ?? "전체");
   const matching = items.filter(item => {
     if (work === "블로그 배포") return item.type === "blog_post";
     if (work === "Instagram 배포") return item.deployPay !== null && item.platforms.includes("instagram");
@@ -43,19 +46,22 @@ export function CampaignGallery({ items, role, initialWork }: { items: CampaignC
   const selected = expanded ? filtered : matching.slice(0,4);
   return <section id="campaigns" className="wrap campaigns">
     <div className="section-title">
-      <h2>지금 모집 중인 캠페인</h2>
+      <h2>지금 모집 중인 캠페인 <span className="campaign-count" aria-live="polite">{expanded ? filtered.length : matching.length}<span className="sr-only">건</span></span></h2>
       {matching.length > 4 && <button className="all-campaigns" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {expanded ? "접기" : "전체보기"} {expanded ? <ChevronDown size={18} style={{ transform:"rotate(180deg)" }}/> : <ChevronRight size={18}/>}
       </button>}
     </div>
     <div className="work-filters" role="group" aria-label="일거리 유형">
-      {["전체","블로그 배포","Instagram 배포","숏폼 제작","숏폼 배포"].map(name =>
+      {[...workFilters.values()].map(name =>
         <button key={name} type="button" aria-pressed={name===work} onClick={()=>{setWork(name);setCategory("전체");setExpanded(false);}}>{name}</button>)}
     </div>
     {expanded && <div className="campaign-filter" role="group" aria-label="업종">
       {["전체",...new Set(matching.map(item => item.industry))].map(name => <button type="button" key={name} aria-pressed={category===name} onClick={() => setCategory(name)}>{name}</button>)}
     </div>}
-    {selected.length === 0 && <div className="no-campaigns">지금은 모집 중인 캠페인이 없어요. <Link href="#guide">참여 방법 미리 보기 →</Link></div>}
+    {selected.length === 0 && <div className="no-campaigns">
+      <p>{items.length ? "선택한 유형은 현재 모집 중인 캠페인이 없어요." : "지금은 모집 중인 캠페인이 없어요."}</p>
+      {items.length > 0 ? <button type="button" onClick={() => setWork("전체")}>전체 캠페인 보기 →</button> : <Link href="#income">활동별 작업 예시 보기 →</Link>}
+    </div>}
     <div className="campaign-grid">
       {selected.map(item => <button type="button" key={item.id} className="campaign-card" aria-haspopup="dialog" onClick={() => setActive(item)}>
         <div className="cover">

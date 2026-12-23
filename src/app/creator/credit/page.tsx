@@ -12,7 +12,7 @@ import { formatDateTime } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
 
-export default async function CreatorCreditPage({ searchParams: searchParamsP }: { searchParams: Promise<{ error?: string }> }) {
+export default async function CreatorCreditPage({ searchParams: searchParamsP }: { searchParams: Promise<{ error?: string; method?: string; cancelled?: string }> }) {
   const searchParams = await searchParamsP;
   const user = await requireRole("creator");
   const db = getDb();
@@ -95,7 +95,9 @@ export default async function CreatorCreditPage({ searchParams: searchParamsP }:
       )}
 
       <Card>
-        <CreditCheckout products={settings.charge_products} wonPerCredit={CREDIT_WON}
+        {searchParams.cancelled === "1" && payments.some(p => p.status === "cancelled" && p.metadata_json.cancel_reason === "user_cancelled") &&
+          <p role="status" className="mb-4 text-sm font-semibold text-brand-purple">이전 주문을 취소했어요. 충전 금액과 결제 수단을 다시 선택해 주세요.</p>}
+        <CreditCheckout key={searchParams.method} giftSelected={searchParams.method === "gift_certificate"} products={settings.charge_products} wonPerCredit={CREDIT_WON}
           ready={charge.ok && paymentProviderReady()} blockedReason={charge.ok ? undefined : chargeReason} />
       </Card>
 

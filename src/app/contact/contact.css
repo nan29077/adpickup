@@ -1,0 +1,37 @@
+.sellerclip .contact-page { max-width:1080px; padding:32px 0 80px; }
+.contact-banner {
+  display:grid;
+  grid-template-columns:59% 41%;
+  align-items:center;
+  overflow:hidden;
+  border-radius:26px;
+  background:linear-gradient(115deg,#f5f4ff,#eae3ff);
+}
+.contact-banner > div:first-child { align-self:end; padding:30px 0 0 clamp(32px,4vw,56px); }
+.contact-banner h1 { font-size:clamp(32px,3.4vw,44px); font-weight:800; letter-spacing:-.05em; line-height:1.2; }
+.contact-intro { align-self:start; padding:12px 20px 30px clamp(32px,4vw,56px); font-size:17px; line-height:1.65; color:#57546c; text-wrap:pretty; }
+.contact-intro a { font-weight:680; color:var(--tone); text-decoration:underline; }
+.contact-photo { position:relative; grid-area:1 / 2 / 3 / 3; align-self:stretch; min-height:clamp(210px,21vw,260px); }
+.contact-photo img { object-fit:cover; mask-image:linear-gradient(90deg,transparent,#000 21%); }
+.contact-body { display:grid; grid-template-columns:minmax(0,1fr) minmax(250px,32%); gap:6%; align-items:start; margin-top:40px; }
+.contact-tips { border-radius:22px; background:var(--canvas); padding:26px; }
+.contact-tips h2 { font-size:20px; }
+.contact-tips p { color:var(--sub); margin-top:12px; font-size:15px; line-height:1.65; }
+.contact-tips nav { margin-top:20px; }
+.contact-tips a { display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--line); min-height:48px; font-size:15px; font-weight:650; }
+.contact-tips a:hover,.contact-tips svg { color:var(--tone); }
+@media(max-width:860px) {
+  .sellerclip .contact-page { max-width:680px; padding:20px 0 44px; }
+  .contact-body { grid-template-columns:minmax(0,1fr); gap:28px; margin-top:24px; }
+  .contact-intro { font-size:15px; }
+  .contact-tips { padding:20px; }
+  .contact-tips p { font-size:14px; }
+}
+@media(max-width:600px) {
+  .contact-banner { grid-template-columns:54% 46%; border-radius:20px; }
+  .contact-banner > div:first-child { align-self:center; padding:18px 0 8px 18px; }
+  .contact-banner .kicker { font-size:13px; margin-bottom:6px; }
+  .contact-banner h1 { font-size:27px; }
+  .contact-photo { grid-row:1; min-height:clamp(90px,25vw,124px); mask-image:linear-gradient(#000 75%,transparent); }
+  .contact-intro { grid-column:1 / -1; padding:6px 18px 18px; font-size:14px; line-height:1.55; }
+}

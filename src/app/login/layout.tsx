@@ -1,3 +1,4 @@
+import { AuthEntry } from "@/components/marketing/auth-entry";
 import { publicMetadata } from "@/lib/share-metadata";
 
 export function generateMetadata() {
@@ -5,5 +6,5 @@ export function generateMetadata() {
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <AuthEntry mode="login">{children}</AuthEntry>;
 }

@@ -7,18 +7,19 @@ import { Input } from "@/components/ui";
 import { chargeCreditAction } from "@/lib/actions/credit-actions";
 import { formatKRW } from "@/lib/money";
 import type { AiShortsChargeProduct } from "@/lib/schema";
-import { ChoiceFields, defaultChoice, PaymentNotice, PaymentSelector } from "./payment-choice";
+import { ChoiceFields, defaultChoice, PaymentNotice, PaymentSelector, type PaymentChoice } from "./payment-choice";
 
 const increments = [50_000, 100_000, 300_000, 500_000];
 const maximum = 1_000_000;
 
-export function CreditCheckout({ products, wonPerCredit, ready, blockedReason }: {
+export function CreditCheckout({ products, wonPerCredit, ready, blockedReason, giftSelected }: {
+  giftSelected?: boolean;
   products: AiShortsChargeProduct[];
   wonPerCredit: number;
   ready: boolean;
   blockedReason?: string;
 }) {
-  const [choice, setChoice] = useState(defaultChoice);
+  const [choice, setChoice] = useState<PaymentChoice>(giftSelected ? { ...defaultChoice, method: "gift_certificate" } : defaultChoice);
   const [input, setInput] = useState("");
   const [overLimit, setOverLimit] = useState(false);
   const amount = Number(input);

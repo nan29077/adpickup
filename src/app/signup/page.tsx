@@ -7,7 +7,6 @@ import { useFormActionState } from "@/components/form";
 import { signupAction } from "@/lib/actions/auth-actions";
 import { FieldError, FormMessage, SubmitButton, initialActionState } from "@/components/form";
 import { Field, Input } from "@/components/ui";
-import { AccountPage } from "@/components/marketing/account-page";
 
 function SignupForm() {
   const searchParams = useSearchParams();
@@ -62,8 +61,8 @@ function SignupForm() {
   }
 
   return (
-    <AccountPage title="회원가입">
-        <p className="mt-2 text-sm text-gray-500">{referralLinkMode ? "멘토의 추천 코드가 적용됐어요. 이메일을 인증해 주세요." : "이메일을 인증하고 멘토의 추천 코드를 입력해 주세요."}</p>
+    <>
+        <p className="mt-5 text-sm text-gray-500">{referralLinkMode ? "추천인 코드가 적용됐어요. 이메일을 인증해 주세요." : "이메일을 인증하고 추천인 코드를 입력해 주세요."}</p>
 
         <form action={formAction} className="mt-6 space-y-5">
           <input type="hidden" name="role" value="creator" />
@@ -101,7 +100,7 @@ function SignupForm() {
 
             <Field label="추천인(멘토) 코드 (필수)">
               <Input name="referral_code" defaultValue={lockedReferralCode} readOnly={referralLinkMode} required className={referralLinkMode ? "bg-gray-100" : undefined} placeholder="멘토의 추천인 코드" />
-              {!referralLinkMode && <p className="mt-1 text-xs text-gray-500">크리에이터는 추천인 코드가 있어야 가입할 수 있습니다. 가입 후 가입비를 결제하면 프로회원이 됩니다.</p>}
+              {!referralLinkMode && <p className="mt-1 text-xs text-gray-500">프로회원이나 운영자에게 받은 코드를 입력해 주세요.</p>}
               {referralLinkMode && <p className="mt-1 text-xs text-violet-700">공유받은 추천인 코드가 자동 적용되어 수정할 수 없습니다.</p>}
               <FieldError state={state} name="referral_code" />
             </Field>
@@ -150,10 +149,10 @@ function SignupForm() {
           )}
         </form>
         <div className="sc-auth-links">이미 계정이 있으신가요? <Link href="/login">로그인</Link></div>
-    </AccountPage>
+    </>
   );
 }
 
 export default function SignupPage() {
-  return <Suspense fallback={<div className="flex min-h-screen items-center justify-center text-sm text-gray-400">불러오는 중...</div>}><SignupForm /></Suspense>;
+  return <Suspense fallback={<p className="py-8 text-center text-sm text-gray-500">불러오는 중...</p>}><SignupForm /></Suspense>;
 }

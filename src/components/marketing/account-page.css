@@ -48,10 +48,48 @@
 .sc-auth-notice p { margin-top:12px; font-size:15px; color:var(--muted); line-height:1.65; }
 .sc-auth-notice > div:last-child { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; margin-top:24px; }
 .sc-auth-symbol { display:grid; place-items:center; margin:0 auto 14px; color:var(--primary); font-size:56px; font-weight:830; letter-spacing:-.055em; line-height:1.1; }
+
+/* 로그인과 회원가입에서만 폼 옆에 활동 안내를 둔다. */
+.sc-auth-feature { display:none; }
+.sc-auth-fee {
+  margin-top:18px;
+  padding:14px 16px;
+  border-radius:14px;
+  background:#f6f4ff;
+  color:#57546c;
+  font-size:14px;
+  line-height:1.6;
+}
+.sc-auth-fee p { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2px 8px; margin-bottom:5px; }
+.sc-auth-fee strong { color:var(--ink); }
+.sc-auth-fee a,.sc-auth-feature a { display:inline-flex; align-items:center; gap:3px; color:var(--primary); font-weight:680; }
+.sc-auth-fee a { font-size:13px; }
+@media(min-width:900px) {
+  .sc-auth-entry {
+    display:grid;
+    grid-template-columns:minmax(0,430px) 504px;
+    justify-content:center;
+    gap:clamp(28px,6vw,90px);
+    padding-inline:4vw;
+  }
+  .sc-auth-feature {
+    display:block;
+    position:sticky;
+    align-self:start;
+    top:max(40px,50svh - 250px);
+    margin-block:max(40px,50svh - 250px) 40px;
+  }
+  .sc-auth-feature img { width:100%; aspect-ratio:3/2; object-fit:cover; border-radius:26px; }
+  .sc-auth-feature h2 { margin:26px 0 14px; font-size:clamp(32px,3.3vw,42px); font-weight:790; line-height:1.2; letter-spacing:-.05em; }
+  .sc-auth-feature p { color:var(--muted); font-size:16px; line-height:1.65; }
+  .sc-auth-feature a { margin-top:10px; min-height:44px; }
+  .sc-auth-feature a:hover { text-decoration:underline; }
+}
 @media(max-width:480px) {
   .sc-auth-page .sc-site-logo { font-size:24px; margin-bottom:20px; }
   .sc-auth-card { border-radius:20px; }
   .sc-auth-card h1 { font-size:23px; }
   .sc-auth-card fieldset :is(label,a) { min-height:40px; }
   .sc-auth-card fieldset label { font-size:13px; }
+  .sc-auth-fee { font-size:13px; padding:12px; }
 }

@@ -64,6 +64,9 @@
 .pay-total strong { color: #5832dc; font-weight: 780; font-size: 24px; letter-spacing: -.035em; margin-left: auto; }
 .pay-total small { width: 100%; text-align: right; font-size: 13px; font-weight: 550; }
 .pay-waiting { margin-bottom: 16px; }
+.pay-checkout > .pay-waiting { margin-bottom:0; }
+.pay-checkout > .pay-waiting p + p { margin-top:6px; }
+.pay-checkout > .pay-waiting p:last-child { color:var(--muted); line-height:1.55; }
 .pay-waiting p:first-child { display: flex; align-items: center; gap: 7px; color: #5932df; font-weight: 680; }
 .pay-waiting strong { display: block; margin: 9px 0 6px; font-size: 17px; }
 .pay-fill-pin { min-height: 44px; color: #5932df; font-weight: 620; display: flex; align-items: center; flex-wrap: wrap; column-gap: 8px; }

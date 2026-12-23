@@ -72,6 +72,22 @@ export function activeDeposit(p: Payment, time = Date.now()) {
   return Date.parse(p.deposit.expiresAt) > time ? p.deposit : null;
 }
 
+/** 승인 요청 중에는 취소·재발급·중복 승인을 막는다. 중단된 요청의 잠금은 10분 후 만료된다. */
+export function paymentApprovalLocked(p: Payment, time = Date.now()) {
+  const { confirm_lock, confirm_lock_at } = p.metadata_json;
+  if (confirm_lock_at == null) return !!confirm_lock;
+  const lockAt = Number(confirm_lock_at);
+  return !Number.isFinite(lockAt) || lockAt > time - 10 * 60_000;
+}
+
+/** 실제 PG 주문은 계좌 해지·승인 취소 절차가 별도로 필요하므로 모의 주문만 허용한다. */
+export function canCancelPendingPayment(p: Payment) {
+  return p.provider === "mock" && p.status === "pending" &&
+    (p.payment_type === "signup_fee" || p.payment_type === "credit_charge") &&
+    p.provider_payment_id == null && p.paid_at == null &&
+    p.metadata_json.provider_payment_id_pending == null && !paymentApprovalLocked(p);
+}
+
 export function previewVoucher(id: string) {
   return "AP-TEST-" + id.slice(-8).toUpperCase();
 }

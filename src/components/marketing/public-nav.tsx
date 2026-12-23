@@ -19,7 +19,7 @@ export function PublicNav({ mobileLogout }: { mobileLogout: ReactNode }) {
         toggle.current?.focus();
       }
     };
-    const desktop = window.matchMedia("(min-width: 941px)");
+    const desktop = window.matchMedia("(min-width: 1051px)");
     const close = () => setOpen(false);
     desktop.addEventListener("change", close);
     document.addEventListener("keydown", closeEscape);
@@ -40,6 +40,7 @@ export function PublicNav({ mobileLogout }: { mobileLogout: ReactNode }) {
       <Link href="/#campaigns">일거리 찾기</Link>
       <Link href="/#income">수익 구조</Link>
       <Link href="/#guide">이용 방법</Link>
+      <Link href="/#membership">가입·결제</Link>
       <Link href="/revenue/referral">멘토와 멘티 <ArrowUpRight size={15} strokeWidth={2.4}/></Link>
       <Link href="/#faq">자주 묻는 질문</Link>
       {mobileLogout}
