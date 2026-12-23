@@ -6,6 +6,7 @@ import { SOCIAL_PLATFORM_LABELS, SOCIAL_PLATFORM_COLORS } from "@/lib/schema";
 import { requestSocialVerificationAction, deleteSocialAction } from "@/lib/actions/social-actions";
 import { deleteYoutubeChannelAction } from "@/lib/actions/commerce-actions";
 import { SocialAccountForm, YoutubeChannelForm } from "@/components/forms/channel-forms";
+import { channelWorkCount } from "@/lib/campaign-eligibility";
 import { safeHref } from "@/lib/url";
 import { ShieldCheck } from "lucide-react";
 
@@ -70,10 +71,14 @@ export default async function CreatorSocialPage() {
                   )}
                 </Td>
                 <Td>
-                  <form action={deleteSocialAction}>
-                    <input type="hidden" name="id" value={s.id} />
-                    <SubmitButton size="sm" variant="danger" confirmMessage="이 채널을 삭제할까요? 다시 등록하면 인증을 새로 받아야 합니다.">삭제</SubmitButton>
-                  </form>
+                  {channelWorkCount(db, s) > 0 ? (
+                    <span className="text-xs text-gray-500">진행 중인 캠페인 {channelWorkCount(db, s)}건이 끝나면 삭제할 수 있습니다</span>
+                  ) : (
+                    <form action={deleteSocialAction}>
+                      <input type="hidden" name="id" value={s.id} />
+                      <SubmitButton size="sm" variant="danger" confirmMessage="이 채널을 삭제할까요? 다시 등록하면 인증을 새로 받아야 합니다.">삭제</SubmitButton>
+                    </form>
+                  )}
                 </Td>
               </tr>
             ))}
@@ -104,7 +109,7 @@ export default async function CreatorSocialPage() {
       ) : (
         <Table>
           <thead>
-            <tr><Th>채널명</Th><Th>핸들</Th><Th>채널</Th><Th>구독자</Th><Th>주제</Th><Th>인증</Th><Th></Th></tr>
+            <tr><Th>채널명</Th><Th>핸들</Th><Th>채널</Th><Th>구독자</Th><Th>주제</Th><Th></Th></tr>
           </thead>
           <tbody>
             {channels.map((c) => (
@@ -114,7 +119,6 @@ export default async function CreatorSocialPage() {
                 <Td><a href={safeHref(c.channel_url)} target="_blank" rel="noreferrer" className="text-brand-purple underline">바로가기</a></Td>
                 <Td>{c.subscriber_count.toLocaleString("ko-KR")}</Td>
                 <Td className="max-w-[200px] truncate text-gray-500">{c.description ?? "-"}</Td>
-                <Td><StatusBadge status={c.verified_status} /></Td>
                 <Td>
                   <form action={deleteYoutubeChannelAction}>
                     <input type="hidden" name="id" value={c.id} />

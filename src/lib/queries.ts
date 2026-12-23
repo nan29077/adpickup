@@ -172,3 +172,9 @@ export function pricingDbForCampaign(db: Database, campaign: Pick<AdCampaign, "a
     },
   };
 }
+
+/** 관리자가 처리할 제작 의뢰 수: 신청자가 있는 모집 중 의뢰 + 검수를 기다리는 결과물 */
+export function requestTodoCount(db: Database): number {
+  const waiting = new Set(db.custom_video_applications.filter((a) => a.status === "applied").map((a) => a.request_id));
+  return db.custom_video_requests.filter((r) => r.status === "submitted" || (r.status === "open" && waiting.has(r.id))).length;
+}

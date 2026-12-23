@@ -6,16 +6,12 @@ import { requireRole } from "../auth";
 import { genId } from "../crypto";
 import { ALL_SOCIAL_PLATFORMS, SOCIAL_PLATFORM_LABELS, type SocialPlatform } from "../schema";
 import { isHttpUrl } from "../url";
+import { channelWorkCount } from "../campaign-eligibility";
 import { notifyAdmins } from "../campaign-workflow";
+import { channelKey } from "../post-url";
 import type { ActionState } from "@/components/form";
 
 const now = () => new Date().toISOString();
-
-/** 같은 채널을 두 번 등록했는지 비교하기 위한 주소 정규화 (프로토콜·www·끝 슬래시·대소문자 차이 무시) */
-function channelKey(url: string): string {
-  const u = new URL(url);
-  return `${u.hostname.replace(/^(?:www|m)\./, "")}${u.pathname.replace(/\/+$/, "")}${u.search}`.toLowerCase();
-}
 
 export async function addSocialAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole("creator");
@@ -66,9 +62,10 @@ export async function deleteSocialAction(fd: FormData): Promise<void> {
   const user = await requireRole("creator");
   const id = String(fd.get("id") || "");
   tx((db) => {
-    db.social_accounts = db.social_accounts.filter(
-      (s) => !(s.id === id && s.creator_id === user.id)
-    );
+    const account = db.social_accounts.find((s) => s.id === id && s.creator_id === user.id);
+    // 이 채널로 진행 중인 배포가 있으면 게시물을 제출할 수 없게 되므로 지우지 않는다
+    if (!account || channelWorkCount(db, account) > 0) return;
+    db.social_accounts = db.social_accounts.filter((s) => s !== account);
   });
   revalidatePath("/creator/social");
   revalidatePath("/creator/community");

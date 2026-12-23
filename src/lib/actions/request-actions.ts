@@ -8,7 +8,7 @@ import { requireAdmin, requireRole, getCurrentUser } from "../auth";
 import { genId } from "../crypto";
 import { addWalletTxOnce, audit, notifyUser } from "../services";
 import { isHttpUrl } from "../url";
-import { isPastDeadline, notifyAdmins } from "../campaign-workflow";
+import { isPastDeadline, memberBlockReason, notifyAdmins } from "../campaign-workflow";
 import { displayName } from "../schema";
 import type { CustomVideoRequest } from "../schema";
 import type { ActionState } from "@/components/form";
@@ -107,9 +107,8 @@ export async function applyRequestAction(fd: FormData): Promise<{ ok: boolean; m
     if (!req || req.status !== "open") return { ok: false, message: "모집 중인 의뢰가 아닙니다." };
     if (isPastDeadline(req.deadline ?? req.due_date)) return { ok: false, message: "마감일이 지난 의뢰입니다." };
     if (req.buyer_id === user.id) return { ok: false, message: "본인이 등록한 의뢰에는 신청할 수 없습니다." };
-    if (db.custom_video_applications.some((a) => a.request_id === requestId && a.creator_id === user.id)) {
-      return { ok: false, message: "이미 신청한 의뢰입니다." };
-    }
+    const previous = db.custom_video_applications.find((a) => a.request_id === requestId && a.creator_id === user.id);
+    if (previous && previous.status !== "cancelled") return { ok: false, message: "이미 신청한 의뢰입니다." };
     // 제안가는 1원 이상, 결제된 예산 이하만 허용 (예산 초과 정산 방지)
     if (proposed !== null && (!Number.isFinite(proposed) || proposed < 1 || proposed > req.budget)) {
       return { ok: false, message: `제안 금액은 1원 ~ ${req.budget.toLocaleString("ko-KR")}원 사이로 입력하세요.` };
@@ -118,6 +117,8 @@ export async function applyRequestAction(fd: FormData): Promise<{ ok: boolean; m
     if (!req.is_public && req.designated_creator_id && req.designated_creator_id !== user.id) {
       return { ok: false, message: "지정된 크리에이터만 신청할 수 있는 의뢰입니다." };
     }
+    // 신청을 취소했다가 다시 내면 예전 신청을 새 내용으로 바꾼다
+    db.custom_video_applications = db.custom_video_applications.filter((a) => a !== previous);
     db.custom_video_applications.push({
       id: genId(),
       request_id: requestId,
@@ -136,6 +137,23 @@ export async function applyRequestAction(fd: FormData): Promise<{ ok: boolean; m
   return result;
 }
 
+// === CREATOR: 선정되기 전에 신청 취소 ==================================
+export async function cancelApplicationAction(requestId: string): Promise<{ ok: boolean; message: string }> {
+  const user = await requireRole("creator");
+  const done = tx((db) => {
+    const app = db.custom_video_applications.find((a) => a.request_id === requestId && a.creator_id === user.id && a.status === "applied");
+    const req = db.custom_video_requests.find((r) => r.id === requestId);
+    if (!app || req?.status !== "open") return false;
+    app.status = "cancelled";
+    notifyAdmins(db, { title: "제작 의뢰 참여 신청이 취소되었습니다", message: `${req.title} · ${displayName(user)}`, link: "/admin/requests" });
+    audit(db, { actorId: user.id, action: "cancel_application", targetTable: "custom_video_requests", targetId: req.id });
+    return true;
+  });
+  revalidatePath("/creator/requests");
+  revalidatePath("/admin/requests");
+  return done ? { ok: true, message: "참여 신청을 취소했습니다." } : { ok: false, message: "이미 처리된 신청이라 취소할 수 없습니다." };
+}
+
 // === BUYER: 작업자 선정 ===============================================
 export async function acceptApplicationAction(fd: FormData): Promise<void> {
   // 의뢰자 본인 또는 최고관리자가 작업자를 선정한다
@@ -143,12 +161,15 @@ export async function acceptApplicationAction(fd: FormData): Promise<void> {
   if (!user || user.status !== "active" || (user.role !== "creator" && user.role !== "admin")) return;
   const appId = String(fd.get("application_id") || "");
   let done = false;
+  let problem = "현재 상태에서는 처리할 수 없습니다. 다른 관리자가 먼저 처리했을 수 있으니 화면을 확인해 주세요.";
   tx((db) => {
     const app = db.custom_video_applications.find((a) => a.id === appId);
     if (!app || app.status !== "applied") return;
     const req = db.custom_video_requests.find((r) => r.id === app.request_id);
     if (!req || req.status !== "open") return;
     if (user.role !== "admin" && req.buyer_id !== user.id) return;
+    const blocked = memberBlockReason(db, app.creator_id);
+    if (blocked) { problem = blocked; return; }
     app.status = "accepted";
     db.custom_video_applications
       .filter((a) => a.request_id === req.id && a.id !== appId && a.status === "applied")
@@ -167,7 +188,7 @@ export async function acceptApplicationAction(fd: FormData): Promise<void> {
   revalidatePath(`/creator/requests`);
   revalidatePath(`/admin/requests`);
   if (user.role === "admin") {
-    redirect(`/admin/requests?${new URLSearchParams(done ? { notice: "작업자를 선정했습니다." } : { notice: "현재 상태에서는 처리할 수 없습니다. 다른 관리자가 먼저 처리했을 수 있으니 화면을 확인해 주세요.", tone: "error" })}`);
+    redirect(`/admin/requests?${new URLSearchParams(done ? { notice: "작업자를 선정했습니다." } : { notice: problem, tone: "error" })}`);
   }
 }
 
@@ -235,6 +256,10 @@ export async function reviewDeliveryAction(fd: FormData): Promise<void> {
   const deliveryId = String(fd.get("delivery_id") || "");
   const decision = String(fd.get("decision") || ""); // approve | revision
   const note = String(fd.get("note") || "").trim().slice(0, 1000); // 수정 요청 내용
+  if (decision === "revision" && note.length < 2) {
+    if (user.role === "admin") redirect(`/admin/requests?${new URLSearchParams({ notice: "수정할 내용을 2자 이상 입력해 주세요.", tone: "error" })}`);
+    return;
+  }
   let done = false;
 
   tx((db) => {
@@ -283,9 +308,9 @@ export async function reviewDeliveryAction(fd: FormData): Promise<void> {
     } else if (decision === "revision" && req.status === "submitted") {
       del.status = "revision_requested";
       req.status = "revision_requested";
-      req.revision_note = note || null;
+      req.revision_note = note;
       req.updated_at = now();
-      if (req.assigned_creator_id) notifyUser(db, { recipientId: req.assigned_creator_id, title: "제작 의뢰 결과물 수정 요청", message: `${req.title}${note ? ` · ${note}` : ""}`, link: "/creator/requests" });
+      if (req.assigned_creator_id) notifyUser(db, { recipientId: req.assigned_creator_id, title: "제작 의뢰 결과물 수정 요청", message: `${req.title} · ${note}`, link: "/creator/requests" });
       done = true;
     }
   });

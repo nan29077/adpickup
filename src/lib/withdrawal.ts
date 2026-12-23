@@ -142,6 +142,8 @@ export function anonymizeMember(db: Database, user: Profile, at: string): Privat
   for (const c of db.campaign_comments) if (c.author_id === id) c.author_name = WITHDRAWN_NAME;
   for (const c of db.participation_comments) if (c.author_id === id) c.author_name = WITHDRAWN_NAME;
   for (const m of db.campaign_direct_messages) if (m.creator_id === id && m.from_role === "creator") m.from_name = WITHDRAWN_NAME;
+  const ownAds = new Set(db.ad_campaigns.filter((c) => c.advertiser_id === id).map((c) => c.id));
+  for (const m of db.campaign_direct_messages) if (ownAds.has(m.campaign_id) && m.from_role === "advertiser") m.from_name = WITHDRAWN_NAME;
   for (const o of db.product_orders) {
     if (o.creator_id !== id) continue;
     o.creator_name = WITHDRAWN_NAME;

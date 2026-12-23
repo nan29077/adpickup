@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { authorizeApi } from "@/lib/auth";
 import { tx } from "@/lib/db";
-import { audit, notifyUser } from "@/lib/services";
+import { audit } from "@/lib/services";
 import { releaseVideo } from "@/lib/distribution";
-import { campaignLinkFor } from "@/lib/campaign-workflow";
+import { notifyCampaignOwner } from "@/lib/campaign-workflow";
 
 export async function POST(_: Request, ctx: { params: Promise<{ id: string }> }) {
   const params = await ctx.params;
@@ -24,9 +24,7 @@ export async function POST(_: Request, ctx: { params: Promise<{ id: string }> })
     participation.updated_at = new Date().toISOString();
     releaseVideo(db, participation.id); // 배정 영상을 풀에 반납
     const campaign = db.ad_campaigns.find((item) => item.id === participation.campaign_id);
-    if (campaign && db.profiles.some((item) => item.id === campaign.advertiser_id)) {
-      notifyUser(db, { recipientId: campaign.advertiser_id, title: "크리에이터가 참여를 취소했습니다", message: campaign.title, link: campaignLinkFor(db, campaign.advertiser_id, campaign.id), category: "participation" });
-    }
+    if (campaign) notifyCampaignOwner(db, campaign, { title: "크리에이터가 참여를 취소했습니다", message: campaign.title, category: "participation" });
     audit(db, { actorId: user.id, action: "cancel_participation", targetTable: "campaign_participations", targetId: participation.id });
     return { status: 200, body: participation };
   });

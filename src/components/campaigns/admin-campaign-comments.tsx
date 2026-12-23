@@ -1,21 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import type { CampaignComment } from "@/lib/schema";
 import { formatShortDateTime } from "@/lib/date";
 
-interface Props {
-  campaignId: string;
-  initialComments: CampaignComment[];
-  authorId: string;
-  authorName: string;
-}
-
-export function AdminCampaignComments({ campaignId, initialComments, authorId, authorName }: Props) {
+/** 예전 캠페인 댓글 기록 (읽기 전용). 지금은 참여자별 1:1 채팅을 쓴다 */
+export function AdminCampaignComments({ comments }: { comments: CampaignComment[] }) {
   const [open, setOpen] = useState(false);
-  const [comments, setComments] = useState<CampaignComment[]>(initialComments);
-  const [text, setText] = useState("");
-  const [isPending, startTransition] = useTransition();
 
   const roleLabel: Record<string, string> = {
     admin: "관리자",
@@ -29,27 +20,6 @@ export function AdminCampaignComments({ campaignId, initialComments, authorId, a
     advertiser: "bg-violet-100 text-brand-purple",
   };
 
-  function handleSend() {
-    if (!text.trim()) return;
-    startTransition(async () => {
-      const res = await fetch(`/api/campaigns/${campaignId}/comments`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          author_id: authorId,
-          author_name: authorName,
-          author_role: "admin",
-          content: text,
-        }),
-      });
-      if (res.ok) {
-        const newComment = await res.json();
-        setComments((prev) => [...prev, newComment]);
-        setText("");
-      }
-    });
-  }
-
   return (
     <div>
       <button
@@ -57,7 +27,7 @@ export function AdminCampaignComments({ campaignId, initialComments, authorId, a
         aria-expanded={open}
         className="flex min-h-11 items-center gap-2 text-sm font-semibold text-gray-600 hover:text-gray-900"
       >
-        <span>캠페인 채팅</span>
+        <span>예전 캠페인 댓글</span>
         {comments.length > 0 && (
           <span className="inline-flex items-center rounded-full bg-brand-purple/10 px-2 py-0.5 text-xs font-semibold text-brand-purple">
             {comments.length}
@@ -68,7 +38,6 @@ export function AdminCampaignComments({ campaignId, initialComments, authorId, a
 
       {open && (
         <div className="mt-3 space-y-3">
-          {comments.length > 0 ? (
             <div className="space-y-2 max-h-48 overflow-y-auto rounded-xl bg-gray-50 p-3">
               {comments.map((cm) => (
                 <div key={cm.id} className="flex gap-2">
@@ -92,30 +61,6 @@ export function AdminCampaignComments({ campaignId, initialComments, authorId, a
                 </div>
               ))}
             </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-gray-200 p-3 text-center text-xs text-gray-400">
-              아직 댓글이 없습니다.
-            </div>
-          )}
-
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !isPending) { e.preventDefault(); handleSend(); } }}
-              aria-label="관리자 댓글"
-              placeholder="관리자 댓글 입력"
-              className="flex-1 rounded-xl border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple/30"
-            />
-            <button
-              onClick={handleSend}
-              disabled={isPending || !text.trim()}
-              className="shrink-0 rounded-xl bg-brand-purple px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-            >
-              전송
-            </button>
-          </div>
         </div>
       )}
     </div>

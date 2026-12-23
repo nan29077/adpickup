@@ -38,7 +38,7 @@ export default async function AdminOrdersPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard label="총 판매액" value={formatKRW(totalSales)} accent="purple" />
         <StatCard label="배송 대기" value={`${toShip}건`} accent="pink" />
-        <StatCard label="크리에이터 적립 합계" value={formatKRW(totalCommission)} accent="yellow" />
+        <StatCard label="크리에이터 수수료 합계" value={formatKRW(totalCommission)} accent="yellow" />
       </div>
 
       {orders.length === 0 ? (
@@ -90,7 +90,7 @@ export default async function AdminOrdersPage() {
                       <Select name="courier" aria-label="택배사" defaultValue={COURIERS[0]} className="w-36">
                         {COURIERS.map((c) => <option key={c} value={c}>{c}</option>)}
                       </Select>
-                      <Input name="tracking_no" inputMode="numeric" aria-label="운송장 번호" placeholder="운송장 번호" className="w-36" />
+                      <Input name="tracking_no" required inputMode="numeric" aria-label="운송장 번호" placeholder="운송장 번호" className="w-36" />
                       <SubmitButton size="sm">발송</SubmitButton>
                     </form>
                   )}

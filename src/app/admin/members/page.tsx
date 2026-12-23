@@ -11,6 +11,7 @@ import { isProMember, GENERAL_MEMBER_LABEL, PRO_MEMBER_LABEL } from "@/lib/membe
 import { SOCIAL_PLATFORM_LABELS, displayName } from "@/lib/schema";
 import { safeHref } from "@/lib/url";
 import { requireAdmin } from "@/lib/auth";
+import { verifiedByOther } from "@/lib/campaign-eligibility";
 import { isAgency, pointBalance } from "@/lib/agency";
 import { formatPoint } from "@/lib/money";
 
@@ -71,8 +72,8 @@ export default async function AdminMembersPage({
     all:        allMembers.length,
     creator:    currentMembers.filter((m) => m.role === "creator").length,
     agency:     currentMembers.filter(isAgency).length,
-    general:    currentMembers.filter((m) => !isProMember(db, m)).length,
-    pro:        currentMembers.filter((m) => isProMember(db, m)).length,
+    general:    currentMembers.filter((m) => m.role === "creator" && !isProMember(db, m)).length,
+    pro:        currentMembers.filter((m) => m.role === "creator" && isProMember(db, m)).length,
     suspended:  allMembers.filter((m) => m.status === "suspended").length,
     withdrawn:  allMembers.length - currentMembers.length,
   };
@@ -93,6 +94,7 @@ export default async function AdminMembersPage({
           <div className="space-y-2">
             {channelQueue.map((s) => {
               const owner = db.profiles.find((p) => p.id === s.creator_id);
+              const taken = verifiedByOther(db, s);
               return (
                 <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2 text-sm">
                   <span className="rounded-lg bg-white px-2 py-0.5 text-xs font-bold text-gray-600">{SOCIAL_PLATFORM_LABELS[s.platform]}</span>
@@ -102,11 +104,15 @@ export default async function AdminMembersPage({
                   <span className="text-xs text-gray-500">팔로워 {s.follower_count.toLocaleString("ko-KR")}</span>
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${toneClass[statusTone(s.verified_status)]}`}>{s.verified_status === "pending" ? "인증 요청" : statusLabel(s.verified_status)}</span>
                   <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                    <form action={setSocialVerificationAction}>
-                      <input type="hidden" name="id" value={s.id} />
-                      <input type="hidden" name="decision" value="verify" />
-                      <SubmitButton size="sm">인증 승인</SubmitButton>
-                    </form>
+                    {taken ? (
+                      <span className="text-xs font-semibold text-red-600">{nameOf(db, taken.creator_id)} 회원이 이미 인증받은 채널</span>
+                    ) : (
+                      <form action={setSocialVerificationAction}>
+                        <input type="hidden" name="id" value={s.id} />
+                        <input type="hidden" name="decision" value="verify" />
+                        <SubmitButton size="sm">인증 승인</SubmitButton>
+                      </form>
+                    )}
                     <form action={setSocialVerificationAction} className="flex grow items-center gap-2">
                       <input type="hidden" name="id" value={s.id} />
                       <input type="hidden" name="decision" value="reject" />

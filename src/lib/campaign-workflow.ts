@@ -32,6 +32,8 @@ import type {
 } from "./schema";
 import { PLATFORM_LABELS, displayName } from "./schema";
 import { proOnlyError } from "./membership";
+import { isPostOnPlatform, postKey } from "./post-url";
+import { isHttpUrl } from "./url";
 
 const now = () => new Date().toISOString();
 
@@ -147,7 +149,7 @@ export function campaignLinkFor(db: Database, recipientId: string, campaignId: s
 }
 
 /** 광고를 등록한 관리자·대행사에게 알림 (계정이 없거나 정지되었으면 관리자에게 전달) */
-function notifyCampaignOwner(
+export function notifyCampaignOwner(
   db: Database,
   campaign: AdCampaign,
   params: { title: string; message: string; category?: NotificationCategory }
@@ -387,6 +389,20 @@ export function submitParticipationWork(
     }
   }
 
+  if (type === "deploy") {
+    const targets = participation.platform ? [participation.platform] : campaign.platforms;
+    if (targets.length > 0 && !targets.some((platform) => isPostOnPlatform(url, platform))) {
+      return fail(400, `${targets.map((platform) => PLATFORM_LABELS[platform] ?? platform).join(", ")}에 올린 게시물의 주소를 입력해 주세요.`);
+    }
+    // 게시물 하나로 수익을 두 번 받지 못하게 한다
+    const key = postKey(url);
+    const used = (db.campaign_participations ?? []).some((p) =>
+      p.id !== participation.id && !["cancelled", "application_rejected", "rejected"].includes(p.status) &&
+      isHttpUrl(p.deploy_link) && postKey(p.deploy_link!) === key) ||
+      db.campaign_deliveries.some((d) => d.status !== "rejected" && isHttpUrl(d.post_url) && postKey(d.post_url!) === key);
+    if (used) return fail(409, "이미 다른 캠페인에 제출된 게시물입니다. 이 캠페인을 위해 올린 게시물의 주소를 입력해 주세요.");
+  }
+
   const note = input.note?.trim() || undefined;
   participation.rejection_reason = undefined;
   participation.updated_at = now();
@@ -417,6 +433,26 @@ const SUBMITTED_STATUSES = ["video_submitted", "video_approved", "deploy_submitt
 function workDueNote(campaign: AdCampaign, participation: CampaignParticipation): string {
   const due = workDueMs(campaign, participation);
   return due === null ? "" : ` · ${formatDate(due)}까지 다시 제출`;
+}
+
+/** 새 작업을 맡길 수 없는 회원이면 이유를, 맡길 수 있으면 null */
+export function memberBlockReason(db: Database, creatorId: string): string | null {
+  const member = db.profiles.find((p) => p.id === creatorId);
+  if (!member || member.status === "withdrawn") return "탈퇴한 회원이라 선정할 수 없습니다.";
+  if (member.status !== "active") return "이용이 정지된 회원이라 선정할 수 없습니다.";
+  return proOnlyError(db, member) ? "일반회원으로 바뀐 회원이라 선정할 수 없습니다." : null;
+}
+
+/** 제작이 모두 끝나 배포 모집이 열리면, 찜해 둔 회원에게 알린다 */
+function notifyDistributionOpen(db: Database, campaign: AdCampaign): void {
+  if (campaign.campaign_type !== "create_and_distribute" || (campaign.distribution_count ?? 0) <= 0) return;
+  if (!isCampaignActive(campaign) || isPastDeadline(campaign.end_date) || !isDistributionUnlocked(db, campaign)) return;
+  const deploys = (db.campaign_participations ?? []).filter((p) => p.campaign_id === campaign.id && participationTypeOf(p) === "deploy");
+  if (deploys.length > 0) return;
+  for (const f of db.campaign_favorites ?? []) {
+    if (f.campaign_id !== campaign.id) continue;
+    notifyUser(db, { recipientId: f.creator_id, title: "찜한 캠페인의 배포 모집이 시작되었습니다", message: campaign.title, link: "/creator/campaigns?tab=favorites", category: "campaign_status" });
+  }
 }
 
 function payParticipationReward(db: Database, campaign: AdCampaign, p: CampaignParticipation, memoPrefix: string): void {
@@ -468,6 +504,8 @@ export function reviewParticipation(
   if (participation.status === "applied") {
     if (decision === "approve") {
       if (!isCampaignActive(campaign)) return fail(409, "진행 중인 캠페인이 아닙니다.");
+      const inactive = memberBlockReason(db, participation.creator_id);
+      if (inactive) return fail(409, inactive);
       // 모집이 끝난 뒤에도 제출 마감 전이면 이미 신청한 회원을 선발할 수 있다
       const closes = submissionDeadlineMs(campaign);
       if (closes !== null && closes < Date.now()) return fail(409, "제출 마감일이 지나 선발할 수 없습니다.");
@@ -494,6 +532,7 @@ export function reviewParticipation(
       participation.rejection_reason = undefined;
       syncCampaignVideos(db, campaign);
       payParticipationReward(db, campaign, participation, "");
+      notifyDistributionOpen(db, campaign);
     } else {
       participation.status = "video_rejected";
       participation.rejection_reason = trimmedReason;
@@ -643,8 +682,10 @@ export function resolveDispute(
       return fail(409, "이 크리에이터는 이전 방식 납품으로 이미 정산 대상입니다. 이중 지급을 막기 위해 완료 처리할 수 없습니다.");
     }
     participation.status = "completed";
-    if (participationTypeOf(participation) === "video_production") syncCampaignVideos(db, campaign);
-    else markVideoDistributed(db, participation.id);
+    if (participationTypeOf(participation) === "video_production") {
+      syncCampaignVideos(db, campaign);
+      notifyDistributionOpen(db, campaign);
+    } else markVideoDistributed(db, participation.id);
     payParticipationReward(db, campaign, participation, "분쟁 조정 ");
   }
   participation.rejection_reason = memo?.trim() || undefined;
@@ -1033,14 +1074,16 @@ export function sweepOverdueReviews(db: Database, campaignId: string, at: number
     }
     const due = autoApproveMs(p, days);
     if (due === null || at < due || p.review_escalated_at) continue;
-    if (activeAgencyOwner(db, campaign) && reviewParticipation(db, null, p, "approve").ok) {
+    // 이용이 정지된 회원의 작업은 자동으로 지급하지 않고 관리자가 확인한다
+    const suspended = db.profiles.find((x) => x.id === p.creator_id)?.status === "suspended";
+    if (!suspended && activeAgencyOwner(db, campaign) && reviewParticipation(db, null, p, "approve").ok) {
       approved += 1;
       continue;
     }
     p.review_escalated_at = new Date(at).toISOString();
     notifyAdmins(db, {
       title: "검수 기한이 지난 작업이 있습니다",
-      message: `${campaign.title} · 회원 수익이 묶여 있습니다. 직접 검수해 주세요.`,
+      message: `${campaign.title} · ${suspended ? "정지된 회원의 작업이라 자동 승인하지 않았습니다." : "회원 수익이 묶여 있습니다."} 직접 검수해 주세요.`,
       link: campaignReviewLink(campaign.id),
     });
   }

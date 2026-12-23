@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import ts from "typescript";
 import "./payment-preview.mjs";
 import "./campaign-deadlines.mjs";
+import "./account-links.mjs";
 
 const root = process.cwd();
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
@@ -688,7 +689,7 @@ test("최고관리자는 결제 없이 영상 제작 의뢰를 등록하고 입�
 
 test("수정 요청 내용과 취소 사유가 회원에게 전달된다", () => {
   const src = read("src/lib/actions/request-actions.ts");
-  assert.match(src, /req\.revision_note = note \|\| null/);
+  assert.match(src, /note\.length < 2[\s\S]*req\.revision_note = note;/);
   assert.match(src, /신청한 제작 의뢰가 취소되었습니다/);
   assert.match(read("src/components/requests/request-detail-modal.tsx"), /request\.revision_note/);
 });
@@ -701,7 +702,7 @@ test("AI 숏츠 결과물은 저장소와 같은 폴더에서 읽는다", () => 
 
 test("출금 신청은 관리자에게 알리고 쇼츠 링크는 유튜브 도메인만 받는다", () => {
   assert.match(read("src/lib/actions/payout-actions.ts"), /notifyAdmins\(db, \{ title: "새 출금 신청이 접수되었습니다"/);
-  assert.match(read("src/lib/actions/commerce-actions.ts"), /shortsHost\.endsWith\("\.youtube\.com"\)/);
+  assert.match(read("src/lib/actions/commerce-actions.ts"), /isPostOnPlatform\(shortsUrl, "youtube"\)/);
 });
 
 test("원천징수 세율은 한국 시간 지급일 기준이고 세목별로 10원 미만을 버린다", async () => {

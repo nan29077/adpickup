@@ -75,6 +75,12 @@ export function applyPaymentEffects(db: Database, payment: Payment): void {
         paymentId: payment.id,
         memo: "포인트 충전",
       });
+      notifyUser(db, {
+        recipientId: payment.user_id,
+        title: "포인트 충전 완료",
+        message: `${payment.amount.toLocaleString("ko-KR")}P가 충전되었습니다.`,
+        link: "/agency/points",
+      });
       break;
     }
 

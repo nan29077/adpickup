@@ -92,7 +92,8 @@ body:has(.ops dialog[open]) { overflow:hidden; }
 .ops-donut-row li b { margin-left:auto; font-weight:690; color:#24273e; }
 .ops-donut-row li span { text-align:right; font-size:13px; color:var(--quiet); width:37px; }
 .ops-note { margin-top:10px; color:var(--quiet); font-size:12px; }
-.ops-tasks { display:grid; height:calc(100% - 43px); }
+.ops-panel:has(>.ops-tasks) { display:flex; flex-direction:column; }
+.ops-tasks { display:grid; flex:1; }
 .ops-tasks a,.ops-feed a { gap:13px; padding:10px 0; border-top:1px solid #f1f2f7; font-size:15px; font-weight:560; color:#343853; }
 .ops-tasks a:first-child,.ops-feed a:first-child { border-top:0; }
 .ops-tasks b { margin-left:auto; color:#969bb0; font-weight:660; }

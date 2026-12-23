@@ -40,5 +40,5 @@ export function creatorCommission(product: Product): number {
 
 /** 상품이 판매 가능한지 (진열 + 판매중 + 재고) */
 export function isSellable(p: Product): boolean {
-  return p.display_status === "displayed" && p.sell_status === "selling";
+  return p.display_status === "displayed" && p.sell_status === "selling" && p.stock > 0;
 }

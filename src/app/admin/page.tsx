@@ -1,12 +1,12 @@
 import { launchReadiness } from "@/lib/launch-readiness";
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, ChevronRight, Users, Megaphone, Wallet, CreditCard, MessageSquare, ShieldCheck, ArrowUpRight, Settings } from "lucide-react";
+import { CalendarDays, ChevronRight, Users, Megaphone, Wallet, CreditCard, MessageSquare, ShieldCheck, ArrowUpRight, Settings, Clapperboard, Package } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { formatDateKo } from "@/lib/date";
 import { isProMember } from "@/lib/membership";
-import { adminStats } from "@/lib/queries";
+import { adminStats, requestTodoCount } from "@/lib/queries";
 import { formatKRW } from "@/lib/money";
 import { CAMPAIGN_TYPE_LABELS, statusLabel } from "@/lib/labels";
 import { SOCIAL_PLATFORM_LABELS } from "@/lib/schema";
@@ -38,6 +38,8 @@ export default async function AdminDashboard() {
   const tasks = [
     { title:"대행사 광고 승인", count:campaigns.filter(c=>c.status==="admin_review").length, href:"/admin/campaigns?tab=review", Icon:Megaphone },
     { title:"선발 및 작업물 검토", count:db.campaign_participations.filter(p=>p.status==="disputed" || (["applied","video_submitted","deploy_submitted"].includes(p.status) && !activeAgencyOwner(db, campaigns.find(c=>c.id===p.campaign_id)))).length, href:"/admin/campaigns?tab=review", Icon:Megaphone },
+    { title:"제작 의뢰 선정 및 검수", count:requestTodoCount(db), href:"/admin/requests", Icon:Clapperboard },
+    { title:"쇼츠 주문 발송", count:db.product_orders.filter(o=>o.status==="paid" || o.status==="preparing").length, href:"/admin/products/orders", Icon:Package },
     { title:"채널 인증 요청", count:db.social_accounts.filter(a=>a.verified_status==="pending").length, href:"/admin/members#channels", Icon:ShieldCheck },
     { title:"출금 신청 처리", count:payouts.length, href:"/admin/payouts", Icon:Wallet },
     { title:"답변 대기 문의", count:db.support_threads.filter(t=>t.status==="waiting").length+(db.guest_inquiries ?? []).filter(i=>i.status==="waiting").length, href:"/admin/inquiries", Icon:MessageSquare },

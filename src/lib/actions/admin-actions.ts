@@ -13,6 +13,8 @@ import { storage } from "../storage";
 import { anonymizeMember, checkWithdrawal } from "../withdrawal";
 import { calcWithholding, withholdingAtRate } from "../withholding";
 import { isProMember } from "../membership";
+import { verifiedByOther } from "../campaign-eligibility";
+import { WALLET_TX_TYPE_LABELS } from "../labels";
 import type { Category, PrivateFile, Role, UserStatus } from "../schema";
 
 const now = () => new Date().toISOString();
@@ -342,6 +344,7 @@ export async function releaseWalletTxAction(fd: FormData): Promise<void> {
         reward.paid_at = now();
       }
     }
+    notifyUser(db, { recipientId: txn.user_id, title: "출금할 수 있는 수익이 늘었습니다", message: `${WALLET_TX_TYPE_LABELS[txn.type] ?? "수익"} · ${txn.amount.toLocaleString("ko-KR")}원`, link: "/creator/wallet" });
     audit(db, { actorId: admin.id, action: "release_wallet_tx", targetTable: "wallet_transactions", targetId: id });
   });
   revalidatePath("/admin/payouts");
@@ -583,6 +586,8 @@ export async function setSocialVerificationAction(fd: FormData): Promise<void> {
   tx((db) => {
     const account = db.social_accounts.find((s) => s.id === id);
     if (!account) return;
+    // 같은 채널을 여러 회원이 인증받으면 한 채널로 수익을 중복해서 받을 수 있다
+    if (decision === "verify" && verifiedByOther(db, account)) return;
     const before = account.verified_status;
     account.verified_status = decision === "verify" ? "verified" : "unverified";
     account.updated_at = now();

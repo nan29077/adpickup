@@ -13,6 +13,7 @@ export async function markNotificationReadAction(formData: FormData): Promise<vo
     if (item && !item.read_at) item.read_at = new Date().toISOString();
   });
   revalidatePath("/creator/notifications");
+  revalidatePath("/agency/notifications");
   revalidatePath("/admin/notifications");
   revalidatePath("/notifications");
   revalidatePath("/");
@@ -25,6 +26,7 @@ export async function markAllNotificationsReadAction(): Promise<void> {
     for (const item of db.notifications ?? []) if (item.recipient_id === user.id && !item.read_at) item.read_at = readAt;
   });
   revalidatePath("/creator/notifications");
+  revalidatePath("/agency/notifications");
   revalidatePath("/admin/notifications");
   revalidatePath("/notifications");
   revalidatePath("/");
@@ -42,6 +44,7 @@ export async function openNotificationAction(formData: FormData): Promise<void> 
   });
   revalidatePath("/notifications");
   revalidatePath("/creator/notifications");
+  revalidatePath("/agency/notifications");
   revalidatePath("/admin/notifications");
   revalidatePath("/");
   redirect(href);

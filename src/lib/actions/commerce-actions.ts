@@ -21,6 +21,7 @@ import type {
 import type { ActionState } from "@/components/form";
 import { formatDate } from "../date";
 import { displayName } from "../schema";
+import { channelKey, isPostOnPlatform, postKey } from "../post-url";
 import { isHttpUrl, isInternalPath } from "../url";
 import { proOnlyError } from "../membership";
 
@@ -311,8 +312,11 @@ export async function addYoutubeChannelAction(_prev: ActionState, fd: FormData):
   if (!channelName) return { ok: false, message: "채널명을 입력하세요.", fieldErrors: { channel_name: "채널명을 입력하세요." } };
   // http(s) 주소만 허용
   if (!isHttpUrl(channelUrl)) return { ok: false, message: "채널 URL을 확인하세요.", fieldErrors: { channel_url: "https:// 로 시작하는 채널 주소를 입력하세요." } };
+  if (!isPostOnPlatform(channelUrl, "youtube")) return { ok: false, message: "채널 URL을 확인하세요.", fieldErrors: { channel_url: "유튜브 채널 주소를 입력하세요." } };
   if (!Number.isSafeInteger(subs) || subs < 0) return { ok: false, message: "구독자 수를 확인하세요.", fieldErrors: { subscriber_count: "0 이상의 숫자로 입력하세요." } };
-  tx((db) => {
+  const added = tx((db) => {
+    const key = channelKey(channelUrl);
+    if (db.creator_youtube_channels.some((c) => c.creator_id === user.id && isHttpUrl(c.channel_url) && channelKey(c.channel_url) === key)) return false;
     const ch: CreatorYoutubeChannel = {
       id: genId(),
       creator_id: user.id,
@@ -326,7 +330,9 @@ export async function addYoutubeChannelAction(_prev: ActionState, fd: FormData):
       updated_at: now(),
     };
     db.creator_youtube_channels.push(ch);
+    return true;
   });
+  if (!added) return { ok: false, message: "이미 등록한 채널입니다.", fieldErrors: { channel_url: "이미 등록한 채널입니다." } };
   revalidatePath("/creator/social");
   revalidatePath("/creator/shorts-commerce");
   return { ok: true, message: "운영 채널을 등록했습니다." };
@@ -340,7 +346,7 @@ export async function deleteYoutubeChannelAction(fd: FormData): Promise<void> {
       (c) => !(c.id === id && c.creator_id === user.id)
     );
     for (const s of db.creator_shorts_links) {
-      if (s.channel_id === id) s.channel_id = null;
+      if (s.creator_id === user.id && s.channel_id === id) s.channel_id = null;
     }
   });
   revalidatePath("/creator/social");
@@ -366,8 +372,7 @@ export async function saveShortsLinkAction(
   if (!shortsUrl) return { ok: false, message: "쇼츠 링크를 입력하세요." };
   if (!isHttpUrl(shortsUrl)) return { ok: false, message: "쇼츠 링크는 http(s) 주소여야 합니다." };
   // 주소 어딘가에 youtube 글자가 있는지가 아니라 실제 도메인을 확인한다
-  const shortsHost = new URL(shortsUrl).hostname.toLowerCase();
-  if (shortsHost !== "youtu.be" && shortsHost !== "youtube.com" && !shortsHost.endsWith(".youtube.com")) {
+  if (!isPostOnPlatform(shortsUrl, "youtube")) {
     return { ok: false, message: "유튜브 쇼츠 링크 형식이 아닙니다." };
   }
 
@@ -379,23 +384,26 @@ export async function saveShortsLinkAction(
       return { ok: false, message: "본인 운영 채널만 선택할 수 있습니다." };
     }
     // 판매 중인(진열·판매 가능) 상품만 연동
-    const validIds = productIds.filter((id) => db.products.some((p) => p.id === id && isSellable(p)));
+    const own = db.creator_shorts_links.filter((s) => s.creator_id === user.id);
+    const link = own.find((s) => s.id === editId);
+    if (editId && !link) return { ok: false, message: "수정할 쇼츠를 찾을 수 없습니다. 새로고침한 뒤 다시 시도해 주세요." };
+    if (own.some((s) => s !== link && isHttpUrl(s.shorts_url) && postKey(s.shorts_url) === postKey(shortsUrl))) {
+      return { ok: false, message: "이미 등록한 쇼츠입니다. 아래 목록에서 수정해 주세요." };
+    }
+    // 잠시 품절되거나 판매를 멈춘 상품은 화면에서 고를 수 없으므로, 이미 연동돼 있었다면 그대로 둔다
+    const paused = (link?.linked_product_ids ?? []).filter((id) => db.products.some((p) => p.id === id && !isSellable(p)));
+    const validIds = [...new Set([...productIds.filter((id) => db.products.some((p) => p.id === id && isSellable(p))), ...paused])];
     const status = validIds.length > 0 ? "linked" : "draft";
-    if (editId) {
-      const link = db.creator_shorts_links.find(
-        (s) => s.id === editId && s.creator_id === user.id
-      );
-      if (link) {
-        link.shorts_url = shortsUrl;
-        link.title = title;
-        link.content_note = contentNote;
-        link.channel_id = channelId;
-        link.linked_product_ids = validIds;
-        link.status = status;
-        link.updated_at = now();
-      }
+    if (link) {
+      link.shorts_url = shortsUrl;
+      link.title = title;
+      link.content_note = contentNote;
+      link.channel_id = channelId;
+      link.linked_product_ids = validIds;
+      link.status = status;
+      link.updated_at = now();
     } else {
-      const link: CreatorShortsLink = {
+      const created: CreatorShortsLink = {
         id: genId(),
         creator_id: user.id,
         channel_id: channelId,
@@ -407,7 +415,7 @@ export async function saveShortsLinkAction(
         created_at: now(),
         updated_at: now(),
       };
-      db.creator_shorts_links.push(link);
+      db.creator_shorts_links.push(created);
     }
     return null;
   });
@@ -587,6 +595,9 @@ export async function setOrderStatusAction(fd: FormData): Promise<void> {
       const product = db.products.find((p) => p.id === o.product_id);
       if (product) { product.stock += o.quantity; product.updated_at = now(); }
       o.stock_deducted = false;
+    }
+    if (status === "cancelled" && db.profiles.some((p) => p.id === o.creator_id)) {
+      notifyUser(db, { recipientId: o.creator_id, title: "쇼츠 커머스 주문이 취소되었습니다", message: `${o.product_name} · ${o.quantity}개 · 이 주문의 수수료는 적립되지 않습니다.`, link: "/creator/shorts-commerce" });
     }
     if (status === "shipped" && !o.shipped_at) o.shipped_at = now();
     if (status === "delivered") {

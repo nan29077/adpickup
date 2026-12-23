@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useFormActionState } from "@/components/form";
 import { Card, Field, Input, Select, Textarea, Badge, Button, EmptyState } from "@/components/ui";
 import { SubmitButton, FormMessage, initialActionState } from "@/components/form";
@@ -49,14 +49,12 @@ export function ShortsCommercePanel({
     );
   }, [products, search]);
 
-  const prevOk = useRef(false);
+  // 저장할 때마다 입력칸을 비운다 (연달아 저장해도 같은 쇼츠가 다시 등록되지 않게)
   useEffect(() => {
-    if (state.ok && !prevOk.current) {
-      setEditId(""); setShortsUrl(""); setTitle(""); setContentNote("");
-      setChannelId(""); setSelected([]); setShowAll(false); setSearch("");
-    }
-    prevOk.current = state.ok;
-  }, [state.ok]);
+    if (!state.ok) return;
+    setEditId(""); setShortsUrl(""); setTitle(""); setContentNote("");
+    setChannelId(""); setSelected([]); setShowAll(false); setSearch("");
+  }, [state]);
 
   const toggle = (id: string) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -228,10 +226,15 @@ export function ShortsCommercePanel({
                       <Button type="button" size="sm" variant="outline" onClick={() => startEdit(link)}>수정</Button>
                       <form action={deleteShortsLinkAction}>
                         <input type="hidden" name="id" value={link.id} />
-                        <SubmitButton size="sm" variant="danger">삭제</SubmitButton>
+                        <SubmitButton size="sm" variant="danger" confirmMessage="이 쇼츠를 목록에서 삭제할까요? 유튜브 영상은 그대로 남습니다.">삭제</SubmitButton>
                       </form>
                     </div>
                   </div>
+                  {linkedProducts.length < link.linked_product_ids.length && (
+                    <p className="mt-2 text-xs font-semibold text-amber-800">
+                      연동 상품 {link.linked_product_ids.length - linkedProducts.length}개는 품절되었거나 판매가 중지되었습니다.
+                    </p>
+                  )}
                   {linkedProducts.length > 0 && (
                     <div className="mt-3 border-t border-gray-100 pt-3">
                       <div className="mb-2 text-xs font-semibold text-gray-500">

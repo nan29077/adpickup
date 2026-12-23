@@ -2,6 +2,8 @@ import { getDb } from "@/lib/db";
 import { PageHeader, Table, Th, Td, EmptyState } from "@/components/ui";
 import { nameOf } from "@/lib/queries";
 import { requireAdmin } from "@/lib/auth";
+import { formatDateTime } from "@/lib/date";
+import { auditActionLabel, auditTargetLabel } from "@/lib/audit-labels";
 
 export default async function AdminLogsPage() {
   await requireAdmin();
@@ -15,15 +17,15 @@ export default async function AdminLogsPage() {
       ) : (
         <Table>
           <thead>
-            <tr><Th>일시</Th><Th>행위자</Th><Th>액션</Th><Th>대상</Th></tr>
+            <tr><Th>일시</Th><Th>행위자</Th><Th>작업</Th><Th>대상</Th></tr>
           </thead>
           <tbody>
             {logs.map((l) => (
               <tr key={l.id}>
-                <Td className="text-xs text-gray-400">{l.created_at.slice(0, 19).replace("T", " ")}</Td>
+                <Td className="text-xs text-gray-400">{formatDateTime(l.created_at)}</Td>
                 <Td>{l.actor_id ? nameOf(db, l.actor_id) : "시스템"}</Td>
-                <Td className="font-mono text-xs">{l.action}</Td>
-                <Td className="text-gray-500">{l.target_table ?? "-"}</Td>
+                <Td>{auditActionLabel(l.action)}</Td>
+                <Td className="text-gray-500">{auditTargetLabel(l.target_table)}</Td>
               </tr>
             ))}
           </tbody>

@@ -1,10 +1,11 @@
 import { requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { PageHeader, Card, StatCard, LinkButton } from "@/components/ui";
+import { PageHeader, Card, StatCard, LinkButton, Table, Th, Td, Badge } from "@/components/ui";
 import { isSellable, creatorCommission } from "@/lib/commerce";
 import { formatKRW } from "@/lib/money";
 import { ShortsCommercePanel } from "@/components/commerce/shorts-commerce-panel";
-import type { Product } from "@/lib/schema";
+import { ORDER_STATUS_LABELS, type Product } from "@/lib/schema";
+import { formatDate } from "@/lib/date";
 import { ProOnlyNotice } from "@/components/membership/pro-only-notice";
 import { isProMember } from "@/lib/membership";
 
@@ -28,6 +29,9 @@ export default async function CreatorShortsCommercePage() {
   const categories = db.product_categories;
   const channels = db.creator_youtube_channels.filter((c) => c.creator_id === user.id);
   const links = db.creator_shorts_links.filter((s) => s.creator_id === user.id);
+
+  // 구매자 개인정보는 회원에게 보여 주지 않는다
+  const orders = db.product_orders.filter((o) => o.creator_id === user.id).sort((a, b) => b.ordered_at.localeCompare(a.ordered_at));
 
   const linkedCount = links.filter((l) => l.linked_product_ids.length > 0).length;
   const productMap = new Map(products.map((p) => [p.id, p]));
@@ -59,7 +63,7 @@ export default async function CreatorShortsCommercePage() {
           <li>1. 운영용 유튜브 채널을 등록하고 숏폼(쇼츠) 영상을 직접 제작해 업로드합니다.</li>
           <li>2. 업로드한 쇼츠 링크를 입력하면 영상 내용과 어울리는 상품을 추천해 드립니다.</li>
           <li>3. 추천 상품을 선택해 쇼츠에 연동합니다. (상품은 카페24와 연동되어 판매됩니다)</li>
-          <li>4. 시청자가 연동 상품을 구매하면 <b>판매가 × 수수료율</b> 만큼 수익이 적립됩니다.</li>
+          <li>4. 시청자가 연동 상품을 구매하면 <b>판매가 × 수수료율</b> 만큼 수익이 적립됩니다. 수수료는 배송이 완료되면 지갑에 들어옵니다.</li>
         </ol>
       </Card>
 
@@ -72,6 +76,27 @@ export default async function CreatorShortsCommercePage() {
         />
       ) : (
         <ProOnlyNotice feature="쇼츠 커머스" signupFee={db.settings.fees.creator.signup_fee_amount} />
+      )}
+
+      {orders.length > 0 && (
+        <Card>
+          <h2 className="mb-3 text-base font-bold">판매 내역 ({orders.length})</h2>
+          <Table>
+            <thead><tr><Th>주문일</Th><Th>상품</Th><Th>수량</Th><Th>판매액</Th><Th>내 수수료</Th><Th>상태</Th></tr></thead>
+            <tbody>
+              {orders.slice(0, 50).map((o) => (
+                <tr key={o.id}>
+                  <Td>{formatDate(o.ordered_at)}</Td>
+                  <Td className="font-medium text-gray-900">{o.product_name}</Td>
+                  <Td>{o.quantity}</Td>
+                  <Td>{formatKRW(o.amount)}</Td>
+                  <Td>{o.status === "cancelled" ? "-" : <>{formatKRW(o.creator_commission)}{o.status !== "delivered" && <span className="block text-xs text-gray-500">배송 완료 후 적립</span>}</>}</Td>
+                  <Td><Badge tone={o.status === "delivered" ? "green" : o.status === "cancelled" ? "gray" : "purple"}>{ORDER_STATUS_LABELS[o.status]}</Badge></Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </Card>
       )}
     </div>
   );

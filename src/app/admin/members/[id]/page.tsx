@@ -1,3 +1,4 @@
+import { verifiedByOther } from "@/lib/campaign-eligibility";
 import { notFound } from "next/navigation";
 import { formatDate } from "@/lib/date";
 import Link from "next/link";
@@ -310,7 +311,9 @@ export default async function MemberDetailPage({
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone[statusTone(s.verified_status)]}`}>
                       {s.verified_status === "pending" ? "인증 요청" : statusLabel(s.verified_status)}
                     </span>
-                    {s.verified_status !== "verified" ? (
+                    {s.verified_status !== "verified" && verifiedByOther(db, s) ? (
+                      <span className="text-xs font-semibold text-red-600">다른 회원이 이미 인증받은 채널</span>
+                    ) : s.verified_status !== "verified" ? (
                       <form action={setSocialVerificationAction}>
                         <input type="hidden" name="id" value={s.id} />
                         <input type="hidden" name="decision" value="verify" />

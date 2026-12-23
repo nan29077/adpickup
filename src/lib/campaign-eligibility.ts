@@ -1,4 +1,6 @@
-import type { AdCampaign, Database, Profile, SocialPlatform } from "./schema";
+import { channelKey } from "./post-url";
+import type { AdCampaign, Database, Profile, SocialAccount, SocialPlatform } from "./schema";
+import { isHttpUrl } from "./url";
 
 const FOLLOWER_MINIMUM: Record<string, number> = {
   none: 0, "10k": 10_000, "50k": 50_000, "100k": 100_000, "500k": 500_000, "1m": 1_000_000,
@@ -92,4 +94,26 @@ export function deployablePlatforms(db: Database, creatorId: string, campaign: A
       const rb = cb.limit > 0 ? cb.limit - cb.active : Number.MAX_SAFE_INTEGER;
       return rb - ra;
     });
+}
+
+/** 다른 회원이 이미 인증받은 같은 채널. 한 채널로 여러 계정이 수익을 받는 것을 막는다 */
+export function verifiedByOther(db: Database, account: SocialAccount): SocialAccount | undefined {
+  if (!isHttpUrl(account.channel_url)) return undefined;
+  const key = channelKey(account.channel_url);
+  return db.social_accounts.find((s) =>
+    s.creator_id !== account.creator_id && s.platform === account.platform && s.verified_status === "verified" &&
+    isHttpUrl(s.channel_url) && channelKey(s.channel_url) === key);
+}
+
+const FINISHED_STATUSES = new Set(["completed", "cancelled", "application_rejected", "rejected"]);
+
+/** 이 채널로만 진행할 수 있는 배포 참여 수. 0보다 크면 채널을 삭제할 수 없다 */
+export function channelWorkCount(db: Database, account: SocialAccount): number {
+  if (account.verified_status !== "verified") return 0;
+  const spare = db.social_accounts.some((s) =>
+    s.id !== account.id && s.creator_id === account.creator_id && s.platform === account.platform && s.verified_status === "verified");
+  if (spare) return 0;
+  return (db.campaign_participations ?? []).filter((p) =>
+    p.creator_id === account.creator_id && (p.participation_type ?? "deploy") === "deploy" &&
+    p.platform === account.platform && !FINISHED_STATUSES.has(p.status)).length;
 }

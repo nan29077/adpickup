@@ -85,6 +85,7 @@ export default async function AdminProductsPage() {
                     <Badge tone={p.sell_status === "selling" ? "blue" : "gray"}>
                       {PRODUCT_SELL_LABELS[p.sell_status]}
                     </Badge>
+                    {p.stock <= 0 && <Badge tone="red">재고 없음 · 회원 화면에서 숨김</Badge>}
                   </div>
                 </Td>
                 <Td>

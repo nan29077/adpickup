@@ -5,7 +5,7 @@ import { useNow } from "@/lib/use-now";
 import { ModalShell } from "@/components/modal-shell";
 import { useState, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { applyRequestAction } from "@/lib/actions/request-actions";
+import { applyRequestAction, cancelApplicationAction } from "@/lib/actions/request-actions";
 import type { CustomVideoRequest } from "@/lib/schema";
 import { formatKRW } from "@/lib/money";
 import { safeHref } from "@/lib/url";
@@ -122,6 +122,17 @@ export function RequestDetailModal({
       } catch {
         showToast("신청에 실패했습니다. 잠시 후 다시 시도해 주세요.");
       }
+    });
+  }
+
+  function handleCancelApplication() {
+    if (!window.confirm("참여 신청을 취소할까요? 모집 중이면 다시 신청할 수 있습니다.")) return;
+    startTransition(async () => {
+      const res = await cancelApplicationAction(request.id).catch(() => null);
+      showToast(res?.message ?? "취소에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+      if (!res?.ok) return;
+      router.refresh();
+      setTimeout(onClose, 1200);
     });
   }
 
@@ -305,6 +316,9 @@ export function RequestDetailModal({
           {hasApplied && status === "open" && (
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
               참여 신청을 완료했습니다. 작업자로 선정되면 알림으로 알려드립니다.
+              <button type="button" onClick={handleCancelApplication} disabled={isPending} className="mt-1 flex min-h-11 items-center font-semibold text-red-600 disabled:opacity-50">
+                신청 취소
+              </button>
             </div>
           )}
           {canApply && (

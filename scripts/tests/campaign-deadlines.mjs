@@ -9,7 +9,7 @@ import ts from "typescript";
 // 광고 승인, 제출 마감, 검수 기한 코드를 메모리에서 실행한다. 앱의 DB는 열지 않는다.
 const require = createRequire(import.meta.url);
 const loaded = new Map([["db", { getDb() { throw new Error("시험에서는 DB를 열지 않는다"); } }]]);
-function load(name) {
+export function load(name) {
   if (loaded.has(name)) return loaded.get(name);
   const { outputText } = ts.transpileModule(readFileSync("src/lib/" + name + ".ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
@@ -27,7 +27,7 @@ const wf = load("campaign-workflow");
 const today = dl.kstDate(Date.now());
 const day = (n) => dl.addDays(today, n);
 
-function fixture(campaign = {}) {
+export function fixture(campaign = {}) {
   const db = load("seed").createProductionDatabase();
   db.profiles.push(
     { id: "admin", role: "admin", status: "active", name: "관리자" },

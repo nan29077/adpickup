@@ -12,6 +12,7 @@ import { safeHref } from "@/lib/url";
 import { formatDate } from "@/lib/date";
 import { agencyCancelCampaignAction, openDisputeAction, reviewParticipationAction } from "@/lib/actions/campaign-actions";
 import { campaignProgress, consumedCampaignPoints, hasDisputed, hasDownloadedVideo, isCampaignActive, isPastDeadline, participationTypeOf } from "@/lib/campaign-workflow";
+import { isDistributionUnlocked } from "@/lib/distribution";
 import { kstDate, reviewDays, reviewDueMs, submissionDeadlineMs, workDueMs } from "@/lib/deadlines";
 import { CampaignBrief } from "@/components/campaigns/campaign-brief";
 import { AgencyParticipationChat } from "@/components/campaigns/agency-participation-chat";
@@ -54,6 +55,7 @@ export default async function AgencyCampaignDetailPage({ params: paramsP, search
   const submitBy = submissionDeadlineMs(campaign);
   const days = reviewDays(db.settings);
   const messages = db.campaign_direct_messages ?? [];
+  const favorites = (db.campaign_favorites ?? []).filter((x) => x.campaign_id === campaign.id).length;
 
   return (
     <div className="space-y-4">
@@ -82,6 +84,13 @@ export default async function AgencyCampaignDetailPage({ params: paramsP, search
         </div>
       )}
 
+      {active && !isPastDeadline(campaign.end_date) && prog.deployTarget > 0 && !isDistributionUnlocked(db, campaign) && (
+        <div className="rounded-xl bg-[var(--tint)] px-4 py-3 text-sm text-[#55448b]">
+          영상 제작 {prog.videoTarget}건을 모두 승인하면 배포 회원 모집이 시작됩니다.
+          {campaign.end_date && ` 모집 종료일(${formatDate(campaign.end_date)}) 뒤에는 배포 회원을 모집할 수 없고 남은 포인트를 돌려드리니, 그 전에 검수를 마쳐 주세요.`}
+        </div>
+      )}
+
       <Card>
         <h2 className="mb-3 font-bold">광고 정보</h2>
         <dl className="agency-facts">
@@ -90,6 +99,7 @@ export default async function AgencyCampaignDetailPage({ params: paramsP, search
           {active && <div><dt>현재까지 집행</dt><dd>{formatPoint(consumed)}</dd></div>}
           {prog.deployTarget > 0 && <div><dt>배포 완료</dt><dd>{prog.completedDeploys} / {prog.deployTarget}건</dd></div>}
           {prog.videoTarget > 0 && <div><dt>영상 제작 완료</dt><dd>{prog.completedVideos} / {prog.videoTarget}건</dd></div>}
+          <div><dt>찜한 회원</dt><dd>{favorites}명</dd></div>
           <div><dt>채널</dt><dd>{campaign.platforms.map((p) => PLATFORM_LABELS[p]).join(", ") || "-"}</dd></div>
           <div><dt>모집 기간</dt><dd>{campaign.start_date ? formatDate(campaign.start_date) : "승인 즉시"} ~ {campaign.end_date ? formatDate(campaign.end_date) : "-"}</dd></div>
           {submitBy !== null && <div><dt>제출 마감일</dt><dd>{formatDate(kstDate(submitBy))}</dd></div>}

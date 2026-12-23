@@ -92,6 +92,7 @@ function statusLabel(status: CampaignParticipation["status"]): string {
     deploy_rejected: "게시물 수정 요청",
     revision_requested: "수정 요청",
     disputed: "분쟁 처리 중",
+    application_rejected: "미선발",
     cancelled: "참여 취소",
     completed: "완료",
   };
@@ -110,6 +111,7 @@ function statusGuidance(status: CampaignParticipation["status"]): string {
     case "deploy_rejected": return "수정할 내용을 확인하고 기한 안에 다시 제출해 주세요";
     case "revision_requested": return "수정 요청 내용을 확인하고 다시 제출해주세요";
     case "disputed": return "관리자가 분쟁 내용을 검토 중입니다";
+    case "application_rejected": return "이번 캠페인에는 선발되지 않았습니다";
     case "cancelled": return "취소된 참여입니다";
     case "completed": return "완료! 수익이 지갑에 적립되었습니다";
     default: return "";
@@ -358,6 +360,20 @@ export function CreatorCampaignsUI({
     return true;
   });
 
+  // 찜했지만 지금은 신청할 수 없는 캠페인. 목록에서 말없이 사라지지 않게 이유와 함께 보여 준다
+  const waitingFavorites = tab !== "favorites" || work !== "전체" ? [] : campaigns
+    .filter((c) => favorites.has(c.id) && !availableEntries.some((entry) => entry.campaign.id === c.id))
+    .map((campaign) => ({ campaign, reason: favoriteState(campaign.id) }));
+
+  function favoriteState(campaignId: string): string {
+    const info = distributionInfo[campaignId];
+    const mine = participations.find((p) => p.campaign_id === campaignId && blocksReapply(p));
+    if (mine) return ["application_rejected", "cancelled", "completed"].includes(mine.status) ? statusLabel(mine.status) : "참여 중";
+    if (info?.expired) return "모집 마감";
+    if (info?.pool && !info.unlocked) return "영상 제작 중 · 배포 모집이 열리면 알려드려요";
+    return "모집 인원 마감";
+  }
+
   // ─── 현재 선택된 캠페인 / 참여 ──────────────────────────────────────────
 
   const selectedCampaign = selectedEntry ? campaigns.find((c) => c.id === selectedEntry.campaignId) ?? null : null;
@@ -512,6 +528,29 @@ export function CreatorCampaignsUI({
             </Button>
           )}
         </div>
+      </article>
+    );
+  }
+
+  function renderWaitingFavorite({ campaign: c, reason }: { campaign: CreatorCampaign; reason: string }) {
+    return (
+      <article className="creator-campaign" key={`saved-${c.id}`}>
+        <div className="creator-campaign-copy">
+          <Image src={c.cover} width={96} height={116} unoptimized alt="" />
+          <div>
+            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">신청 불가</span>
+            <h3>{c.title}</h3>
+            <p>{c.description}</p>
+          </div>
+          <button type="button" className="creator-save" aria-label="찜 해제" aria-pressed onClick={() => void toggleFavorite(c.id)}>
+            <Heart size={20} fill="currentColor" />
+          </button>
+        </div>
+        <div className="creator-campaign-info">
+          <span>{CAMPAIGN_TYPE_LABELS[c.campaign_type]}</span>
+          {c.end_date && <span>모집 ~{formatDate(c.end_date)}</span>}
+        </div>
+        <p className="mt-auto text-sm font-semibold text-gray-600">{reason}</p>
       </article>
     );
   }
@@ -996,7 +1035,7 @@ export function CreatorCampaignsUI({
               </div>
             )}
 
-            {canJoin && !participation && !distributionInfo[c.id]?.expired && ["recruiting", "published", "in_progress", "active"].includes(c.status) && (distributionInfo[c.id]?.opensOn ? (
+            {canJoin && (!participation || !blocksReapply(participation)) && !distributionInfo[c.id]?.expired && ["recruiting", "published", "in_progress", "active"].includes(c.status) && (distributionInfo[c.id]?.opensOn ? (
               <p className="rounded-xl bg-violet-50 py-3 text-center text-sm font-semibold text-violet-800">{distributionInfo[c.id].opensOn}부터 신청할 수 있습니다.</p>
             ) : (
               <button
@@ -1073,7 +1112,7 @@ export function CreatorCampaignsUI({
 
       {/* 탭 콘텐츠 */}
       {tab !== "my" ? (
-        visibleEntries.length === 0 ? (
+        visibleEntries.length + waitingFavorites.length === 0 ? (
           <EmptyState
             title={tab === "favorites" ? "찜한 캠페인이 없어요" : "참여 가능한 캠페인이 없어요"}
             description={work !== "전체" ? "다른 캠페인도 살펴보세요." : tab === "favorites" ? "모집 중인 캠페인의 하트를 누르면 여기에 표시돼요." : "새 캠페인이 열리면 알림으로 알려드려요."}
@@ -1089,6 +1128,7 @@ export function CreatorCampaignsUI({
         ) : (
           <div className="creator-campaign-grid">
             {visibleEntries.map(renderAvailableCampaign)}
+            {waitingFavorites.map(renderWaitingFavorite)}
           </div>
         )
       ) : (

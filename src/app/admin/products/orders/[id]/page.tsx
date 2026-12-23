@@ -113,7 +113,7 @@ export default async function OrderDetailPage({ params: paramsP }: { params: Pro
               </div>
               <div>
                 <label htmlFor="tracking-no" className="mb-1 block text-sm font-medium text-gray-700">운송장 번호</label>
-                <Input id="tracking-no" name="tracking_no" inputMode="numeric" placeholder="숫자만 입력" className="w-48" />
+                <Input id="tracking-no" name="tracking_no" required inputMode="numeric" placeholder="숫자만 입력" className="w-48" />
               </div>
               <SubmitButton>발송 처리</SubmitButton>
             </form>

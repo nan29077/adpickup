@@ -15,11 +15,12 @@ export async function POST(_: Request, ctx: { params: Promise<{ id: string }> })
 
   const result = tx<{ status: number; body: unknown }>((db) => {
     const campaign = db.ad_campaigns.find((item) => item.id === params.id);
-    if (!campaign || !canCreatorViewCampaign(db, user.id, campaign)) {
-      return { status: 404, body: { error: "캠페인을 찾을 수 없습니다." } };
-    }
     if (!db.campaign_favorites) db.campaign_favorites = [];
     const index = db.campaign_favorites.findIndex((item) => item.campaign_id === params.id && item.creator_id === user.id);
+    // 취소된 캠페인도 찜 해제는 할 수 있어야 한다
+    if (index < 0 && (!campaign || !canCreatorViewCampaign(db, user.id, campaign))) {
+      return { status: 404, body: { error: "캠페인을 찾을 수 없습니다." } };
+    }
     const favorite = index < 0;
     if (favorite) {
       db.campaign_favorites.push({ id: genId(), campaign_id: params.id, creator_id: user.id, created_at: new Date().toISOString() });

@@ -412,14 +412,11 @@ export default async function AdminCampaignsPage({
                 );
               })()}
 
-              <div className="mt-4 border-t border-gray-100 pt-4">
-                <AdminCampaignComments
-                  campaignId={c.id}
-                  initialComments={initialComments}
-                  authorId={user.id}
-                  authorName={user.name}
-                />
-              </div>
+              {initialComments.length > 0 && (
+                <div className="mt-4 border-t border-gray-100 pt-4">
+                  <AdminCampaignComments comments={initialComments} />
+                </div>
+              )}
             </Card>
           );
         })

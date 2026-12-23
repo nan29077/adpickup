@@ -35,12 +35,12 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
       .map((p) => p.campaign_id)
   );
 
-  // 노출할 캠페인 (recruiting/published/in_progress/submitted, 완료는 내가 참여한 것만)
+  // 노출할 캠페인 (recruiting/published/in_progress/submitted, 완료·취소는 내가 참여한 것만)
   // 클라이언트로 내려보내기 전에 관리자 메모·첨부 원본 등을 제거한다
   const campaigns = db.ad_campaigns
     .filter((c) =>
       ["recruiting", "published", "in_progress", "submitted"].includes(c.status) ||
-      (c.status === "completed" && myParticipations.some((p) => p.campaign_id === c.id))
+      (["completed", "cancelled", "refunded"].includes(c.status) && myParticipations.some((p) => p.campaign_id === c.id))
     )
     .map((c) => {
       const confirmed = confirmedIds.has(c.id);
@@ -165,7 +165,7 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
       )}
       <CreatorCampaignsUI
         key={`${tab}-${work}`}
-        initialTab={tab === "my" ? "my" : "available"}
+        initialTab={tab === "my" || tab === "favorites" ? tab : "available"}
         campaigns={campaigns.map((c) => ({
           ...c,
           cover: campaignCover(c.cover_key, (c.video_production_count ?? 0) > 0),
