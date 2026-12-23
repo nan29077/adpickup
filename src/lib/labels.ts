@@ -130,7 +130,7 @@ export const CAMPAIGN_TYPE_LABELS: Record<string, string> = {
   create_and_distribute: "영상 제작 + 배포",
   blog_post: "블로그 배포",
   instagram_post: "Instagram 피드 배포",
-  distribute_own_video: "자체 영상 배포",
+  distribute_own_video: "숏폼 배포",
   distribute_existing_video: "기존 영상 기반 배포",
   create_only: "단순 영상 제작",
 };

@@ -32,7 +32,7 @@ import type {
 } from "./schema";
 import { PLATFORM_LABELS, displayName } from "./schema";
 import { proOnlyError } from "./membership";
-import { isPostOnPlatform, postKey } from "./post-url";
+import { isPostOnPlatform, isPostUrl, postKey } from "./post-url";
 import { isHttpUrl } from "./url";
 
 const now = () => new Date().toISOString();
@@ -290,6 +290,7 @@ export function joinParticipation(
   participation.updated_at = now();
   participation.rejection_reason = undefined;
   participation.dispute_previous_status = undefined;
+  participation.dispute_previous_reason = undefined;
   participation.cancelled_by = undefined;
   participation.work_due_at = null;
   if (isDeployPool) ensureWorkTime(campaign, participation, reworkDays(db.settings));
@@ -393,6 +394,9 @@ export function submitParticipationWork(
     const targets = participation.platform ? [participation.platform] : campaign.platforms;
     if (targets.length > 0 && !targets.some((platform) => isPostOnPlatform(url, platform))) {
       return fail(400, `${targets.map((platform) => PLATFORM_LABELS[platform] ?? platform).join(", ")}에 올린 게시물의 주소를 입력해 주세요.`);
+    }
+    if (targets.length > 0 && !targets.some((platform) => isPostUrl(url, platform))) {
+      return fail(400, "채널 주소가 아니라 이 캠페인을 위해 올린 개별 게시물의 주소를 입력해 주세요.");
     }
     // 게시물 하나로 수익을 두 번 받지 못하게 한다
     const key = postKey(url);
@@ -631,6 +635,7 @@ export function openDispute(
   }
 
   participation.dispute_previous_status = participation.status;
+  participation.dispute_previous_reason = participation.rejection_reason;
   participation.status = "disputed";
   participation.rejection_reason = `분쟁 신청: ${text}`;
   participation.updated_at = now();
@@ -688,18 +693,22 @@ export function resolveDispute(
     } else markVideoDistributed(db, participation.id);
     payParticipationReward(db, campaign, participation, "분쟁 조정 ");
   }
-  participation.rejection_reason = memo?.trim() || undefined;
+  // 수정 요청 상태로 돌아가면 회원이 무엇을 고쳐야 하는지 원래 사유가 남아 있어야 한다
+  const note = memo?.trim().slice(0, 500) ?? "";
+  const reasons = [decision === "restore" ? participation.dispute_previous_reason : "", note && `운영팀 조정: ${note}`];
+  participation.rejection_reason = reasons.filter(Boolean).join(" · ") || undefined;
   participation.dispute_previous_status = undefined;
+  participation.dispute_previous_reason = undefined;
   participation.updated_at = now();
 
   const label = decision === "restore" ? "이전 상태로 복원" : decision === "complete" ? "완료·정산" : "참여 취소";
   notifyUser(db, {
     recipientId: participation.creator_id,
     title: "캠페인 분쟁 처리가 완료되었습니다",
-    message: `${campaign.title} · ${label}`,
+    message: `${campaign.title} · ${label}${note ? ` · ${note}` : ""}`,
     link: "/creator/campaigns",
   });
-  notifyCampaignOwner(db, campaign, { title: "광고 분쟁 처리가 완료되었습니다", message: `${campaign.title} · ${label}` });
+  notifyCampaignOwner(db, campaign, { title: "광고 분쟁 처리가 완료되었습니다", message: `${campaign.title} · ${label}${note ? ` · ${note}` : ""}` });
   audit(db, { actorId: admin.id, action: `resolve_participation_dispute_${decision}`, targetTable: "campaign_participations", targetId: participation.id, after: { memo } });
   if (participation.status === "completed") maybeAutoCompleteCampaign(db, campaign, admin.id);
   return { ok: true, status: 200, body: participation, message: "분쟁 처리가 완료되었습니다." };

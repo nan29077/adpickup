@@ -693,7 +693,7 @@ export async function resolveParticipationDisputeAction(fd: FormData): Promise<v
   const result = tx((db) => {
     const participation = (db.campaign_participations ?? []).find((item) => item.id === participationId);
     if (!participation) return { ok: false as const, status: 404, error: "처리할 분쟁을 찾을 수 없습니다." };
-    return resolveDispute(db, admin, participation, decision);
+    return resolveDispute(db, admin, participation, decision, String(fd.get("memo") || ""));
   });
   revalidatePath("/admin/campaigns");
   redirect(`/admin/campaigns?${noticeQuery(result)}`);

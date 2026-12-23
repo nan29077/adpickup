@@ -20,6 +20,9 @@ import { kstDate, submissionDeadlineMs, workDueMs } from "@/lib/deadlines";
 import { ProOnlyNotice } from "@/components/membership/pro-only-notice";
 import { isProMember } from "@/lib/membership";
 import { blocksReapply, cancelledByReviewer } from "@/lib/participation-rules";
+import { participationCapacity, platformTargets } from "@/lib/campaign-eligibility";
+import { deployOptions } from "@/lib/deploy-options";
+import { isDistributionUnlocked } from "@/lib/distribution";
 
 // 서버 액션 결과(성공/실패 메시지)를 화면 상단에 보여주기 위해 쿼리로 전달한다.
 async function joinParticipationAction(fd: FormData): Promise<void> {
@@ -82,6 +85,14 @@ export default async function CreatorCampaignDetailPage({
   // 모집이 끝나면 신청 버튼을 숨기고, 제출은 회원별 기한까지 받는다
   const closed = isPastDeadline(campaign.end_date);
   const submitBy = submissionDeadlineMs(campaign);
+  // 서버가 받지 않는 신청은 버튼 대신 이유를 보여 준다
+  const options = deployOptions(db, user.id, campaign);
+  const hasChannel = db.social_accounts.some((a) => a.creator_id === user.id && a.verified_status === "verified" && campaign.platforms.includes(a.platform));
+  const deployBlock = !isDistributionUnlocked(db, campaign) ? "영상 제작이 모두 승인되면 배포 회원을 모집합니다. 찜해 두면 알려드려요."
+    : participationCapacity(db, campaign, "deploy").full || (hasChannel && campaign.platforms.length > 0 && options.length === 0) ? "배포 모집 인원이 모두 찼습니다."
+    : null;
+  const videoBlock = participationCapacity(db, campaign, "video_production").full ? "영상 제작 모집 인원이 모두 찼습니다." : null;
+  const canApply = (p: CampaignParticipation | undefined) => pro && !opensOn && !closed && (!p || !blocksReapply(p));
   const workOver = (p: CampaignParticipation) => {
     const due = workDueMs(campaign, p);
     return due !== null && isPastDeadline(new Date(due).toISOString());
@@ -127,12 +138,11 @@ export default async function CreatorCampaignDetailPage({
           </div>
           <div className="flex w-full items-center gap-2 rounded-xl bg-violet-50 px-3 py-2 sm:block sm:w-auto sm:text-right">
             <div className="text-xs text-gray-400">예상 보상</div>
-            <div className="text-lg font-bold text-brand-purple">
-              {formatKRW(
-                (campaign.video_production_count ?? 0) > 0 && campaign.distribution_count === 0
-                  ? creatorVideoPayout(db, campaign.video_duration_tier, campaign)
-                  : creatorDeployPayout(db, campaign.platforms, campaign)
-              )}
+            <div className="font-bold text-brand-purple">
+              {(campaign.video_production_count ?? 0) > 0 && <p>영상 제작 {formatKRW(creatorVideoPayout(db, campaign.video_duration_tier, campaign))}</p>}
+              {campaign.distribution_count > 0 && <p>배포 {formatKRW(myDeployPt?.platform && platformTargets(campaign)
+                ? creatorDeployPayout(db, [myDeployPt.platform], campaign)
+                : creatorDeployPayout(db, campaign.platforms, campaign))}</p>}
             </div>
             <div className="text-xs text-gray-400">/ 건</div>
           </div>
@@ -237,13 +247,18 @@ export default async function CreatorCampaignDetailPage({
 
             {campaign.distribution_count > 0 && (
               <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="text-sm font-semibold text-blue-800">배포 참여</div>
                     <div className="text-xs text-blue-600 mt-0.5">배포 건수: {campaign.distribution_count}건</div>
                   </div>
-                  {pro && !opensOn && !closed && (!myDeployPt || !blocksReapply(myDeployPt)) && (
-                    <form action={joinParticipationAction}>
+                  {canApply(myDeployPt) && !deployBlock && (
+                    <form action={joinParticipationAction} className="flex flex-wrap items-center gap-2">
+                      {options.length > 1 && (
+                        <select name="platform" aria-label="배포할 채널" className="min-h-11 rounded-xl border border-blue-200 bg-white px-3 text-sm">
+                          {options.map((o) => <option key={o.platform} value={o.platform}>{PLATFORM_LABELS[o.platform]} · {formatKRW(o.reward)}</option>)}
+                        </select>
+                      )}
                       <input type="hidden" name="campaign_id" value={campaign.id} />
                       <input type="hidden" name="participation_type" value="deploy" />
                       <SubmitButton size="sm">배포 참여 신청</SubmitButton>
@@ -252,6 +267,7 @@ export default async function CreatorCampaignDetailPage({
                   {myDeployPt && <StatusBadge status={myDeployPt.status} />}
                 </div>
 
+                {canApply(myDeployPt) && deployBlock && <p className="mt-2 text-sm text-blue-800">{deployBlock}</p>}
                 {myDeployPt && (
                   <div className="mt-2 text-xs text-blue-700">
                     {myDeployPt.status === "applied" && "참여 신청 완료. 운영자의 선발 승인을 기다리세요."}
@@ -305,7 +321,7 @@ export default async function CreatorCampaignDetailPage({
                     <div className="text-sm font-semibold text-purple-800">영상제작 참여</div>
                     <div className="text-xs text-purple-600 mt-0.5">영상제작 건수: {campaign.video_production_count}건</div>
                   </div>
-                  {pro && !opensOn && !closed && (!myVideoPt || !blocksReapply(myVideoPt)) && (
+                  {canApply(myVideoPt) && !videoBlock && (
                     <form action={joinParticipationAction}>
                       <input type="hidden" name="campaign_id" value={campaign.id} />
                       <input type="hidden" name="participation_type" value="video_production" />
@@ -315,6 +331,7 @@ export default async function CreatorCampaignDetailPage({
                   {myVideoPt && <StatusBadge status={myVideoPt.status} />}
                 </div>
 
+                {canApply(myVideoPt) && videoBlock && <p className="mt-2 text-sm text-purple-800">{videoBlock}</p>}
                 {myVideoPt && (
                   <div className="mt-2 text-xs text-purple-700">
                     {myVideoPt.status === "applied" && "참여 신청 완료. 운영자의 선발 승인을 기다리세요."}

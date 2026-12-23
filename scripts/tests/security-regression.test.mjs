@@ -499,7 +499,10 @@ test("new DBs pay mentor referral rewards by default and admins can create misse
 
 test("campaign end date is required on the form and the server", () => {
   assert.match(read("src/lib/actions/campaign-actions.ts"), /if \(!d\.end_date\) \{\s*return \{ ok: false, message: "모집 종료일을 선택하세요\."/);
-  assert.match(read("src/components/forms/new-campaign-form.tsx"), /!endDate \|\|/);
+  const form = read("src/components/forms/new-campaign-form.tsx");
+  assert.match(form, /const dateProblem = !endDate\s*\? "모집 종료일을 선택해 주세요\."/);
+  assert.match(form, /const stepProblem =[\s\S]{0,200}?dateProblem/);
+  assert.match(form, /nextDisabled=\{stepProblem !== null\}/);
 });
 
 test("settlement uses the advertiser price snapshot captured at creation", () => {

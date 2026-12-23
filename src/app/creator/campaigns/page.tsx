@@ -1,11 +1,12 @@
 import { formatDate } from "@/lib/date";
 import { requireRole } from "@/lib/auth";
 import { deployablePlatforms, platformTargets } from "@/lib/campaign-eligibility";
+import { deployOptions } from "@/lib/deploy-options";
 import { getDb } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { CreatorCampaignsUI } from "@/components/campaigns/creator-campaigns-ui";
 import { creatorDeployPayout, creatorVideoPayout } from "@/lib/queries";
-import { displayName } from "@/lib/schema";
+import { displayName, type SocialPlatform } from "@/lib/schema";
 import { hasVideoPool, isDistributionUnlocked, poolStats, campaignPoolVideos } from "@/lib/distribution";
 import { participationCapacity } from "@/lib/campaign-eligibility";
 import { campaignAcceptsType, hasDisputed, isPastDeadline, isBeforeStart } from "@/lib/campaign-workflow";
@@ -102,6 +103,8 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
       expired: boolean;
       opensOn: string | null;
       submitBy: string | null;
+      /** 인증한 채널이 여럿이면 회원이 배포할 채널을 고른다 */
+      deployOptions: { platform: SocialPlatform; reward: number }[];
     }
   > = {};
   const workDue: Record<string, { date: string; over: boolean }> = {};
@@ -131,6 +134,7 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
       expired: isPastDeadline(c.end_date),
       opensOn: isBeforeStart(c.start_date) ? formatDate(c.start_date!) : null,
       submitBy: dueLabel(submissionDeadlineMs(c)),
+      deployOptions: deployOptions(db, user.id, c),
     };
   }
   // 내 배포 참여에 분배된 영상 (participation_id -> 영상 정보)

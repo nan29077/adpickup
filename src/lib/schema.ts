@@ -721,6 +721,8 @@ export interface CampaignParticipation {
   video_file_type?: string | null;
   rejection_reason?: string;
   dispute_previous_status?: CampaignParticipationStatus;
+  /** 분쟁 전에 적혀 있던 수정 요청 사유. 이전 상태로 복원할 때 되돌린다 */
+  dispute_previous_reason?: string;
   /** 분쟁을 이미 신청한 회원 역할 — 크리에이터·광고주 각각 참여당 1회 (반복 분쟁으로 정산을 무기한 막는 것 방지) */
   disputed_by?: Array<"creator" | "advertiser">;
   /** 취소 주체 — creator(본인 취소)만 재신청 가능. reviewer(광고주·관리자 선발 취소)·admin(분쟁 취소)·system(캠페인 종료)은 재신청 불가 */

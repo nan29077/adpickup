@@ -5,7 +5,7 @@ import { SubmitButton } from "@/components/form";
 import { formatKRW, formatPoint } from "@/lib/money";
 import { creatorDeployPayout, creatorVideoPayout, nameOf } from "@/lib/queries";
 import { PLATFORM_LABELS } from "@/lib/schema";
-import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
+import { CAMPAIGN_TYPE_LABELS, statusLabel } from "@/lib/labels";
 import {
   reviewCampaignAction,
   reviewCampaignProofAction,
@@ -32,6 +32,11 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: "closed", label: "종료" },
   { key: "all", label: "전체" },
 ];
+const DISPUTE_DECISIONS = [
+  { decision: "restore", label: "이전 상태 복원", confirm: "분쟁 전 상태로 되돌릴까요?\n제출과 검수를 이어서 진행합니다." },
+  { decision: "complete", label: "완료·정산", confirm: "작업을 완료로 처리할까요?\n회원에게 수익이 지급되며 되돌릴 수 없습니다." },
+  { decision: "cancel", label: "참여 취소", confirm: "이 참여를 취소할까요?\n회원은 수익을 받지 못하고 다시 신청할 수 없습니다." },
+] as const;
 const CLOSED = ["completed", "rejected", "cancelled", "refunded"];
 
 /** 회원이 보냈고 아직 관리자가 읽지 않은 1:1 메시지 수 */
@@ -296,11 +301,22 @@ export default async function AdminCampaignsPage({
                             </form>
                           )}
                           {pt.status === "disputed" && (
-                            <div className="flex flex-wrap gap-2">
-                              {(["restore", "complete", "cancel"] as const).map((decision) => <form action={resolveParticipationDisputeAction} key={decision}>
-                                <input type="hidden" name="participation_id" value={pt.id}/><input type="hidden" name="decision" value={decision}/>
-                                <SubmitButton size="sm" variant={decision === "complete" ? undefined : "outline"}>{decision === "restore" ? "이전 상태 복원" : decision === "complete" ? "완료·정산" : "취소"}</SubmitButton>
-                              </form>)}
+                            <div className="w-full space-y-2 rounded-lg border border-red-200 bg-white p-3">
+                              <p className="whitespace-pre-wrap text-red-700 [overflow-wrap:anywhere]">{pt.rejection_reason ?? "분쟁 사유가 없습니다."}</p>
+                              <p className="text-xs text-gray-500">
+                                분쟁 전 상태: {statusLabel(pt.dispute_previous_status ?? "accepted")}
+                                {pt.dispute_previous_reason && ` · 수정 요청 사유: ${pt.dispute_previous_reason}`}
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                {DISPUTE_DECISIONS.map(({ decision, label, confirm }) => (
+                                  <form action={resolveParticipationDisputeAction} key={decision} className="flex flex-wrap gap-2">
+                                    <input type="hidden" name="participation_id" value={pt.id} />
+                                    <input type="hidden" name="decision" value={decision} />
+                                    <input type="text" name="memo" maxLength={500} aria-label={`${label} 안내`} placeholder="회원과 대행사에 전할 내용 (선택)" />
+                                    <SubmitButton size="sm" variant={decision === "complete" ? undefined : "outline"} confirmMessage={confirm}>{label}</SubmitButton>
+                                  </form>
+                                ))}
+                              </div>
                             </div>
                           )}
                         </div>

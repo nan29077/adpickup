@@ -6,7 +6,7 @@ import { Button, EmptyState, LinkButton } from "@/components/ui";
 import { ModalShell } from "@/components/modal-shell";
 import { blocksReapply } from "@/lib/participation-rules";
 import { useState, useTransition } from "react";
-import type { AdCampaign, CampaignParticipation, CampaignDirectMessage, CampaignSubmission } from "@/lib/schema";
+import type { AdCampaign, CampaignParticipation, CampaignDirectMessage, CampaignSubmission, SocialPlatform } from "@/lib/schema";
 import { formatKRW } from "@/lib/money";
 import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
 import { PLATFORM_LABELS } from "@/lib/schema";
@@ -40,7 +40,7 @@ interface Props {
   /** 캠페인별 건당 예상 수익 (정책설정의 크리에이터 지급액 기준) */
   expectedRewards?: Record<string, { deploy: number; video: number }>;
   /** 캠페인별 배포 영상 풀 정보 (순차 게이트 + 분배/소진) */
-  distributionInfo?: Record<string, { pool: boolean; unlocked: boolean; remaining: number; total: number; deployFull?: boolean; videoFull?: boolean; capacity?: Record<ParticipationType, { limit: number; active: number }>; expired?: boolean; opensOn?: string | null; submitBy?: string | null }>;
+  distributionInfo?: Record<string, { pool: boolean; unlocked: boolean; remaining: number; total: number; deployFull?: boolean; videoFull?: boolean; capacity?: Record<ParticipationType, { limit: number; active: number }>; expired?: boolean; opensOn?: string | null; submitBy?: string | null; deployOptions?: { platform: SocialPlatform; reward: number }[] }>;
   /** 내 참여별 제출 기한 (늦게 선발됐거나 수정 요청을 받으면 캠페인 마감일보다 늦을 수 있다) */
   workDue?: Record<string, { date: string; over: boolean }>;
   /** 내 배포 참여에 분배된 영상 (participation_id -> 영상) */
@@ -245,8 +245,19 @@ export function CreatorCampaignsUI({
   favoriteCampaignIds = [],
   canJoin = true,
 }: Props) {
+  const [channels, setChannels] = useState<Record<string, string>>({});
+  /** 신청할 때 쓸 채널. 고른 채널이 없거나 마감됐으면 첫 번째 채널 */
+  const chosenChannel = (campaignId: string): string | undefined => {
+    const options = distributionInfo[campaignId]?.deployOptions ?? [];
+    return (options.find((o) => o.platform === channels[campaignId]) ?? options[0])?.platform;
+  };
   // 건당 예상 수익 (정책설정 크리에이터 지급액). 미설정 캠페인은 0 표시.
   const rewardFor = (campaignId: string, ptype: ParticipationType): number => {
+    const joined = participations.find((p) => p.campaign_id === campaignId && (p.participation_type ?? "deploy") === "deploy" && blocksReapply(p));
+    if (ptype === "deploy" && !joined) {
+      const option = distributionInfo[campaignId]?.deployOptions?.find((o) => o.platform === chosenChannel(campaignId));
+      if (option) return option.reward;
+    }
     const r = expectedRewards[campaignId];
     if (!r) return 0;
     return ptype === "video_production" ? r.video : r.deploy;
@@ -393,7 +404,7 @@ export function CreatorCampaignsUI({
       const res = await fetch(`/api/creator/campaigns/${campaignId}/join`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ creator_id: userId, participation_type: participationType }),
+        body: JSON.stringify({ participation_type: participationType, platform: participationType === "deploy" ? chosenChannel(campaignId) : undefined }),
       });
       if (res.ok) {
         const p = await res.json();
@@ -469,6 +480,24 @@ export function CreatorCampaignsUI({
     });
   }
 
+  /** 인증한 채널이 둘 이상이면 배포할 채널을 고르게 한다 */
+  function renderChannelChoice(campaignId: string) {
+    const options = distributionInfo[campaignId]?.deployOptions ?? [];
+    if (options.length < 2) return null;
+    return (
+      <label className="mt-3 flex min-h-11 items-center justify-between gap-3 text-sm text-gray-600">
+        배포할 채널
+        <select
+          value={chosenChannel(campaignId)}
+          onChange={(e) => setChannels((prev) => ({ ...prev, [campaignId]: e.target.value }))}
+          className="min-h-11 rounded-xl border border-gray-300 bg-white px-3 text-sm"
+        >
+          {options.map((o) => <option key={o.platform} value={o.platform}>{PLATFORM_LABELS[o.platform]} · {formatKRW(o.reward)}</option>)}
+        </select>
+      </label>
+    );
+  }
+
   // ─── 캠페인 카드 (available 탭) ──────────────────────────────────────────
 
   function renderAvailableCampaign({ campaign: c, participationType }: AvailableEntry) {
@@ -518,6 +547,7 @@ export function CreatorCampaignsUI({
             <progress max={Math.max(limit, 1)} value={currentCount} aria-label="참여 인원" />
           </div>
         )}
+        {participationType === "deploy" && canJoin && !isFull && !opensOn && renderChannelChoice(c.id)}
         <div className="creator-campaign-bottom">
           <div>건당 예상 수익<strong>{formatKRW(rewardFor(c.id, participationType))}</strong></div>
           {isFull || opensOn || !canJoin ? (
@@ -912,7 +942,10 @@ export function CreatorCampaignsUI({
                 fetch(`/api/creator/campaigns/${c.id}/download`, {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ creator_id: userId, participation_id: participation.id }),
+                  body: JSON.stringify({ participation_id: participation.id }),
+                }).then((res) => {
+                  if (!res.ok || !assigned || assigned.status !== "assigned") return;
+                  setAssignedVideos((prev) => ({ ...prev, [participation.id]: { ...assigned, status: "downloaded" } }));
                 }).catch(() => {});
               };
               return (
@@ -944,7 +977,8 @@ export function CreatorCampaignsUI({
                     type="button"
                     onClick={() => {
                       if (typeof navigator !== "undefined" && navigator.clipboard) {
-                        navigator.clipboard.writeText(videoSrc || "");
+                        navigator.clipboard.writeText(new URL(videoSrc, window.location.origin).href);
+                        markDownloaded();
                         showToast("영상 링크를 복사했습니다");
                       }
                     }}
@@ -954,7 +988,7 @@ export function CreatorCampaignsUI({
                   </button>
                 </div>
                 <p className="text-xs text-violet-700">
-                  이 영상은 회원님에게 배타적으로 분배된 영상입니다. 다운로드해 본인 SNS 채널에 업로드한 뒤, 아래에 게시물 링크를 제출하면 배포 수익이 지급됩니다.
+                  회원님에게 배정된 영상입니다. 다운로드해 본인 SNS 채널에 업로드한 뒤, 아래에 게시물 링크를 제출하면 배포 수익이 지급됩니다.
                 </p>
               </div>
               );
@@ -1038,13 +1072,16 @@ export function CreatorCampaignsUI({
             {canJoin && (!participation || !blocksReapply(participation)) && !distributionInfo[c.id]?.expired && ["recruiting", "published", "in_progress", "active"].includes(c.status) && (distributionInfo[c.id]?.opensOn ? (
               <p className="rounded-xl bg-violet-50 py-3 text-center text-sm font-semibold text-violet-800">{distributionInfo[c.id].opensOn}부터 신청할 수 있습니다.</p>
             ) : (
-              <button
-                onClick={() => handleJoin(c.id, ptype)}
-                disabled={isPending}
-                className="w-full rounded-xl bg-brand-purple py-3 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
-              >
-                {participationTypeLabel(ptype)} 신청하기
-              </button>
+              <div className="space-y-3">
+                {ptype === "deploy" && renderChannelChoice(c.id)}
+                <button
+                  onClick={() => handleJoin(c.id, ptype)}
+                  disabled={isPending}
+                  className="w-full rounded-xl bg-brand-purple py-3 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
+                >
+                  {participationTypeLabel(ptype)} 신청하기
+                </button>
+              </div>
             ))}
 
             {mySubmission && (

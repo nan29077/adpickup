@@ -72,7 +72,7 @@ export function CampaignVideoPool({ maxCount, hint, initial, onChange }: Props) 
         <span className="text-sm font-medium text-gray-700">
           배포할 영상 ({valid.length}/{cap})
         </span>
-        <span className="text-xs text-gray-400">영상 1개당 크리에이터 1명에게 배타 분배됩니다</span>
+        <span className="text-xs text-gray-400">회원마다 1개씩 배정됩니다</span>
       </div>
 
       {items.map((it, idx) => (

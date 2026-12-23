@@ -11,6 +11,7 @@ import { FieldError, initialActionState } from "@/components/form";
 import { PLATFORM_LABELS, type SocialPlatform } from "@/lib/schema";
 import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
 import { formatKRW, formatPoint } from "@/lib/money";
+import { isHttpUrl } from "@/lib/url";
 import type { CampaignFormFile, CampaignFormValues, CampaignFormVideo } from "@/lib/campaign-form";
 import { addDays, DEFAULT_SUBMISSION_DAYS, MAX_SUBMISSION_DAYS } from "@/lib/deadlines";
 import { FileUpload } from "./file-upload";
@@ -118,6 +119,8 @@ const CAMPAIGN_TYPE_CARDS = [
 ];
 
 
+/** 한 번에 등록할 수 있는 건수 (서버 검사와 같은 값) */
+const MAX_COUNT = 1000;
 const ALL_CAMPAIGN_PLATFORMS: SocialPlatform[] = ["youtube", "instagram", "tiktok", "facebook"];
 
 // ── Step Indicator ──────────────────────────────────────────────────────────
@@ -486,6 +489,23 @@ function CampaignForm({
     setKpiGoals((prev) => prev.includes(val) ? prev.filter((v) => v !== val) : [...prev, val]);
   };
 
+  // 2단계에서 빠진 내용을 바로 알려 준다. 마지막 단계에서야 서버 오류로 알게 되지 않도록 한다
+  const needsVideos = !editing && (type === "distribute_own_video" || type === "distribute_existing_video");
+  const countProblem = editing ? null
+    : platforms.length === 0 ? "플랫폼을 1개 이상 선택해 주세요."
+    : (needsDeployment && deployCount < 1) || (needsVideoProduction && videoProductionCount < 1) ? "건수를 1건 이상 입력해 주세요."
+    : (needsDeployment && deployCount > MAX_COUNT) || (needsVideoProduction && videoProductionCount > MAX_COUNT) ? `건수는 ${MAX_COUNT.toLocaleString("ko-KR")}건 이하로 입력해 주세요.`
+    : !distValid ? "플랫폼별 배포 건수의 합계를 배포 건수와 맞춰 주세요."
+    : needsVideos && videos.length === 0 ? "배포할 영상의 주소나 파일을 1개 이상 등록해 주세요."
+    : needsVideos && videos.some((v) => v.url.trim() && !isHttpUrl(v.url.trim())) ? "영상 주소는 https:// 로 시작하는 전체 주소를 입력해 주세요."
+    : null;
+  const dateProblem = !endDate ? "모집 종료일을 선택해 주세요."
+    : minEndDate && endDate < minEndDate && endDate !== init.endDate ? "모집 종료일은 오늘 이후로 선택해 주세요."
+    : startDate && startDate > endDate ? "모집 종료일은 시작일 이후로 선택해 주세요."
+    : !deadlineValid ? `제출 마감일은 모집 종료일부터 ${MAX_SUBMISSION_DAYS}일 안에서 선택해 주세요.`
+    : null;
+  const stepProblem = countProblem ?? dateProblem;
+
   const steps = useRef<HTMLDivElement>(null);
   function moveStep(next: number) {
     setStep(next);
@@ -831,13 +851,18 @@ function CampaignForm({
                 </Field>
               </div>
 
+              {type === "create_and_distribute" && (
+                <p className="rounded-xl bg-[var(--tint)] px-4 py-3 text-sm text-[#55448b]">
+                  영상 제작 {videoProductionCount}건을 모두 승인한 뒤 배포 회원을 모집합니다. 제작과 배포 모집이 모두 모집 종료일까지 끝나야 하니 기간을 넉넉히 잡아 주세요.
+                </p>
+              )}
               {!editing && (showVideoUpload || type === "distribute_existing_video") && (
                 <SubCard label="배포할 영상 등록">
                   <CampaignVideoPool
                     initial={init.videos}
                     onChange={setVideos}
                     maxCount={deployCount}
-                    hint={`배포 건수(${deployCount}건)까지 영상을 등록할 수 있습니다. 등록한 영상은 신청한 크리에이터에게 1개씩 배타 분배됩니다.`}
+                    hint={`배포 건수(${deployCount}건)까지 영상을 등록할 수 있습니다. 영상은 신청한 회원에게 1개씩 배정되고, 배포 건수보다 적게 등록하면 같은 영상을 여러 회원이 나눠 배포합니다.`}
                   />
                 </SubCard>
               )}
@@ -846,20 +871,8 @@ function CampaignForm({
                   <FileUpload name="attachment" initial={init.attachment} onChange={setAttachment} accept="image/*,video/*" label="파일 업로드" hint="이미지 또는 동영상 (선택)" />
                 </Field>
               )}
-              <NavRow
-                onPrev={goPrev}
-                onNext={goNext}
-                nextDisabled={
-                  (!editing && (platforms.length === 0 ||
-                    !distValid ||
-                    (needsDeployment && deployCount < 1) ||
-                    (needsVideoProduction && videoProductionCount < 1))) ||
-                  !endDate ||
-                  !deadlineValid ||
-                  Boolean(minEndDate && endDate < minEndDate && endDate !== init.endDate) ||
-                  Boolean(startDate && endDate && startDate > endDate)
-                }
-              />
+              {stepProblem && <p role="status" className="text-right text-sm font-medium text-amber-800">{stepProblem}</p>}
+              <NavRow onPrev={goPrev} onNext={goNext} nextDisabled={stepProblem !== null} />
             </div>
           )}
 

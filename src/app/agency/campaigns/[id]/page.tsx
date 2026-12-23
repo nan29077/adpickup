@@ -52,6 +52,8 @@ export default async function AgencyCampaignDetailPage({ params: paramsP, search
   const consumed = active ? consumedCampaignPoints(db, campaign) : 0;
   const refunded = db.point_transactions.filter((t) => t.campaign_id === campaign.id && t.advertiser_id === user.id && t.type === "refund").reduce((s, t) => s + t.amount, 0);
   const canCancel = (campaign.status === "admin_review" || active) && prog.completedDeploys + prog.completedVideos + prog.pendingReview === 0;
+  // 배정 영상을 내려받은 회원이 있으면 이미 게시했을 수 있어 서버도 전액 취소를 받지 않는다
+  const downloading = canCancel && parts.some((p) => WAITING.includes(p.status) && hasDownloadedVideo(db, p.id));
   const submitBy = submissionDeadlineMs(campaign);
   const days = reviewDays(db.settings);
   const messages = db.campaign_direct_messages ?? [];
@@ -109,7 +111,7 @@ export default async function AgencyCampaignDetailPage({ params: paramsP, search
           <CampaignBrief campaign={campaign} videos={db.campaign_videos ?? []} />
         </details>
         {campaign.admin_memo && campaign.status !== "rejected" && <p className="mt-3 text-sm text-[var(--muted)]">운영팀 메모: {campaign.admin_memo}</p>}
-        {canCancel && (
+        {canCancel && !downloading && (
           <form action={agencyCancelCampaignAction} className="mt-4 border-t border-[var(--line)] pt-4">
             <input type="hidden" name="id" value={campaign.id} />
             <SubmitButton size="sm" variant="outline" confirmLabel="광고 취소"
@@ -118,6 +120,7 @@ export default async function AgencyCampaignDetailPage({ params: paramsP, search
             </SubmitButton>
           </form>
         )}
+        {downloading && <p className="mt-4 border-t border-[var(--line)] pt-4 text-sm text-[var(--muted)]">배정 영상을 내려받아 작업 중인 회원이 있어 전액 취소할 수 없습니다. 중단해야 하면 문의하기로 운영팀에 정산을 요청해 주세요.</p>}
         {active && !canCancel && <p className="mt-4 border-t border-[var(--line)] pt-4 text-sm text-[var(--muted)]">제출되거나 완료된 작업이 있어 전액 취소할 수 없습니다. 제출 마감일이 지나고 검수가 끝나면 완료되지 않은 분량이 자동으로 환불됩니다.</p>}
       </Card>
 

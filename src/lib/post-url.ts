@@ -51,3 +51,28 @@ export function isPostOnPlatform(url: string, platform: SocialPlatform): boolean
   const host = hostOf(new URL(url));
   return hosts.some((h) => host === h || host.endsWith(`.${h}`));
 }
+
+/** 채널 첫 화면이 아니라 개별 게시물의 주소인지. 블로그는 인증한 블로그 주소와 비교해 따로 확인한다 */
+export function isPostUrl(url: string, platform: SocialPlatform): boolean {
+  if (!isPostOnPlatform(url, platform)) return false;
+  const u = new URL(url);
+  const host = hostOf(u);
+  const parts = u.pathname.split("/").filter(Boolean);
+  const after = (...names: string[]) => parts.some((p, i) => names.includes(p) && !!parts[i + 1]);
+  switch (platform) {
+    case "youtube":
+      if (host === "youtu.be") return parts.length > 0;
+      return (parts[0] === "watch" && !!u.searchParams.get("v")) || (["shorts", "embed", "live"].includes(parts[0]) && !!parts[1]);
+    case "instagram":
+      return after("p", "reel", "reels", "tv", "share");
+    case "tiktok":
+      // vm·vt.tiktok.com/코드, tiktok.com/t/코드는 앱의 공유 주소
+      return host === "tiktok.com" ? after("video", "photo", "t") : parts.length > 0;
+    case "facebook":
+      if (host === "fb.watch") return parts.length > 0;
+      if (["watch", "photo", "photo.php", "story.php", "permalink.php"].includes(parts[0])) return u.search.length > 1;
+      return after("reel", "videos", "posts", "photos", "share", "permalink");
+    default:
+      return true;
+  }
+}
