@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { quickTunnelOrigin } from "./preview-host";
 
 export const SITE_NAME = "애드픽업";
 export const SLOGAN = "나의 콘텐츠가 수익이 되는 순간";
 const description = "블로그와 Instagram 배포부터 숏폼 제작까지, 내 채널과 잘 맞는 브랜드를 애드픽업에서 만나보세요.";
 
 async function getSiteUrl(): Promise<URL> {
-  // 공유 주소는 설정된 공개 원점만 사용한다. Docker 기본 localhost보다 실제 배포 주소가 우선이다.
+  // 개발용 터널 주소는 실행할 때마다 달라진다. 운영 주소는 환경 설정만 신뢰한다.
+  if (process.env.NODE_ENV === "development") {
+    const tunnel = quickTunnelOrigin(await headers());
+    if (tunnel) return new URL(tunnel);
+  }
   for (const value of [process.env.NEXT_PUBLIC_SITE_URL, process.env.NEXT_PUBLIC_APP_URL]) {
     if (!value || !URL.canParse(value)) continue;
     const site = new URL(value);
@@ -14,11 +19,7 @@ async function getSiteUrl(): Promise<URL> {
     if (process.env.NODE_ENV === "production" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(site.hostname)) continue;
     return new URL(site.origin);
   }
-  if (process.env.NODE_ENV === "production") return new URL("http://localhost:3071");
-  const requestHeaders = await headers();
-  const host = requestHeaders.get("x-forwarded-host") || requestHeaders.get("host") || "localhost:3071";
-  const protocol = requestHeaders.get("x-forwarded-proto") || (/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https");
-  return new URL(`${protocol}://${host}`);
+  return new URL("http://localhost:3071");
 }
 
 /** URL에 주문 번호, 추천 코드 등 요청별 정보를 넣지 않는다. */

@@ -7,7 +7,7 @@ import { ArrowRight, ChevronLeft, ChevronRight, Heart, Instagram, Pause, Play, B
 
 const slides = [
   { tag: "크리에이터 캠페인 플랫폼", title: "나의 콘텐츠가", accent: "수익이 되는 순간", line1: "블로그 리뷰부터 Instagram 피드, 숏폼까지", line2: "내 채널에 어울리는 캠페인을 골라보세요.", button: "캠페인 둘러보기", href: "#campaigns" },
-  { tag: "숏폼 제작 가이드", title: "일상 속 아이디어를", accent: "한 편의 숏폼으로", line1: "얼음이 부딪히고 오렌지 과즙이 퍼지는 순간.", line2: "음료 한 잔으로 15초 영상을 기획해 보세요.", button: "영상 예시 보기", href: "/revenue/ai-video#example" },
+  { tag: "숏폼 제작 가이드", title: "일상 속 아이디어를", accent: "한 편의 숏폼으로", line1: "오렌지 한 잔을 더 시원하게 담으려면?", line2: "짧은 영상 세 편에서 촬영 힌트를 찾아보세요.", button: "영상 예시 보기", href: "#showcase" },
   { tag: "사진과 글로 참여하기", title: "블로그 글 한 편,", accent: "피드 속 사진 한 장", line1: "주말에 다녀온 카페, 매일 쓰는 뷰티 아이템.", line2: "직접 경험한 이야기를 내 방식으로 전해 보세요.", button: "블로그 배포 보기", href: "/revenue/blog" },
 ];
 

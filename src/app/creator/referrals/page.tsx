@@ -7,6 +7,8 @@ import { ReferralLink } from "@/components/referral-card";
 import { ProOnlyNotice } from "@/components/membership/pro-only-notice";
 import { displayName, maskEmail } from "@/lib/schema";
 import { config } from "@/lib/config";
+import { headers } from "next/headers";
+import { quickTunnelOrigin } from "@/lib/preview-host";
 import { canBeMentor, isProMember, GENERAL_MEMBER_LABEL, PRO_MEMBER_LABEL } from "@/lib/membership";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +39,7 @@ export default async function CreatorReferralsPage() {
 
   const myMentor = db.profiles.find(p=>p.id===user.referred_by_user_id);
   const referralEnabled = db.settings.referral_system_enabled;
+  const previewOrigin = process.env.NODE_ENV === "development" ? quickTunnelOrigin(await headers()) : undefined;
 
   // 내 추천 코드로 가입한 사람 목록 (signup 타입만)
   const myRelations = db.referral_relations.filter(
@@ -92,7 +95,7 @@ export default async function CreatorReferralsPage() {
       {/* 내 추천 링크 (프로회원만) */}
       {mentor && <Card>
         <h2 className="mb-3 text-lg font-bold">내 추천 링크</h2>
-        <ReferralLink referralCode={user.referral_code} origin={config.app.url} />
+        <ReferralLink referralCode={user.referral_code} origin={previewOrigin ?? config.app.url} />
         <p className="mt-3 text-[13px] text-[var(--muted)]">
           이 링크나 추천 코드로 가입한 크리에이터는 내 멘티로 등록돼요.
           {referralEnabled && ` 멘티가 가입비를 결제해 ${PRO_MEMBER_LABEL}이 되면 추천 수당이 적립돼요.`}

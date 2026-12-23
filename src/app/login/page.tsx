@@ -1,60 +1,30 @@
-"use client";
-
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { headers } from "next/headers";
 import { Suspense } from "react";
 import { ArrowUpRight, Building2, Film, ShieldCheck, UserRound } from "lucide-react";
-import { loginAction, testLoginAdmin, testLoginAgency, testLoginCreator, testLoginStarter } from "@/lib/actions/auth-actions";
-import { Field, Input } from "@/components/ui";
+import { testLoginAdmin, testLoginAgency, testLoginCreator, testLoginStarter } from "@/lib/actions/auth-actions";
+import { isLocalPreview } from "@/lib/preview-host";
 import { AccountPage } from "@/components/marketing/account-page";
-import { SubmitButton, FormMessage, FieldError, initialActionState, useFormActionState } from "@/components/form";
+import { CampaignInput, LoginForm, TestNotice } from "./login-form";
 
-const accounts = process.env.NODE_ENV === "development" ? [
+const accounts = [
   { label: "프로 크리에이터", hint: "캠페인 참여와 수익 관리", action: testLoginCreator, Icon: Film },
   { label: "일반 크리에이터", hint: "가입 직후와 프로 전환", action: testLoginStarter, Icon: UserRound },
   { label: "광고주(대행사)", hint: "포인트 충전과 광고 등록", action: testLoginAgency, Icon: Building2 },
   { label: "최고관리자", hint: "캠페인 등록, 선발, 검수와 정산", action: testLoginAdmin, Icon: ShieldCheck },
-] : [];
+];
 
-function CampaignInput() {
-  const id = useSearchParams().get("campaign");
-  return id ? <input type="hidden" name="campaign_id" value={id}/> : null;
-}
-
-function TestNotice() {
-  return useSearchParams().has("unavailable")
-    ? <p role="alert" className="mt-2 text-sm text-red-600">선택한 역할로 로그인할 수 있는 활성 테스트 계정이 없습니다.</p> : null;
-}
-
-function WithdrawnNotice() {
-  return useSearchParams().has("withdrawn")
-    ? <p role="status" className="mt-4 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-700">탈퇴가 완료되었고 개인정보를 삭제했습니다. 이용해 주셔서 감사합니다.</p> : null;
-}
-
-export default function LoginPage() {
-  const [state, action] = useFormActionState(loginAction, initialActionState);
+export default async function LoginPage() {
+  const showTestLogin = process.env.NODE_ENV === "development" && isLocalPreview(await headers());
   return (
     <AccountPage title="로그인">
-        <Suspense><WithdrawnNotice/></Suspense>
-        <form action={action} className="mt-5 space-y-4">
-          <Suspense><CampaignInput/></Suspense>
-          <Field label="이메일">
-            <Input name="email" type="email" placeholder="you@example.com" autoComplete="email" required />
-            <FieldError state={state} name="email" />
-          </Field>
-          <Field label="비밀번호">
-            <Input name="password" type="password" placeholder="비밀번호를 입력하세요" autoComplete="current-password" required />
-            <FieldError state={state} name="password" />
-          </Field>
-          <FormMessage state={state} />
-          <SubmitButton size="lg" className="w-full">로그인</SubmitButton>
-        </form>
+        <LoginForm />
         <div className="sc-auth-links">
           <Link href="/forgot-password">비밀번호 찾기</Link>
           <Link href="/contact">문의하기</Link>
           <Link href="/signup">회원가입</Link>
         </div>
-        {accounts.length > 0 && (
+        {showTestLogin && (
           <div className="mt-4 border-t border-slate-100 pt-5">
             <h2 className="text-base font-bold">계정별 테스트 로그인</h2>
             <Suspense><TestNotice /></Suspense>

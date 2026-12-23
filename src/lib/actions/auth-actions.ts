@@ -12,14 +12,15 @@ import { roleHome } from "../routes";
 import { isAgency } from "../agency";
 import { randomProfileAvatar } from "../profile-avatars";
 import { EMAIL_VERIFIED_TTL_MS, EMAIL_VERIFY_COOKIE, normalizeEmail, verifyTokenMatches } from "../email-verification";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { isLocalPreview } from "../preview-host";
 import { clientIp, formatWait, hitCount, isKnownIp, rateLimit, rateLimitIp, recordHit, resetRateLimit } from "../rate-limit";
 import { canBeMentor } from "../membership";
 import { notifyUser } from "../services";
 import { legalEffectiveDate } from "../legal";
 import { readAgencyBusiness } from "../business";
 
-// 운영 환경에서 공개된 예시 비밀번호로는 로그인할 수 없다 (데모 계정 악용 방지)
+// 공개 예시 비밀번호와 역할별 테스트 로그인은 이 컴퓨터의 개발 화면에서만 허용한다.
 const PUBLIC_DEMO_PASSWORDS = new Set(["Admin1234!", "Test1234!"]);
 const LOGIN_FAIL_LIMIT = 5; // 같은 이메일 15분에 5회 실패 시 잠금
 const LOGIN_IP_LIMIT = 30; // 같은 IP 15분에 30회 시도
@@ -27,6 +28,10 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_SLOWDOWN_AFTER = 10; // 이메일 전체 기준 15분에 10회 실패부터 응답 지연
 
 const now = () => new Date().toISOString();
+
+async function canUseTestLogin(): Promise<boolean> {
+  return process.env.NODE_ENV === "development" && isLocalPreview(await headers());
+}
 
 /** 기존 회원과 겹치지 않는 추천 코드 (겹치면 다른 사람이 멘토로 잡히는 사고 방지) */
 function uniqueReferralCode(db: { profiles: Array<{ referral_code: string }> }): string {
@@ -283,9 +288,9 @@ export async function loginAction(
     if (isKnownIp(ip)) recordHit(`login-ip:${ip}`, LOGIN_WINDOW_MS);
     return { ok: false, message: "이메일 또는 비밀번호가 올바르지 않습니다." };
   }
-  if (process.env.NODE_ENV === "production" && PUBLIC_DEMO_PASSWORDS.has(password)) {
+  if (PUBLIC_DEMO_PASSWORDS.has(password) && !(await canUseTestLogin())) {
     // 비밀번호가 맞았다는 사실을 외부에 알리지 않도록 일반 실패 메시지로 응답하고, 사유는 서버 로그에만 남긴다
-    console.warn(`[auth] 운영 환경에서 공개 예시 비밀번호 로그인 시도 차단: ${email}`);
+    console.warn(`[auth] 공개 예시 비밀번호 로그인 시도 차단: ${email}`);
     return { ok: false, message: "이메일 또는 비밀번호가 올바르지 않습니다." };
   }
   resetRateLimit(failKey);
@@ -330,7 +335,8 @@ export async function logoutAction(): Promise<void> {
 
 // 역할별 테스트 로그인. 계정과 권한은 서버에서 결정한다.
 async function loginAs(email: string, role: Role, form?: FormData): Promise<void> {
-  if (process.env.NODE_ENV !== "development") return;
+  if (!(await canUseTestLogin())) return;
+  if (email === TEST_AGENCY_EMAIL) ensureTestAgency();
   const db = getDb();
   const user = db.profiles.find((p) => p.email === email && p.status === "active");
   if (!user || user.role !== role || (role === "advertiser" && !isAgency(user))) redirect("/login?unavailable=1");
@@ -339,13 +345,10 @@ async function loginAs(email: string, role: Role, form?: FormData): Promise<void
 }
 
 export async function testLoginAdmin(): Promise<void> {
-  // 프로덕션 환경에서는 테스트 로그인 비활성화
-  if (process.env.NODE_ENV === "production") return;
   await loginAs("admin@sellerclip.test", "admin");
 }
 
 export async function testLoginCreator(form: FormData): Promise<void> {
-  if (process.env.NODE_ENV === "production") return;
   await loginAs("creator_test@sellerclip.test", "creator", form);
 }
 
@@ -356,7 +359,10 @@ export async function testLoginStarter(form: FormData): Promise<void> {
 const TEST_AGENCY_EMAIL = "agency_test@sellerclip.test";
 
 export async function testLoginAgency(): Promise<void> {
-  if (process.env.NODE_ENV !== "development") return;
+  await loginAs(TEST_AGENCY_EMAIL, "advertiser");
+}
+
+function ensureTestAgency(): void {
   // 대행사 도입 전에 만든 개발 DB에는 테스트 대행사가 없으므로 처음 누를 때 추가한다 (기존 데이터는 그대로 둔다)
   if (!getDb().profiles.some((p) => p.email === TEST_AGENCY_EMAIL)) {
     tx((db) => {
@@ -381,5 +387,4 @@ export async function testLoginAgency(): Promise<void> {
       });
     });
   }
-  await loginAs(TEST_AGENCY_EMAIL, "advertiser");
 }

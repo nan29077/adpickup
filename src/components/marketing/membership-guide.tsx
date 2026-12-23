@@ -12,6 +12,7 @@ export function MembershipGuide({ db, user }: { db: Database; user: Profile | nu
   const pro = creator && isProMember(db, user);
   const cta = !user ? ["회원가입하기", "/signup"]
     : creator ? pro ? ["캠페인 찾아보기", "/creator/campaigns"] : ["가입비 결제하기", "/payment/activate"]
+    : user.role === "advertiser" ? ["대행사 포인트 관리", "/agency/points"]
     : ["결제 관리", "/admin/payments"];
 
   return <section className="membership" id="membership">

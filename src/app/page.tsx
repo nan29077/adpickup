@@ -1,4 +1,3 @@
-import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
@@ -12,6 +11,7 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { BANNER_IMAGE_SLOTS, getSiteImage, MARGIN_IMAGE_SLOTS } from "@/lib/site-images";
 import { ClipHero } from "@/components/marketing/clip-hero";
 import { CampaignGallery } from "@/components/marketing/campaign-gallery";
+import { ShortsShowcase } from "@/components/marketing/shorts-showcase";
 import { activities } from "@/components/marketing/activities";
 import { MembershipGuide } from "@/components/marketing/membership-guide";
 import { SupportWidget } from "@/components/support/support-widget";
@@ -53,11 +53,12 @@ export default async function HomePage({searchParams}: { searchParams: Promise<{
       <ClipHero images={images} dashboard={dashboard}/>
       <SiteBanners banners={db.settings.site_banners}/>
       <CampaignGallery items={publicCampaigns(db)} key={work} role={user?.role ?? null} initialWork={work}/>
+      <ShortsShowcase />
       <section className="programs" id="income">
         <div className="wrap">
           <p className="kicker">활동별 수익 가이드</p>
           <h2>나에게 맞는 활동을 찾아보세요</h2>
-          <p className="program-lead">작업 예시부터 제출 방법, 보상 기준까지 활동별로 비교해 보세요.</p>
+          <p className="program-lead">사진과 글로 후기를 남길까요, 직접 영상을 만들까요? 활동별 예시와 보상 기준을 비교해 보세요.</p>
           <div className="program-grid">
             {Object.entries(activities).map(([path, { Icon, title, image, summary, example }]) => <Link href={`/revenue/${path}`} key={path}>
               <div className="program-photo"><Image fill unoptimized alt="" src={image}/></div>
@@ -114,10 +115,6 @@ export default async function HomePage({searchParams}: { searchParams: Promise<{
     </main>
     <footer className="clip-footer">
       <div className="wrap">
-        <div className="footer-main">
-          <Link className="sc-site-logo" href="/"><BrandLogo /></Link>
-          <nav aria-label="서비스 안내"><a href="/adpickup-guide-creator.pdf" download>크리에이터 소개서</a><Link href="/revenue/referral">멘토와 멘티</Link><Link href="/signup?type=agency">대행사 가입</Link></nav>
-        </div>
         <LegalFooter tone="light"/>
         <p>© AdPickup. All rights reserved.</p>
       </div>

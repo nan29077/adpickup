@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $root
 $port = 3071
-$url = "http://127.0.0.1:$port/"
+$url = "http://localhost:$port/"
 $modules = Join-Path $root 'node_modules'
 $cli = Join-Path $modules 'next\dist\bin\next'
 $worker = Join-Path $modules 'next\dist\server\lib\start-server.js'

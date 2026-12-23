@@ -6,7 +6,7 @@
 
 Node.js 22 이상(권장 24)과 npm을 사용합니다.
 
-Windows에서는 프로젝트 폴더의 **미리보기 시작.bat**을 두 번 클릭합니다. 첫 실행에는 필요한 패키지를 설치하고, 서버 준비가 끝나면 기본 브라우저에서 [애드픽업](http://127.0.0.1:3071/)을 엽니다. 다시 실행해도 같은 서버를 사용합니다. 미리보기를 마치면 **미리보기 종료.bat**을 두 번 클릭합니다. 다른 프로젝트와 브라우저 창은 닫지 않습니다.
+Windows에서는 프로젝트 폴더의 **미리보기 시작.bat**을 두 번 클릭합니다. 첫 실행에는 필요한 패키지를 설치하고, 서버 준비가 끝나면 기본 브라우저에서 [애드픽업](http://localhost:3071/)을 엽니다. 다시 실행해도 같은 서버를 사용합니다. 미리보기를 마치면 **미리보기 종료.bat**을 두 번 클릭합니다. 다른 프로젝트와 브라우저 창은 닫지 않습니다.
 
 터미널에서 직접 실행할 때는 다음 명령을 사용합니다.
 
@@ -22,9 +22,16 @@ npm run dev
 - 계정별 활동은 로컬 DB에 남습니다. 예시 캠페인도 마감일과 정원을 따릅니다. `npm run seed:reset`은 개발 DB를 삭제하므로 서버를 정지하고 보존할 데이터를 따로 백업한 뒤 사용합니다.
 - 일반회원의 프로 전환은 기본 990,000원입니다. 가입비·보상 단가와 추천 수당은 관리자 정책에 따릅니다. 운영 정책은 출시 전에 검토하세요.
 
-## 공유 카드와 결제 확인
+## 외부 미리보기와 공유 카드
 
+- 로컬 미리보기는 이 컴퓨터에서만 열립니다. 외부에서 확인할 때는 [cloudflared](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)를 설치하고 **외부 터널 시작.bat**을 실행하세요. 로컬 서버가 꺼져 있으면 먼저 시작합니다. 직접 실행할 때는 미리보기를 켠 뒤 `cloudflared tunnel --url http://127.0.0.1:3071`을 사용합니다.
+- **외부 공유 준비 완료**가 표시되면 새 `https://….trycloudflare.com/` 주소를 공유하세요. 연결 중에는 창을 열어 두세요. `Ctrl+C`로 터널을 종료하면 주소가 만료됩니다. 오류 1033이 나타나면 터널을 다시 시작하고 새 주소를 사용하세요.
+- 임시 주소를 아는 사람은 개발 사이트에 접속할 수 있습니다. 테스트 데이터만 사용하세요. 역할별 테스트 로그인과 공개 예시 비밀번호는 로컬 개발 화면에서만 쓸 수 있습니다.
+- 개발용 Quick Tunnel에서는 카카오톡 공유 카드의 페이지 주소와 이미지, 추천 링크가 해당 터널의 HTTPS 주소를 사용합니다. 운영에서는 환경 변수에 지정한 도메인을 사용합니다.
 - 공개 페이지는 `src/lib/share-metadata.ts`에서 페이지별 제목과 주소를 지정하고 홈과 동일한 슬로건의 `public/og.png`를 공유합니다. 도메인 변경 시 두 공개 주소 환경 변수를 같은 HTTPS 주소로 설정한 뒤 재빌드하세요. 추천 코드는 가입 링크에만 포함됩니다.
+
+## 결제 확인
+
 - 일반회원은 `/payment/activate`에서 가입비를, 크리에이터는 `/creator/credit`에서 충전 금액과 결제 수단을 확인할 수 있습니다. AI 숏츠 충전이 닫혀 있어도 기존 내역과 충전 화면을 볼 수 있습니다.
 - 가상계좌 입금 대기 중에는 **결제 취소**로 다시 시작하거나 **상품권 충전**을 눌러 기존 주문을 취소하고 새로 진행할 수 있습니다. 승인 완료 후 환불과 구분됩니다. 자세한 경로와 회원별 기능은 [서비스와 결제 안내](docs/서비스와-결제-안내.md)를 참고하세요.
 - 개발용 결제는 테스트 계좌 발급 후 입금 확인, 상품권 모의 구매, 주문별 테스트 PIN 등록을 지원합니다. 테스트 승인은 개발 계정에 반영됩니다. 실제 송금이나 상품권 번호 입력은 하지 마세요.
@@ -41,7 +48,10 @@ npm run dev
 | 저장 경로 공통 설정 | `src/lib/runtime-path.mjs` |
 | 데이터 스키마·신규 DB | `src/lib/schema.ts`, `src/lib/seed.ts`, `src/lib/db/json-provider.ts` |
 | 로고·콘텐츠·폰트 | `public/images/brand`, `public/images/clips`, `public/fonts` |
-| 소개서 원본·생성 | `scripts/guides` · Playwright와 Chromium이 설치된 환경에서 `node scripts/guides/render.mjs` |
+| 푸터의 서비스 소개서 | `scripts/guides/service-guide.html`과 `service-guide.css` · `node scripts/guides/render.mjs service`로 `public/adpickup-service.pdf` 생성 |
+| 크리에이터 가이드 | `scripts/guides/creator-guide.html` · `node scripts/guides/render.mjs creator`로 `public/adpickup-guide-creator.pdf` 생성 |
+
+PDF 생성에는 프로젝트 의존성과 sharp, Playwright, Chromium이 필요합니다. 설치된 Chrome을 쓰려면 `CHROME_PATH`에 실행 파일 경로를 지정하세요. 생성한 PDF는 원본과 함께 저장소에 포함하며, 앱에서는 별도 변환 없이 내려받습니다.
 
 ## 환경과 데이터
 

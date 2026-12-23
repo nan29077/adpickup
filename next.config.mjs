@@ -2,6 +2,8 @@
 const nextConfig = {
   reactStrictMode: true,
   devIndicators: false,
+  // Quick Tunnel로 접속한 브라우저의 개발 리소스와 HMR 요청을 허용한다.
+  allowedDevOrigins: ["*.trycloudflare.com"],
   // 카카오톡 등 스크립트를 실행하지 않는 공유 미리보기에도 메타 태그를 head에서 제공한다.
   htmlLimitedBots: /.*/,
   outputFileTracingExcludes: { "/*": ["./.local-archive/**", "./.work/**", "./sellerclip-data/**", "./.env*"] },
@@ -52,6 +54,13 @@ const nextConfig = {
 
   async headers() {
     return [
+      {
+        source: "/adpickup-service.pdf",
+        headers: [{
+          key: "Content-Disposition",
+          value: `attachment; filename="adpickup-service.pdf"; filename*=UTF-8''${encodeURIComponent("애드픽업_서비스_소개서.pdf")}`,
+        }],
+      },
       {
         source: "/(.*)",
         headers: [

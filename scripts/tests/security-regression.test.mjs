@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { compileFunction } from "node:vm";
 import ts from "typescript";
 import "./payment-preview.mjs";
 import "./campaign-deadlines.mjs";
@@ -79,11 +80,64 @@ test("캠페인은 최고관리자가 바로 공개하고 대행사는 포인트
   }
 });
 
-test("production test-login actions are disabled", () => {
+test("테스트 계정과 공개 예시 비밀번호는 직접 접속한 로컬 개발 화면에서만 허용한다", async () => {
+  const { isLocalPreview } = await loadPureModule("src/lib/preview-host.ts");
+  const local = { host: "localhost:3071", "x-forwarded-for": "127.0.0.1" };
+  for (const host of ["localhost:3071", "127.0.0.1:3071", "[::1]:3071"]) {
+    assert.equal(isLocalPreview(new Headers({ ...local, host, "x-forwarded-host": host })), true);
+  }
+  for (const external of [
+    { host: "preview.trycloudflare.com" },
+    { "x-forwarded-host": "preview.trycloudflare.com" },
+    { "x-forwarded-for": "192.0.2.1, 127.0.0.1" },
+    { "cf-connecting-ip": "192.0.2.1" },
+    { "cf-ray": "preview" },
+  ]) assert.equal(isLocalPreview(new Headers({ ...local, ...external })), false);
+
   const source = read("src/lib/actions/auth-actions.ts");
-  assert.match(source, /async function loginAs[\s\S]*?NODE_ENV !== "development"\) return;/);
+  const guard = /process\.env\.NODE_ENV === "development" && isLocalPreview\(await headers\(\)\)/;
+  assert.match(source, guard);
+  assert.match(source, /async function loginAs[^{]+\{\s*if \(!\(await canUseTestLogin\(\)\)\) return;\s*if \(email === TEST_AGENCY_EMAIL\) ensureTestAgency\(\);/);
+  assert.match(source, /PUBLIC_DEMO_PASSWORDS\.has\(password\) && !\(await canUseTestLogin\(\)\)/);
   assert.match(source, /p\.email === email && p\.status === "active"/);
-  assert.match(read("src/app/login/page.tsx"), /NODE_ENV === "development"/);
+  assert.match(read("src/app/login/page.tsx"), guard);
+});
+
+test("임시 터널을 통해 공유한 카드만 현재 HTTPS 주소를 사용하고 운영 주소는 고정한다", async () => {
+  const host = "my-adpickup-preview.trycloudflare.com";
+  const local = "http://localhost:3071";
+  const preview = await loadPureModule("src/lib/preview-host.ts");
+  const { outputText } = ts.transpileModule(read("src/lib/share-metadata.ts"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const load = compileFunction(outputText, ["exports", "require", "process"]);
+  async function card(requestHeaders, mode = "development") {
+    const env = { NODE_ENV: mode, NEXT_PUBLIC_SITE_URL: local, NEXT_PUBLIC_APP_URL: "https://app.example.org" };
+    const modules = {
+      "next/headers": { headers: async () => new Headers(requestHeaders) },
+      "./preview-host": preview,
+    };
+    const exports = {};
+    load(exports, key => modules[key], { env });
+    return exports.publicMetadata();
+  }
+  for (const request of [
+    { host, "x-forwarded-proto": "http" },
+    { host: "127.0.0.1:3071", "x-forwarded-host": host + ":443" },
+    { host, "x-forwarded-host": "other.trycloudflare.com" },
+  ]) {
+    const { openGraph, twitter, metadataBase } = await card(request);
+    assert.equal(metadataBase.origin, "https://" + host);
+    assert.equal(openGraph.url, metadataBase.href);
+    assert.equal(openGraph.title, "애드픽업 | 나의 콘텐츠가 수익이 되는 순간");
+    assert.equal(twitter.images[0].url, openGraph.images[0].url);
+    assert.equal(new URL(openGraph.images[0].url).origin, metadataBase.origin);
+    assert.equal(new URL(openGraph.images[0].url).pathname, "/og.png");
+  }
+  for (const other of ["localhost:3071", "trycloudflare.com", "sub." + host, host + ".example.org", "other@" + host, host + "/path"]) {
+    assert.equal((await card({ host: other })).metadataBase.origin, local);
+  }
+  assert.equal((await card({ host }, "production")).metadataBase.origin, "https://app.example.org");
 });
 
 test("광고주(대행사) 테스트 로그인은 대행사 역할을 확인하고 대행사 홈으로 이동한다", async () => {
@@ -821,7 +875,7 @@ test("대행사만 로그인할 수 있고 예전 실행사 계정과 다른 대
   assert.match(read("src/lib/auth.ts"), /user\.role === "advertiser" && !isAgency\(user\)\) return null/);
   const auth = read("src/lib/actions/auth-actions.ts");
   assert.match(auth, /\(user\.role === "advertiser" && !isAgency\(user\)\) \|\| !verifyPassword/);
-  assert.match(auth, /export async function testLoginAgency\(\): Promise<void> \{\s*if \(process\.env\.NODE_ENV !== "development"\) return;/);
+  assert.match(auth, /export async function testLoginAgency\(\): Promise<void> \{\s*await loginAs\(TEST_AGENCY_EMAIL, "advertiser"\);\s*\}/);
   assert.match(auth, /parent_advertiser_id: null,/);
   const wf = read("src/lib/campaign-workflow.ts");
   assert.match(wf, /actor\.role === "admin" \|\| \(isAgency\(actor\) && campaign\.advertiser_id === actor\.id\)/);

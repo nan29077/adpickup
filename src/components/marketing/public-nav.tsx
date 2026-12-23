@@ -38,6 +38,7 @@ export function PublicNav({ mobileLogout }: { mobileLogout: ReactNode }) {
     </button>
     <nav aria-label="주 메뉴" id="site-menu" className={open ? "shown" : ""} onClick={() => setOpen(false)}>
       <Link href="/#campaigns">캠페인 찾기</Link>
+      <Link href="/#showcase">작업 예시</Link>
       <Link href="/#income">수익 구조</Link>
       <Link href="/#guide">이용 방법</Link>
       <Link href="/#membership">가입·결제</Link>

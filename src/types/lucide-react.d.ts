@@ -20,6 +20,7 @@ declare module 'lucide-react' {
   export const Wallet: LucideIcon;
   export const LogOut: LucideIcon;
   export const LayoutDashboard: LucideIcon;
+  export const LayoutGrid: LucideIcon;
   export const Home: LucideIcon;
   export const ExternalLink: LucideIcon;
   export const Bell: LucideIcon;
@@ -40,6 +41,7 @@ declare module 'lucide-react' {
   export const PanelLeft: LucideIcon;
   export const ArrowRight: LucideIcon;
   export const ArrowUpRight: LucideIcon;
+  export const ArrowUpDown: LucideIcon;
   export const ArrowLeft: LucideIcon;
   export const ChevronLeft: LucideIcon;
   export const Play: LucideIcon;
