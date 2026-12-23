@@ -45,7 +45,7 @@ export default async function HomePage({searchParams}: { searchParams: Promise<{
     ["영상 없이도 참여할 수 있나요?", "블로그와 Instagram 피드 배포는 영상 파일이 필요 없어요. 내 SNS 계정에 채널을 등록하고 인증을 받은 후 사진, 문구와 키워드 조건을 확인하세요."],
     ["수익은 언제 받을 수 있나요?", "제출한 작업이 승인되면 지갑에 수익이 반영됩니다. 출금 가능한 잔액이 최소 금액 이상이면 수익·출금 메뉴에서 신청하세요. 실제 수익은 참여한 캠페인과 승인 건수에 따라 달라집니다."],
     ...(reward && fee && settings.referral_system_enabled ? [["추천 수당은 언제 적립되나요?", `내 코드로 가입한 크리에이터가 가입비 결제를 완료하면 ${won(reward)}원이 한 번 적립됩니다. 가입만으로는 지급되지 않습니다.`]] : []),
-    ["작업물은 누가 검수하나요?", "애드픽업 운영자가 등록한 일거리의 요건을 기준으로 신청자를 선발하고 결과물을 확인합니다. 수정 요청과 승인 내역은 내 참여 캠페인에서 확인하세요."],
+    ["작업물은 누가 검수하나요?", "일거리를 등록한 애드픽업 운영자나 대행사가 일거리의 요건을 기준으로 신청자를 선발하고 결과물을 확인합니다. 수정 요청과 승인 내역은 내 참여 캠페인에서 확인하세요."],
   ];
   const steps = (settings.site_howto_blocks || []).filter(b => b.role !== "advertiser" && b.title).sort((a,b)=>a.step-b.step);
   return <div className="sellerclip">
@@ -95,7 +95,7 @@ export default async function HomePage({searchParams}: { searchParams: Promise<{
       <div className="wrap">
         <div className="footer-main">
           <Link className="sc-site-logo" href="/"><BrandLogo /></Link>
-          <nav aria-label="서비스 안내"><a href="/adpickup-guide-creator.pdf" download>크리에이터 소개서</a><Link href="/revenue/referral">멘토와 멘티</Link></nav>
+          <nav aria-label="서비스 안내"><a href="/adpickup-guide-creator.pdf" download>크리에이터 소개서</a><Link href="/revenue/referral">멘토와 멘티</Link><Link href="/signup?type=agency">대행사 가입</Link></nav>
         </div>
         <LegalFooter tone="light"/>
         <p>© AdPickup. All rights reserved.</p>

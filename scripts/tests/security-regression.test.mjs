@@ -29,7 +29,7 @@ test("활성 프로회원은 멘티인 상태에서도 다른 회원의 멘토�
   assert.equal(canBeMentor(db, { ...member, role: "admin" }), true);
   assert.equal(canBeMentor(db, { ...member, role: "advertiser" }), false);
   const signup = read("src/lib/actions/auth-actions.ts");
-  assert.match(signup, /role: z\.literal\("creator"\)/);
+  assert.match(signup, /role: z\.enum\(\["creator", "agency"\]\)/);
   assert.match(signup, /db\.referral_relations\.push\([\s\S]*?referrer_id: referredBy\.id,[\s\S]*?referee_id: user\.id/);
   assert.match(read("src/lib/seed.ts"), /referrer_id: creatorTest\.id, referee_id: starter\.id/);
 });
@@ -59,15 +59,19 @@ test("개발 결제의 상품권 PIN과 가상계좌는 주문별 테스트 값�
   assert.match(read("src/lib/payment/provider.ts"), /NODE_ENV === "development" && provider === "mock"/);
 });
 
-test("최고관리자가 일거리를 직접 모집하며 계정별 별도 등록 경로를 노출하지 않는다", () => {
+test("일거리는 최고관리자가 바로 공개하고 대행사는 포인트를 차감한 뒤 승인을 받는다", () => {
   assert.match(read("src/app/admin/campaigns/new/page.tsx"), /await requireAdmin\(\)/);
+  assert.match(read("src/app/agency/campaigns/new/page.tsx"), /await requireRole\("advertiser"\)/);
   const source = read("src/lib/actions/campaign-actions.ts");
   const create = source.slice(source.indexOf("async function createCampaignAction"), source.indexOf("async function reviewCampaignAction"));
-  assert.match(create, /await requireRole\("admin"\)/);
-  assert.match(create, /status: "recruiting"/);
+  assert.match(create, /await requireRole\("admin", "advertiser"\)/);
+  assert.match(create, /status: agency \? "admin_review" : "recruiting"/);
+  assert.match(create, /point_spent: agency \? cost : 0/);
   assert.match(create, /creatorRateSnapshot\(/);
   assert.match(create, /"blog_post" \? "blog".*"instagram_post" \? "instagram"/);
-  assert.doesNotMatch(create, /addPointTx\(/);
+  // 대행사 금액은 서버 단가로 계산하고, 잔액 확인과 차감이 광고 저장과 같은 tx 안에 있다
+  assert.match(create, /cost = computeCampaignCost\(db,[\s\S]*?balance < cost[\s\S]*?db\.ad_campaigns\.push\(campaign\);\s*if \(agency\) \{\s*addPointTx\(db, \{ advertiserId: user\.id, type: "spend", amount: -cost/);
+  assert.match(create, /Number\(fd\.get\("expected_cost"\)\) !== cost/);
   for (const file of ["src/app/advertiser/page.tsx", "src/app/api/advertiser/campaigns/[id]/review/route.ts"]) {
     assert.equal(fs.existsSync(path.join(root, file)), false);
   }
@@ -330,7 +334,8 @@ test("creator signup requires a pro-member (or company) referral code and starts
   const src = read("src/lib/actions/auth-actions.ts");
   assert.match(src, /role === "creator" && !data\.referral_code/);
   assert.match(src, /canBeMentor\(db, mentor\)/);
-  assert.match(src, /status: isCreator \|\| !needsSignupFee \? "active" : "pending"/);
+  assert.match(src, /const needsSignupFee = isCreator && fee\.signup_fee_enabled/);
+  assert.match(src, /advertiser_type: isCreator \? null : "agency"/);
   assert.match(read("src/lib/payment/effects.ts"), /if \(user\.role === "creator"\) user\.pro_member_at = now\(\);/);
 });
 
@@ -516,7 +521,7 @@ test("policy amounts are validated instead of silently clamped", () => {
 
 test("payout minimum, admin publication without point charges and IP-unknown rate limits", () => {
   assert.match(read("src/lib/actions/payout-actions.ts"), /d\.amount < minPayout/);
-  assert.match(read("src/lib/actions/campaign-actions.ts"), /point_spent: 0,/);
+  assert.match(read("src/lib/actions/campaign-actions.ts"), /point_spent: agency \? cost : 0,/);
   const rl = read("src/lib/rate-limit.ts");
   assert.match(rl, /export async function rateLimitIp\(/);
   assert.match(rl, /if \(!isKnownIp\(ip\)\) return 0/);
@@ -705,6 +710,7 @@ test("회원 탈퇴는 남은 작업과 정산을 막고 개인정보만 지운�
     settings: {}, social_accounts: [], creator_youtube_channels: [], creator_shorts_links: [], email_verifications: [],
     custom_video_applications: [], custom_video_requests: [], payments: [], campaign_comments: [], participation_comments: [],
     campaign_direct_messages: [], product_orders: [], payout_requests: [], wallets: [], campaign_participations: [], notifications: [],
+    ad_campaigns: [], point_wallets: [],
   });
   const db = {
     ...empty(),
@@ -716,6 +722,9 @@ test("회원 탈퇴는 남은 작업과 정산을 막고 개인정보만 지운�
   };
   assert.deepEqual(checkWithdrawal(db, "u1", 10000).blockers.map((b) => b.kind), ["work", "balance"]);
   assert.deepEqual(checkWithdrawal({ ...empty(), wallets: [] }, "u1", 10000), { blockers: [], notices: [] });
+  // 대행사: 진행 중인 광고나 남은 포인트가 있으면 탈퇴할 수 없다
+  const agencyDb = { ...empty(), ad_campaigns: [{ advertiser_id: "a1", status: "admin_review" }, { advertiser_id: "a1", status: "completed" }], point_wallets: [{ advertiser_id: "a1", point_balance: 5000 }] };
+  assert.deepEqual(checkWithdrawal(agencyDb, "a1", 10000).blockers.map((b) => b.kind), ["work", "balance"]);
   anonymizeMember(db, user, "2026-12-22T00:00:00Z");
   assert.equal(user.status, "withdrawn");
   assert.equal(user.password_hash, "");
@@ -778,4 +787,36 @@ test("오픈 준비 화면은 비밀값을 돌려주지 않는다", () => {
 test("서로 구독을 주고받도록 권하는 문구를 쓰지 않는다", () => {
   const walk = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
   for (const file of walk("src").filter((f) => /\.tsx?$/.test(f))) assert.doesNotMatch(read(file), /맞구독|먼저 구독해/, file);
+});
+
+test("대행사만 로그인할 수 있고 예전 실행사 계정과 다른 대행사의 광고는 막는다", async () => {
+  const { isAgency, activeAgencyOwner, validPointCharge } = await loadPureModule("src/lib/agency.ts");
+  const agency = { id: "a1", role: "advertiser", advertiser_type: "agency", status: "active" };
+  assert.equal(isAgency(agency), true);
+  assert.equal(isAgency({ ...agency, advertiser_type: "execution_company" }), false);
+  assert.equal(isAgency({ ...agency, advertiser_type: null }), false);
+  assert.equal(isAgency({ role: "creator", advertiser_type: "agency" }), false);
+  const db = { profiles: [agency, { id: "x", role: "admin", status: "active" }] };
+  assert.equal(activeAgencyOwner(db, { advertiser_id: "a1" }), agency);
+  assert.equal(activeAgencyOwner(db, { advertiser_id: "x" }), null);
+  assert.equal(activeAgencyOwner({ profiles: [{ ...agency, status: "suspended" }] }, { advertiser_id: "a1" }), null);
+  for (const [amount, ok] of [[1000, true], [100_000_000, true], [999, false], [1500, false], [100_001_000, false], [NaN, false], [Infinity, false]]) {
+    assert.equal(validPointCharge(amount), ok, String(amount));
+  }
+  assert.match(read("src/lib/auth.ts"), /user\.role === "advertiser" && !isAgency\(user\)\) return null/);
+  const auth = read("src/lib/actions/auth-actions.ts");
+  assert.match(auth, /\(user\.role === "advertiser" && !isAgency\(user\)\) \|\| !verifyPassword/);
+  assert.match(auth, /export async function testLoginAgency\(\): Promise<void> \{\s*if \(process\.env\.NODE_ENV !== "development"\) return;/);
+  assert.match(auth, /parent_advertiser_id: null,/);
+  const wf = read("src/lib/campaign-workflow.ts");
+  assert.match(wf, /actor\.role === "admin" \|\| \(isAgency\(actor\) && campaign\.advertiser_id === actor\.id\)/);
+  assert.equal((wf.match(/if \(!managesCampaign\(actor, campaign\)\)/g) ?? []).length, 2);
+  for (const file of ["page.tsx", "campaigns/page.tsx", "campaigns/[id]/page.tsx", "campaigns/new/page.tsx", "points/page.tsx", "settings/page.tsx", "notifications/page.tsx", "layout.tsx"]) {
+    assert.match(read("src/app/agency/" + file), /await requireRole\("advertiser"\)/, file);
+  }
+  assert.match(read("src/app/agency/campaigns/[id]/page.tsx"), /c\.id === id && c\.advertiser_id === user\.id/);
+  assert.match(read("src/proxy.ts"), /"\/agency\/:path\*"/);
+  const points = read("src/lib/actions/point-actions.ts");
+  assert.match(points, /export async function adjustPointsAction[\s\S]*?await requireAdmin\(\)[\s\S]*?action: "adjust_points"/);
+  assert.match(read("src/app/admin/points/page.tsx"), /await requireAdmin\(\)/);
 });

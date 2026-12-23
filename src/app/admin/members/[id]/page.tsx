@@ -18,6 +18,10 @@ import {
   IconCalendar, IconMail,
 } from "@/components/icons";
 import { requireAdmin } from "@/lib/auth";
+import { isAgency, pointBalance } from "@/lib/agency";
+import { formatPoint } from "@/lib/money";
+import { POINT_TX_TYPE_LABELS } from "@/lib/labels";
+import { PointAdjustForm } from "@/components/admin/point-adjust-form";
 import { setSocialVerificationAction } from "@/lib/actions/admin-actions";
 import { creatorSignupFeeRequired, isProMember, GENERAL_MEMBER_LABEL, PRO_MEMBER_LABEL } from "@/lib/membership";
 
@@ -38,7 +42,7 @@ export default async function MemberDetailPage({
   const params = await paramsP;
   await requireAdmin();
   const db = getDb();
-  const member = db.profiles.find((p) => p.id === params.id && p.role === "creator");
+  const member = db.profiles.find((p) => p.id === params.id && (p.role === "creator" || isAgency(p)));
   if (!member) notFound();
 
   const wallet     = db.wallets.find((w) => w.user_id === member.id);
@@ -123,9 +127,9 @@ export default async function MemberDetailPage({
               )}
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="rounded-lg bg-gray-100 px-2 py-0.5 font-mono text-xs text-gray-500">
+              {member.role === "creator" && <span className="rounded-lg bg-gray-100 px-2 py-0.5 font-mono text-xs text-gray-500">
                 추천코드 {member.referral_code}
-              </span>
+              </span>}
               <span className="text-xs text-gray-500">
                 {member.agreements
                   ? `약관 동의 ${member.agreements.terms_version} 버전 · ${new Date(member.agreements.agreed_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}`
@@ -185,6 +189,56 @@ export default async function MemberDetailPage({
           </div>
         )}
       </Card>
+
+      {isAgency(member) && (() => {
+        const ads = db.ad_campaigns.filter((c) => c.advertiser_id === member.id).sort((a, b) => b.created_at.localeCompare(a.created_at));
+        const ledger = db.point_transactions.filter((t) => t.advertiser_id === member.id).sort((a, b) => b.created_at.localeCompare(a.created_at));
+        const total = (type: string) => ledger.filter((t) => t.type === type).reduce((s, t) => s + t.amount, 0);
+        return <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StatCard label="보유 포인트" value={formatPoint(pointBalance(db, member.id))} accent="purple" />
+            <StatCard label="누적 충전" value={formatPoint(total("charge"))} accent="gray" />
+            <StatCard label="광고에 쓴 포인트 (환불 제외)" value={formatPoint(Math.max(0, -(total("spend") + total("refund"))))} accent="gray" />
+          </div>
+          {member.status !== "withdrawn" && (
+            <Card>
+              <h3 className="font-bold text-gray-900">포인트 조정</h3>
+              <p className="mb-3 mt-1 text-sm text-gray-500">환불했거나 잘못 반영된 포인트를 바로잡을 때 사용하세요. 사유와 함께 포인트 내역에 남고 대행사에게 알림이 갑니다.</p>
+              <PointAdjustForm agencyId={member.id} />
+            </Card>
+          )}
+          <Card>
+            <h3 className="mb-3 font-bold text-gray-900">등록한 광고 ({ads.length}건)</h3>
+            {ads.length === 0 ? <p className="text-sm text-gray-400">등록한 광고가 없습니다.</p> : (
+              <div className="space-y-2 text-sm">
+                {ads.slice(0, 20).map((c) => (
+                  <div key={c.id} className="flex flex-wrap items-center gap-2">
+                    <Link href={`/admin/campaigns?tab=all&q=${encodeURIComponent(c.title)}`} className="font-medium text-gray-800 hover:text-brand-purple hover:underline">{c.title}</Link>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone[statusTone(c.status)]}`}>{statusLabel(c.status)}</span>
+                    <span className="text-xs text-gray-500">{formatPoint(c.point_spent)} · {formatDate(c.created_at)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+          <Card>
+            <h3 className="mb-3 font-bold text-gray-900">최근 포인트 내역</h3>
+            {ledger.length === 0 ? <p className="text-sm text-gray-400">포인트 내역이 없습니다.</p> : (
+              <div className="space-y-2.5">
+                {ledger.slice(0, 10).map((t) => (
+                  <div key={t.id} className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm text-gray-700">{POINT_TX_TYPE_LABELS[t.type] ?? t.type}{t.memo ? ` · ${t.memo}` : ""}</div>
+                      <div className="text-xs text-gray-400">{formatDate(t.created_at)} · 잔액 {formatPoint(t.balance_after)}</div>
+                    </div>
+                    <span className={`shrink-0 text-sm font-bold ${t.amount >= 0 ? "text-green-600" : "text-red-500"}`}>{t.amount >= 0 ? "+" : ""}{formatPoint(t.amount)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </>;
+      })()}
 
       {/* 크리에이터 전용 */}
       {/* 가입비 결제 · 멘티 (크리에이터) */}

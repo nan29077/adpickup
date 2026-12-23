@@ -27,6 +27,7 @@ const ACTIVE_PARTICIPATION = new Set([
   "deploy_submitted", "deploy_rejected", "revision_requested", "disputed",
 ]);
 const ACTIVE_REQUEST = new Set(["paid", "open", "assigned", "in_progress", "submitted", "revision_requested", "approved"]);
+const ACTIVE_AD = new Set(["admin_review", "published", "recruiting", "in_progress", "submitted"]);
 const ACTIVE_ORDER = new Set(["paid", "preparing", "shipped"]);
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
@@ -52,6 +53,14 @@ export function checkWithdrawal(db: Database, userId: string, minPayout: number)
 
   const jobs = (db.ai_jobs ?? []).filter((j) => j.user_id === userId && (j.status === "queued" || j.status === "running")).length;
   work(jobs, `진행 중인 AI 숏츠 작업이 ${jobs}건 있습니다. 작업이 끝난 뒤 탈퇴할 수 있습니다.`);
+
+  const ads = db.ad_campaigns.filter((c) => c.advertiser_id === userId && ACTIVE_AD.has(c.status)).length;
+  work(ads, `승인을 기다리거나 진행 중인 광고가 ${ads}건 있습니다. 취소하거나 정산이 끝난 뒤 탈퇴할 수 있습니다.`);
+
+  const points = db.point_wallets.find((w) => w.advertiser_id === userId)?.point_balance ?? 0;
+  if (points > 0) {
+    blockers.push({ kind: "balance", text: `남은 포인트 ${points.toLocaleString("ko-KR")}P가 있습니다. 문의하기로 환불을 요청한 뒤 탈퇴해 주세요.` });
+  }
 
   const wallet = db.wallets.find((w) => w.user_id === userId);
   if (wallet && wallet.pending_balance > 0) {

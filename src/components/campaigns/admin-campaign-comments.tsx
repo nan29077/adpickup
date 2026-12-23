@@ -20,7 +20,7 @@ export function AdminCampaignComments({ campaignId, initialComments, authorId, a
   const roleLabel: Record<string, string> = {
     admin: "관리자",
     creator: "크리에이터",
-    advertiser: "운영자",
+    advertiser: "대행사",
   };
 
   const roleColor: Record<string, string> = {

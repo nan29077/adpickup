@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { CircleCheck, CircleX, ReceiptText } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
+import { canPay } from "@/lib/payment/access";
 import { getDb } from "@/lib/db";
 import { LinkButton } from "@/components/ui";
 import { AccountPage } from "@/components/marketing/account-page";
@@ -8,7 +9,7 @@ import { activeDeposit, approvedSelection, isGiftKind, isGiftMode, isPaymentMeth
 import { confirmPaymentAction } from "@/lib/actions/payment-actions";
 import { SubmitButton } from "@/components/form";
 import { creditChargeAllowed } from "@/lib/ai/settings";
-import { formatKRW } from "@/lib/money";
+import { formatKRW, formatPoint } from "@/lib/money";
 import { MockCheckout } from "@/components/mock-checkout";
 import { paymentProviderReady } from "@/lib/payment/provider";
 import { PAYMENT_TYPE_LABELS } from "@/lib/labels";
@@ -44,8 +45,8 @@ export default async function CheckoutPage({
   if (payment.status === "pending") {
     const deposit = activeDeposit(payment);
     const charge = payment.payment_type === "credit_charge" ? creditChargeAllowed(db, user) : null;
-    const ready = paymentProviderReady() && payment.provider === "mock" && payment.payment_type !== "point_charge"
-      && user.role === "creator" && user.status === "active" && charge?.ok !== false;
+    const ready = paymentProviderReady() && payment.provider === "mock"
+      && canPay(user, payment.payment_type) && charge?.ok !== false;
     if (payment.metadata_json.provider_payment_id_pending) {
       return <AccountPage title="결제 반영 대기" symbol={<ReceiptText size={44} />}>
         <p>{orderName} · {formatKRW(payment.amount)} · {paymentMethodLabel(payment)}</p>
@@ -73,6 +74,11 @@ export default async function CheckoutPage({
             )}
             <span className="mt-1 block text-xs">1크레딧 = 10원 · AI 숏츠 제작 전용 · 현금 출금 불가</span>
           </div>
+        )}
+        {payment.payment_type === "point_charge" && (
+          <p className="mt-4 text-sm text-[var(--muted)]">
+            충전 포인트 <b className="text-[var(--ink)]">{formatPoint(payment.amount)}</b> · 광고 등록에 사용합니다.
+          </p>
         )}
         <MockCheckout key={payment.deposit?.reference ?? payment.id} deposit={deposit}
           depositExpired={!!payment.deposit && !deposit} initialChoice={initialChoice}

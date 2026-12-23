@@ -23,7 +23,7 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, { label:
 export const ROLE_LABELS: Record<Role, string> = {
   admin: "관리자",
   creator: "크리에이터",
-  advertiser: "광고주",
+  advertiser: "대행사",
 };
 
 export const ADVERTISER_TYPE_LABELS: Record<AdvertiserType, string> = {

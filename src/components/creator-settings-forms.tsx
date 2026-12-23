@@ -6,14 +6,14 @@ import { FieldError, SubmitButton, FormMessage, initialActionState } from "@/com
 import { updateNicknameAction, changePasswordAction, updateCreatorEligibilityAction, withdrawAccountAction } from "@/lib/actions/settings-actions";
 import type { WithdrawalCheck } from "@/lib/withdrawal";
 
-function WithdrawalCard({ check }: { check: WithdrawalCheck }) {
+export function WithdrawalCard({ check, removed = "이름, 이메일, 연락처, 등록한 채널과 AI 숏츠 작업물" }: { check: WithdrawalCheck; removed?: string }) {
   const [state, action] = useFormActionState(withdrawAccountAction, initialActionState);
   const blocked = check.blockers.length > 0;
   return (
     <Card>
       <h2 className="text-lg font-bold text-gray-900">회원 탈퇴</h2>
       <p className="mt-1 text-sm leading-6 text-gray-500">
-        탈퇴하면 이름, 이메일, 연락처, 등록한 채널과 AI 숏츠 작업물이 바로 삭제되며 되돌릴 수 없습니다. 정산과 결제 기록은 법에서 정한 기간 동안 보관합니다.
+        탈퇴하면 {removed}이 바로 삭제되며 되돌릴 수 없습니다. 정산과 결제 기록은 법에서 정한 기간 동안 보관합니다.
       </p>
       {blocked ? (
         <div className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">

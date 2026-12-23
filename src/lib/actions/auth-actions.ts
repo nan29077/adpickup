@@ -9,6 +9,7 @@ import { audit } from "../services";
 import type { Payment, Profile, Role } from "../schema";
 import type { ActionState } from "@/components/form";
 import { roleHome } from "../routes";
+import { isAgency } from "../agency";
 import { randomProfileAvatar } from "../profile-avatars";
 import { EMAIL_VERIFIED_TTL_MS, EMAIL_VERIFY_COOKIE, normalizeEmail, verifyTokenMatches } from "../email-verification";
 import { cookies } from "next/headers";
@@ -41,7 +42,7 @@ const signupSchema = z.object({
   password: z.string().min(8, "비밀번호는 8자 이상이어야 합니다."),
   password_confirm: z.string().min(1, "비밀번호 확인을 입력하세요."),
   name: z.string().trim().min(1, "이름을 입력하세요.").max(30, "이름은 30자 이내로 입력하세요."),
-  role: z.literal("creator"),
+  role: z.enum(["creator", "agency"]),
   referral_code: z.string().optional(),
 }).refine((value) => value.password === value.password_confirm, {
   path: ["password_confirm"],
@@ -80,7 +81,7 @@ export async function signupAction(
   }
 
   const data = parsed.data;
-  const role = data.role as Role;
+  const role: Role = data.role === "agency" ? "advertiser" : "creator";
   // 가입 시도 제한: 같은 IP 1시간 60회 (설명회 등 같은 와이파이에서 여러 명이 가입하는 경우 고려)
   const signupWait = await rateLimitIp("signup-ip", 60, 60 * 60 * 1000);
   if (signupWait > 0) return { ok: false, message: `가입 시도가 너무 많습니다. ${formatWait(signupWait)} 후 다시 시도하세요.` };
@@ -135,11 +136,11 @@ export async function signupAction(
       referredBy = mentor;
     }
     // 가입비 설정 확인
-    const fee = db.settings.fees[role];
-    const needsSignupFee = fee.signup_fee_enabled && fee.signup_fee_amount > 0;
     // 크리에이터: 가입비가 있어도 계정은 바로 활성(일반회원)이고, 결제하면 프로회원이 된다.
-    // 그 밖의 역할은 기존처럼 결제 전까지 결제 대기(pending).
+    // 대행사: 가입비 없이 바로 활성. 광고를 등록할 때 포인트로 결제한다.
     const isCreator = role === "creator";
+    const fee = db.settings.fees.creator;
+    const needsSignupFee = isCreator && fee.signup_fee_enabled && fee.signup_fee_amount > 0;
 
     const user: Profile = {
       id: genId(),
@@ -149,12 +150,11 @@ export async function signupAction(
       name: data.name,
       phone: null,
       role,
-      advertiser_type: null,
+      advertiser_type: isCreator ? null : "agency",
       parent_advertiser_id: null,
       referral_code: uniqueReferralCode(db),
       referred_by_user_id: referredBy?.id ?? null,
-      // 크리에이터는 항상 active(결제 전 = 일반회원). 그 밖의 역할: 가입비 없음 -> active / 있음 -> pending
-      status: isCreator || !needsSignupFee ? "active" : "pending",
+      status: "active",
       avatar_url: randomProfileAvatar(),
       // 가입비 제도가 꺼져 있을 때 가입한 크리에이터는 바로 프로회원
       pro_member_at: isCreator && !needsSignupFee ? now() : null,
@@ -267,7 +267,7 @@ export async function loginAction(
 
   const db = getDb();
   const user = db.profiles.find((p) => p.email === email);
-  if (!user || user.role === "advertiser" || !verifyPassword(password, user.password_hash)) {
+  if (!user || (user.role === "advertiser" && !isAgency(user)) || !verifyPassword(password, user.password_hash)) {
     recordHit(failKey, LOGIN_WINDOW_MS);
     recordHit(failAllKey, LOGIN_WINDOW_MS);
     if (isKnownIp(ip)) recordHit(`login-ip:${ip}`, LOGIN_WINDOW_MS);
@@ -322,7 +322,7 @@ export async function logoutAction(): Promise<void> {
 async function loginAs(email: string, form?: FormData): Promise<void> {
   if (process.env.NODE_ENV !== "development") return;
   const db = getDb();
-  const user = db.profiles.find((p) => p.email === email && p.status === "active" && p.role !== "advertiser");
+  const user = db.profiles.find((p) => p.email === email && p.status === "active" && (p.role !== "advertiser" || isAgency(p)));
   if (!user) redirect("/login?unavailable=1");
   await setSession(user.id, user.session_version ?? 0);
   redirect(form && user.role === "creator" ? creatorDestination(form) : roleHome(user.role));
@@ -341,4 +341,35 @@ export async function testLoginCreator(form: FormData): Promise<void> {
 
 export async function testLoginStarter(form: FormData): Promise<void> {
   await loginAs("starter@sellerclip.test", form);
+}
+
+const TEST_AGENCY_EMAIL = "agency_test@sellerclip.test";
+
+export async function testLoginAgency(): Promise<void> {
+  if (process.env.NODE_ENV !== "development") return;
+  // 대행사 도입 전에 만든 개발 DB에는 테스트 대행사가 없으므로 처음 누를 때 추가한다 (기존 데이터는 그대로 둔다)
+  if (!getDb().profiles.some((p) => p.email === TEST_AGENCY_EMAIL)) {
+    tx((db) => {
+      if (db.profiles.some((p) => p.email === TEST_AGENCY_EMAIL)) return;
+      const at = now();
+      db.profiles.push({
+        id: genId(),
+        email: TEST_AGENCY_EMAIL,
+        password_hash: hashPassword("Test1234!"),
+        email_verified_at: at,
+        name: "테스트 대행사",
+        phone: null,
+        role: "advertiser",
+        advertiser_type: "agency",
+        parent_advertiser_id: null,
+        referral_code: uniqueReferralCode(db),
+        referred_by_user_id: null,
+        status: "active",
+        avatar_url: randomProfileAvatar(),
+        created_at: at,
+        updated_at: at,
+      });
+    });
+  }
+  await loginAs(TEST_AGENCY_EMAIL);
 }

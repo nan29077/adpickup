@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 // ===========================================================================
-// 1차 방어선: 회원 전용 영역(/admin, /creator)은 세션 쿠키가 없으면
+// 1차 방어선: 회원 전용 영역(/admin, /creator, /agency)은 세션 쿠키가 없으면
 // 페이지·RSC 요청 모두 로그인으로 보낸다.
 // - Edge 런타임에서는 DB(역할) 조회가 불가하므로 여기서는 "로그인 여부"만 확인하고,
 //   역할/상태 검증은 각 page.tsx 의 await requireRole()/await requireAdmin() 이 담당한다.
@@ -23,5 +23,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/creator/:path*"],
+  matcher: ["/admin/:path*", "/creator/:path*", "/agency/:path*"],
 };

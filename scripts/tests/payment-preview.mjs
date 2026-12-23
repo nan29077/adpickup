@@ -13,7 +13,7 @@ function fixture() {
       fees: { creator: { signup_fee_enabled: true, signup_fee_amount: 50_000 } },
       ai_shorts: { enabled: true, charge_products: [{ id: "pack", won: 30_000, bonus: 150 }] },
     },
-    audit_logs: [], payments: [], credit_transactions: [],
+    audit_logs: [], payments: [], credit_transactions: [], point_wallets: [], point_transactions: [],
   };
   let sequence = 0;
   const env = { NODE_ENV: "development", PAYMENT_PROVIDER: "mock" };
@@ -31,7 +31,7 @@ function fixture() {
         return result;
       },
     },
-    "../auth": { getCurrentUser: user, requireRole: user },
+    "../auth": { getCurrentUser: user, requireRole: user, requireAdmin: user },
     "../campaign-workflow": { notifyAdmins() {} },
     "./crypto": { genId: () => "id-" + String(++sequence).padStart(8, "0") },
     "./readiness": { resolveModel: () => true },
@@ -57,10 +57,12 @@ function fixture() {
   imports["../ai/settings"] = load("ai/settings");
   imports["../payment/methods"] = load("payment/methods");
   imports["../payment/provider"] = load("payment/provider");
+  imports["./agency"] = imports["../agency"] = load("agency");
+  imports["../payment/access"] = load("payment/access");
   imports["../payment/effects"] = load("payment/effects");
   return {
     db, env, effects: imports["../payment/effects"], ...imports["../payment/methods"],
-    ...load("actions/payment-actions"), ...load("actions/credit-actions"),
+    ...load("actions/payment-actions"), ...load("actions/credit-actions"), ...load("actions/point-actions"),
   };
 }
 
@@ -218,4 +220,62 @@ test("가입비 결제는 같은 주문을 재사용하며 결제수단을 이�
   assert.equal(db.payments[0].metadata_json.cancel_reason, "fee_changed");
   await assert.rejects(retrySignupPaymentAction(), { message: "/payment/activate" });
   assert.ok(db.profiles[0].pro_member_at);
+});
+
+test("포인트 충전은 대행사만 결제할 수 있고 승인되면 한 번만 적립된다", async () => {
+  const { db, chargePointsAction, issueDepositAction, confirmPaymentAction, previewVoucher } = fixture();
+  const agency = { id: "agency", role: "advertiser", advertiser_type: "agency", status: "active" };
+  const creator = db.profiles[0];
+  db.profiles[0] = agency;
+  const path = "/payment/id-00000001?next=/agency/points&method=";
+  for (const fields of [{}, { ...pin, voucher: "any" }, { ...bank, gift_mode: "pin" }]) {
+    await assert.rejects(chargePointsAction(form({ ...fields, amount: "50000" })), { message: "/agency/points?error=method" });
+  }
+  for (const amount of ["", "999", "1500", "100001000", "1e5x"]) {
+    await assert.rejects(chargePointsAction(form({ ...bank, amount })), { message: "/agency/points?error=amount" });
+  }
+  await assert.rejects(chargePointsAction(form({ ...bank, amount: "50000" })), { message: path + "virtual_account" });
+  assert.equal(db.payments[0].payment_type, "point_charge");
+  assert.equal(db.point_transactions.length, 0);
+  // 크리에이터나 정지된 대행사, 예전 실행사 계정은 포인트 충전 주문을 결제할 수 없다
+  for (const other of [{ ...creator, id: "agency" }, { ...agency, status: "suspended" }, { ...agency, advertiser_type: "execution_company" }]) {
+    db.profiles[0] = other;
+    await issueDepositAction(form(order));
+    await confirmPaymentAction(form({ ...order, ...purchase }));
+  }
+  assert.equal(db.payments[0].status, "pending");
+  assert.equal(db.payments[0].deposit, undefined);
+  db.profiles[0] = agency;
+  await issueDepositAction(form(order));
+  const fd = form({ ...order, ...bank, reference: db.payments[0].deposit.reference });
+  await Promise.all([confirmPaymentAction(fd), confirmPaymentAction(fd)]);
+  await confirmPaymentAction(fd);
+  assert.equal(db.payments[0].status, "paid");
+  assert.deepEqual(db.point_transactions.map((t) => [t.type, t.amount, t.balance_after]), [["charge", 50000, 50000]]);
+  // 상품권 PIN 충전도 같은 방식으로 적립된다
+  await assert.rejects(chargePointsAction(form({ ...pin, amount: "30000" })), /method=gift_certificate&gift_mode=pin&gift_kind=emart/);
+  const second = db.payments[1].id;
+  await confirmPaymentAction(form({ payment_id: second, ...pin, voucher: "wrong" }));
+  assert.equal(db.point_wallets[0].point_balance, 50000);
+  await confirmPaymentAction(form({ payment_id: second, ...pin, voucher: previewVoucher(second) }));
+  assert.equal(db.point_wallets[0].point_balance, 80000);
+  // 대행사는 가입비나 크레딧 주문을 결제할 수 없다
+  db.payments.push({ ...db.payments[1], id: "id-credit", payment_type: "credit_charge", status: "pending", method: undefined, metadata_json: {} });
+  await confirmPaymentAction(form({ payment_id: "id-credit", ...purchase }));
+  assert.equal(db.payments[2].status, "pending");
+});
+
+test("관리자 포인트 조정은 사유가 필요하고 잔액보다 많이 차감하지 않는다", async () => {
+  const { db, adjustPointsAction } = fixture();
+  db.profiles.push({ id: "agency", role: "advertiser", advertiser_type: "agency", status: "active", name: "대행사" });
+  db.notifications = [];
+  const run = (fields) => adjustPointsAction({}, form({ id: "agency", ...fields }));
+  assert.equal((await run({ direction: "add", amount: "10000", memo: "" })).ok, false);
+  assert.equal((await run({ direction: "add", amount: "-5", memo: "오류 정정" })).ok, false);
+  assert.equal((await run({ direction: "add", amount: "10000", memo: "오류 정정" })).ok, true);
+  assert.equal((await run({ direction: "deduct", amount: "10001", memo: "환불 완료" })).ok, false);
+  assert.equal((await run({ direction: "deduct", amount: "4000", memo: "환불 완료" })).ok, true);
+  assert.equal((await adjustPointsAction({}, form({ id: "creator", direction: "add", amount: "1000", memo: "오류 정정" }))).ok, false);
+  assert.deepEqual(db.point_transactions.map((t) => [t.type, t.amount, t.balance_after]), [["adjustment", 10000, 10000], ["adjustment", -4000, 6000]]);
+  assert.equal(db.audit_logs.filter((a) => a.action === "adjust_points").length, 2);
 });

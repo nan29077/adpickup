@@ -1,15 +1,18 @@
 "use client";
 
 import { BookOpen, Instagram } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useFormActionState } from "@/components/form";
 import { createCampaignAction } from "@/lib/actions/campaign-actions";
 import { Card, Field, Input, Textarea, Select, Button } from "@/components/ui";
 import { FieldError, initialActionState } from "@/components/form";
 import { PLATFORM_LABELS, type SocialPlatform } from "@/lib/schema";
 import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
-import { formatKRW } from "@/lib/money";
+import { formatKRW, formatPoint } from "@/lib/money";
 import { FileUpload } from "./file-upload";
+import "./campaign-steps.css";
 import { CampaignVideoPool } from "./campaign-video-pool";
 import {
   IconVideo as Video,
@@ -20,6 +23,7 @@ import {
   IconChevronRight as ChevronRight,
 } from "@/components/icons";
 
+/** payout: 관리자 등록이면 회원 지급 단가, 대행사 등록이면 대행사 단가 */
 interface Rate { platform: SocialPlatform; payout: number; }
 interface VideoTier { key: string; label: string; payout: number; amount: number; max_seconds: number | null; }
 
@@ -119,7 +123,7 @@ const CAMPAIGN_TYPE_CARDS = [
   {
     value: "distribute_own_video",
     label: "숏폼 배포",
-    description: "관리자가 등록한 영상을 크리에이터 채널에서 배포합니다.",
+    description: "등록한 영상을 크리에이터 채널에서 배포합니다.",
     Icon: Upload,
     badge: null,
   },
@@ -138,6 +142,7 @@ const CAMPAIGN_TYPE_CARDS = [
     badge: null,
   },
 ];
+
 
 const ALL_CAMPAIGN_PLATFORMS: SocialPlatform[] = ["youtube", "instagram", "tiktok", "facebook"];
 
@@ -227,6 +232,7 @@ export function NewCampaignForm({
   videoPricingTiers = [],
   defaultEndDate = "",
   minEndDate = "",
+  agencyBalance,
 }: {
   rates: Rate[];
   extraCreationFee: number;
@@ -235,7 +241,19 @@ export function NewCampaignForm({
   defaultEndDate?: string;
   /** 선택 가능한 가장 이른 종료일(오늘, 한국 시간) */
   minEndDate?: string;
+  /** 대행사 등록일 때만 전달하는 포인트 잔액. 등록 금액만큼 포인트로 결제한다 */
+  agencyBalance?: number;
 }) {
+  const agency = agencyBalance !== undefined;
+  const money = agency ? formatPoint : formatKRW;
+  const router = useRouter();
+  // 다른 탭에서 포인트를 충전하고 돌아오면 입력한 내용은 두고 잔액만 새로 받는다
+  useEffect(() => {
+    if (!agency) return;
+    const refresh = () => { if (!document.hidden) router.refresh(); };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [agency, router]);
   const [state, formAction, pending] = useFormActionState(createCampaignAction, initialActionState);
   const [step, setStep] = useState(1);
 
@@ -302,7 +320,7 @@ export function NewCampaignForm({
 
   const showVideoUpload = type === "distribute_own_video";
 
-  // 영상 길이 구간별 회원 지급 단가 (구간 미지정/없을 시 기존 플랫 단가로 폴백)
+  // 영상 길이 구간별 단가 (구간 미지정/없을 시 기존 플랫 단가로 폴백)
   const perCreation = useMemo(() => {
     const tier = videoPricingTiers.find((t) => t.key === durationTier);
     return tier ? tier.payout : extraCreationFee;
@@ -329,6 +347,8 @@ export function NewCampaignForm({
     }
     return { perDist, uniformRate, distributionCost, creationCost, total: distributionCost + creationCost };
   }, [rates, platforms, distributions, type, deployCount, videoProductionCount, perCreation]);
+
+  const shortage = agency ? Math.max(0, estimate.total - agencyBalance) : 0;
 
   // 배포 건수를 선택된 플랫폼들에 최대한 균등하게 분배
   const distributeEven = (count: number, plats: SocialPlatform[]): Record<string, number> => {
@@ -398,6 +418,7 @@ export function NewCampaignForm({
       <Card>
         <form action={formAction} noValidate onSubmit={e=>{if(step!==5)e.preventDefault();}}>
           {/* Hidden fields */}
+          {agency && <input type="hidden" name="expected_cost" value={estimate.total} />}
           <input type="hidden" name="title" value={title} />
           <input type="hidden" name="description" value={description} />
           <input type="hidden" name="brand_name" value={brandName} />
@@ -625,12 +646,12 @@ export function NewCampaignForm({
                                 ].join(" ")}
                               >
                                 <div className={`text-sm font-bold ${sel ? "text-brand-purple" : "text-gray-700"}`}>{t.label}</div>
-                                <div className="text-[11px] text-gray-500">{formatKRW(t.payout)}/건</div>
+                                <div className="text-[11px] text-gray-500">{money(t.payout)}/건</div>
                               </button>
                             );
                           })}
                         </div>
-                        <p className="mt-1.5 text-xs text-gray-400">선택한 영상 길이에 따라 제작비(회원 지급 단가)가 자동 계산됩니다.</p>
+                        <p className="mt-1.5 text-xs text-gray-400">선택한 영상 길이에 따라 제작비{agency ? "" : "(회원 지급 단가)"}가 자동 계산됩니다.</p>
                       </div>
                     )}
                   </>
@@ -692,7 +713,7 @@ export function NewCampaignForm({
 
               {/* 일정 & 키워드 */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="모집 시작일" hint="이 날짜 0시부터 신청을 받습니다. 비우면 등록하자마자 모집합니다.">
+                <Field label="모집 시작일" hint={`이 날짜 0시부터 신청을 받습니다. 비우면 ${agency ? "승인되는 대로" : "등록하자마자"} 모집합니다.`}>
                   <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
                 </Field>
                 <Field label="모집 종료일" required hint="종료일 밤 12시까지 신청과 제출을 받고, 승인된 작업만 정산한 뒤 자동으로 종료됩니다.">
@@ -917,7 +938,7 @@ export function NewCampaignForm({
           {/* ── STEP 5: 확인 & 제출 ────────────────────────────────── */}
           {step === 5 && (
             <div className="space-y-5">
-              <SectionHeader sub="조건과 예상 지급액을 확인한 뒤 회원 모집을 시작하세요.">
+              <SectionHeader sub={agency ? "조건과 등록 금액을 확인하세요. 등록하면 포인트가 차감됩니다." : "조건과 예상 지급액을 확인한 뒤 회원 모집을 시작하세요."}>
                 확인 & 제출
               </SectionHeader>
 
@@ -947,25 +968,43 @@ export function NewCampaignForm({
 
               {/* 비용 */}
               <div className="rounded-2xl border border-brand-purple/20 bg-gradient-to-br from-purple-50/60 to-white p-4">
-                <div className="text-sm font-semibold text-gray-800 mb-3">회원 예상 지급액</div>
+                <div className="text-sm font-semibold text-gray-800 mb-3">{agency ? "광고 등록 금액" : "회원 예상 지급액"}</div>
                 <div className="space-y-2 text-sm text-gray-600">
                   {estimate.distributionCost > 0 && (
                     <div className="flex flex-wrap justify-between gap-2">
-                      <span>배포 ({deployCount}건{estimate.uniformRate ? ` × ${formatKRW(estimate.perDist)}` : " · 플랫폼별 단가 합산"})</span>
-                      <span className="font-medium text-gray-800">{formatKRW(estimate.distributionCost)}</span>
+                      <span>배포 ({deployCount}건{estimate.uniformRate ? ` × ${money(estimate.perDist)}` : " · 플랫폼별 단가 합산"})</span>
+                      <span className="font-medium text-gray-800">{money(estimate.distributionCost)}</span>
                     </div>
                   )}
                   {estimate.creationCost > 0 && (
                     <div className="flex flex-wrap justify-between gap-2">
-                      <span>영상제작비 ({videoProductionCount}건 × {formatKRW(perCreation)})</span>
-                      <span className="font-medium text-gray-800">{formatKRW(estimate.creationCost)}</span>
+                      <span>영상제작비 ({videoProductionCount}건 × {money(perCreation)})</span>
+                      <span className="font-medium text-gray-800">{money(estimate.creationCost)}</span>
                     </div>
                   )}
                   <div className="flex justify-between border-t border-brand-purple/20 pt-2 text-base font-bold text-brand-purple">
-                    <span>합계</span>
-                    <span>{formatKRW(estimate.total)}</span>
+                    <span>{agency ? "차감 포인트" : "합계"}</span>
+                    <span>{money(estimate.total)}</span>
                   </div>
-                  <p className="text-xs text-gray-500">모든 모집 건이 승인된 경우의 예상 총액입니다. 실제 수익은 승인 시 회원 지갑에 건별 적립됩니다.</p>
+                  {agency ? <>
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <span>보유 포인트</span>
+                      <span className="font-medium text-gray-800">{formatPoint(agencyBalance)}</span>
+                    </div>
+                    {shortage > 0 ? (
+                      <div role="alert" className="rounded-xl bg-red-50 px-3 py-2.5 text-red-700">
+                        <p className="font-semibold">{formatPoint(shortage)}가 부족합니다.</p>
+                        <p className="mt-0.5 text-xs">새 창에서 충전하고 돌아오면 입력한 내용은 그대로 두고 잔액만 갱신됩니다.</p>
+                        <Link href="/agency/points" target="_blank" className="mt-1 inline-flex min-h-11 items-center font-bold underline">포인트 충전하기</Link>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <span>등록 후 잔액</span>
+                        <span className="font-medium text-gray-800">{formatPoint(agencyBalance - estimate.total)}</span>
+                      </div>
+                    )}
+                    <p className="text-xs text-gray-500">승인이 반려되거나 작업 전에 취소하면 전액, 마감 후 정산하면 완료되지 않은 분량만큼 포인트로 돌려드립니다.</p>
+                  </> : <p className="text-xs text-gray-500">모든 모집 건이 승인된 경우의 예상 총액입니다. 실제 수익은 승인 시 회원 지갑에 건별 적립됩니다.</p>}
                 </div>
               </div>
 
@@ -994,10 +1033,10 @@ export function NewCampaignForm({
                 <NavRow onPrev={goPrev} isLast />
                 <Button
                   type="submit"
-                  disabled={pending || !allTermsAgreed || !distValid}
+                  disabled={pending || !allTermsAgreed || !distValid || shortage > 0}
                   className="mt-3 w-full"
                 >
-                  일거리 등록 및 공개
+                  {agency ? `${formatPoint(estimate.total)} 차감하고 광고 등록` : "일거리 등록 및 공개"}
                 </Button>
                 {state?.message && (
                   <p className={["mt-2 text-center text-sm", state.ok ? "text-green-600" : "text-red-500"].join(" ")}>

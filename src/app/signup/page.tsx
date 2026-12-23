@@ -14,6 +14,8 @@ function SignupForm() {
   const lockedReferralCode = (searchParams.get("ref") || "").trim();
   // 추천인 링크 모드: ?ref=CODE가 있을 때
   const referralLinkMode = Boolean(lockedReferralCode);
+  // 추천 링크로 들어오면 크리에이터 가입만 가능하다
+  const [agency, setAgency] = useState(!referralLinkMode && searchParams.get("type") === "agency");
   const [state, formAction] = useFormActionState(signupAction, initialActionState);
   // 필수 동의 (이용약관 · 개인정보 수집·이용 · 만 14세 이상)
   const [agree, setAgree] = useState({ terms: false, privacy: false, age: false });
@@ -63,13 +65,24 @@ function SignupForm() {
 
   return (
     <AccountPage title="회원가입">
-        <p className="mt-2 text-sm text-gray-500">{referralLinkMode ? "멘토의 추천 코드가 적용됐어요. 이메일을 인증해 주세요." : "이메일을 인증하고 멘토의 추천 코드를 입력해 주세요."}</p>
+        {!referralLinkMode && (
+          <div role="group" aria-label="가입 유형" className="mt-4 grid grid-cols-2 gap-2">
+            {([[false, "크리에이터", "광고를 수행하고 수익 받기"], [true, "대행사", "포인트로 광고 등록하기"]] as const).map(([value, label, hint]) => (
+              <button key={label} type="button" aria-pressed={agency === value} onClick={() => setAgency(value)}
+                className={`rounded-xl border p-3 text-left transition ${agency === value ? "border-brand-purple bg-violet-50" : "border-gray-200 bg-white hover:border-violet-300"}`}>
+                <span className={`block text-sm font-bold ${agency === value ? "text-brand-purple" : "text-gray-800"}`}>{label}</span>
+                <span className="mt-0.5 block break-keep text-xs text-gray-500">{hint}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="mt-3 text-sm text-gray-500">{agency ? "가입비 없이 바로 이용할 수 있어요. 이메일을 인증해 주세요." : referralLinkMode ? "멘토의 추천 코드가 적용됐어요. 이메일을 인증해 주세요." : "이메일을 인증하고 멘토의 추천 코드를 입력해 주세요."}</p>
 
         <form action={formAction} className="mt-6 space-y-5">
-          <input type="hidden" name="role" value="creator" />
+          <input type="hidden" name="role" value={agency ? "agency" : "creator"} />
 
-          <Field label="이름">
-            <Input name="name" placeholder="이름" autoComplete="name" />
+          <Field label={agency ? "업체명" : "이름"}>
+            <Input name="name" placeholder={agency ? "업체명" : "이름"} autoComplete={agency ? "organization" : "name"} />
             <FieldError state={state} name="name" />
           </Field>
 
@@ -99,12 +112,12 @@ function SignupForm() {
             <FieldError state={state} name="password_confirm" />
           </Field>
 
-            <Field label="추천인(멘토) 코드 (필수)">
+            {!agency && <Field label="추천인(멘토) 코드 (필수)">
               <Input name="referral_code" defaultValue={lockedReferralCode} readOnly={referralLinkMode} required className={referralLinkMode ? "bg-gray-100" : undefined} placeholder="멘토의 추천인 코드" />
               {!referralLinkMode && <p className="mt-1 text-xs text-gray-500">크리에이터는 추천인 코드가 있어야 가입할 수 있습니다. 가입 후 가입비를 결제하면 프로회원이 됩니다.</p>}
               {referralLinkMode && <p className="mt-1 text-xs text-violet-700">공유받은 추천인 코드가 자동 적용되어 수정할 수 없습니다.</p>}
               <FieldError state={state} name="referral_code" />
-            </Field>
+            </Field>}
           {/* 약관 동의 (필수) */}
           <fieldset className="rounded-xl border p-3">
             <legend className="sr-only">약관 동의</legend>

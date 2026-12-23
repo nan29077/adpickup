@@ -2,7 +2,7 @@ import { getDb } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { Card, PageHeader, StatusBadge, EmptyState, Badge, Input, Button } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
-import { formatKRW } from "@/lib/money";
+import { formatKRW, formatPoint } from "@/lib/money";
 import { creatorDeployPayout, creatorVideoPayout, nameOf } from "@/lib/queries";
 import { PLATFORM_LABELS } from "@/lib/schema";
 import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
@@ -20,6 +20,7 @@ import { safeHref } from "@/lib/url";
 import { campaignProgress, consumedCampaignPoints, isCampaignActive, isPastDeadline } from "@/lib/campaign-workflow";
 import Link from "next/link";
 import type { AdCampaign, Database } from "@/lib/schema";
+import { activeAgencyOwner } from "@/lib/agency";
 
 type TabKey = "review" | "active" | "closed" | "all";
 const TABS: { key: TabKey; label: string }[] = [
@@ -39,6 +40,8 @@ function unreadMemberMessages(db: Database, campaignId: string): number {
 function needsReview(db: Database, c: AdCampaign): boolean {
   if (c.status === "admin_review") return true;
   if (!isCampaignActive(c)) return false;
+  // 대행사 광고의 선발·검수·대화는 대행사가 맡는다. 관리자는 분쟁만 확인하면 된다
+  if (activeAgencyOwner(db, c)) return (db.campaign_participations ?? []).some((p) => p.campaign_id === c.id && p.status === "disputed");
   return campaignProgress(db, c).pendingReview > 0 || unreadMemberMessages(db, c.id) > 0 ||
     (db.campaign_participations ?? []).some((p) => p.campaign_id === c.id && p.status === "applied");
 }
@@ -97,7 +100,7 @@ export default async function AdminCampaignsPage({
 
   return (
     <div className="space-y-4">
-      <PageHeader title="일거리 관리" description="회원 신청을 확인하고 작업물을 검수하세요. 승인 시 등록 당시의 단가로 적립됩니다."
+      <PageHeader title="일거리 관리" description="회원 신청을 확인하고 작업물을 검수하세요. 대행사가 등록한 광고는 승인해야 회원에게 공개됩니다."
         action={<Link href="/admin/campaigns/new" className="ops-add">＋ 일거리 등록</Link>} />
       {notice && (
         <div className={`rounded-xl px-4 py-3 text-sm font-medium ${noticeIsError ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>
@@ -132,6 +135,7 @@ export default async function AdminCampaignsPage({
           const dels = db.campaign_deliveries.filter((d) => d.campaign_id === c.id);
           const initialComments = commentsBycampaign[c.id] ?? [];
           const pts = (db.campaign_participations ?? []).filter((x) => x.campaign_id === c.id);
+          const agency = activeAgencyOwner(db, c);
           return (
             <Card key={c.id}>
               <div id={"job-"+c.id}/>
@@ -141,7 +145,8 @@ export default async function AdminCampaignsPage({
                     <h3 className="font-bold text-gray-900">{c.title}</h3>
                     <StatusBadge status={c.status} />
                     {isCampaignActive(c) && isPastDeadline(c.end_date) && <Badge tone="yellow">마감됨</Badge>}
-                    {unreadMemberMessages(db, c.id) > 0 && <Badge tone="purple">새 메시지 {unreadMemberMessages(db, c.id)}</Badge>}
+                    {agency && <Badge tone="blue">대행사 · {agency.name}</Badge>}
+                    {!agency && unreadMemberMessages(db, c.id) > 0 && <Badge tone="purple">새 메시지 {unreadMemberMessages(db, c.id)}</Badge>}
                   </div>
                   <p className="mt-1 text-sm text-gray-500">
                     {c.brand_name || "애드픽업"} · {CAMPAIGN_TYPE_LABELS[c.campaign_type]}
@@ -168,7 +173,8 @@ export default async function AdminCampaignsPage({
               {c.status === "admin_review" && (
                 <form action={reviewCampaignAction} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl bg-gray-50 p-3">
                   <input type="hidden" name="id" value={c.id} />
-                  <Input name="admin_memo" placeholder="관리자 메모 (선택)" className="max-w-xs" />
+                  <Input name="admin_memo" aria-label="관리자 메모" placeholder={c.point_spent > 0 ? "메모 또는 반려 사유 (대행사에게 전달)" : "관리자 메모 (선택)"} className="max-w-xs" />
+                  {c.point_spent > 0 && <p className="w-full text-xs text-gray-500">반려하면 차감한 {formatPoint(c.point_spent)}를 대행사에게 전액 환불합니다.</p>}
                   <Button name="decision" value="publish">
                     승인 및 노출
                   </Button>
@@ -226,7 +232,7 @@ export default async function AdminCampaignsPage({
 
               {pts.length > 0 && (
                 <div className="mt-3 border-t border-gray-100 pt-3">
-                  <div className="mb-2 text-xs font-bold text-gray-500">참여자 검토</div>
+                  <div className="mb-2 text-xs font-bold text-gray-500">참여자 검토{agency && " · 선발과 검수는 대행사가 진행합니다. 필요할 때만 대신 처리하세요."}</div>
                   <div className="space-y-2">
                     {pts.map((pt) => (
                       <div key={pt.id} className="rounded-lg bg-gray-50 px-3 py-2 text-sm">
@@ -319,6 +325,7 @@ export default async function AdminCampaignsPage({
                           creatorName={nameOf(db, pt.creator_id)}
                           adminId={user.id}
                           adminName={user.name}
+                          observing={!!agency}
                           initialMessages={(db.campaign_direct_messages ?? []).filter((m) => m.participation_id === pt.id)}
                         />
                       </div>

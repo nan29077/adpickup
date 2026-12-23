@@ -12,13 +12,15 @@ interface Props {
   adminId: string;
   adminName: string;
   initialMessages: CampaignDirectMessage[];
+  /** 대행사가 담당하는 대화를 관리자가 살펴볼 때: 새 메시지 표시를 하지 않는다 */
+  observing?: boolean;
 }
 
 /** 관리자 일거리 관리 화면에서 참여 회원과 주고받는 1:1 대화 (펼쳤을 때만 불러오고 읽음 처리한다) */
-export function AdminParticipationChat({ participationId, campaignId, creatorId, creatorName, adminId, adminName, initialMessages }: Props) {
+export function AdminParticipationChat({ participationId, campaignId, creatorId, creatorName, adminId, adminName, initialMessages, observing = false }: Props) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState(initialMessages);
-  const unread = messages.filter((m) => !m.read && m.from_role !== "admin").length;
+  const unread = observing ? 0 : messages.filter((m) => !m.read && m.from_role !== "admin").length;
   const panelId = `chat-${participationId}`;
   return (
     <div className="mt-2">

@@ -1,3 +1,4 @@
+import { isAgency } from "./agency";
 import { getDb } from "./db";
 import type { AdCampaign, Database, Platform, SocialPlatform } from "./schema";
 
@@ -22,7 +23,7 @@ export function categoriesByPlatform(db: Database, platform: Platform) {
 }
 
 export function adminStats(db = getDb()) {
-  const members = db.profiles.filter(p=>p.role==="creator");
+  const members = db.profiles.filter(p=>p.role==="creator" || isAgency(p));
   const pendingPayout = db.wallets.reduce((s, w) => s + w.available_balance, 0);
   const totalPayments = db.payments
     .filter((p) => p.status === "paid")

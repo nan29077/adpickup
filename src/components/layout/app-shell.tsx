@@ -11,13 +11,29 @@ import { NavIcon } from "@/components/icons";
 import { SupportWidget } from "@/components/support/support-widget";
 import "./app-shell.css";
 
-const shortcuts = [
-  { href: "/creator", label: "대시보드" },
-  { href: "/creator/campaigns", label: "캠페인" },
-  { href: "/creator/wallet", label: "수익" },
-];
+const areas = {
+  creator: {
+    home: "/creator",
+    label: "크리에이터",
+    shortcuts: [
+      { href: "/creator", label: "대시보드" },
+      { href: "/creator/campaigns", label: "캠페인" },
+      { href: "/creator/wallet", label: "수익" },
+    ],
+  },
+  agency: {
+    home: "/agency",
+    label: "대행사",
+    shortcuts: [
+      { href: "/agency", label: "대시보드" },
+      { href: "/agency/campaigns", label: "내 광고" },
+      { href: "/agency/points", label: "포인트" },
+    ],
+  },
+};
 
 export function AppShell({
+  area = "creator",
   nav,
   userName,
   roleLabel,
@@ -27,6 +43,7 @@ export function AppShell({
   showSupport = true,
   children,
 }: {
+  area?: keyof typeof areas;
   nav: NavItem[];
   userName: string;
   roleLabel: string;
@@ -36,6 +53,7 @@ export function AppShell({
   showSupport?: boolean;
   children: React.ReactNode;
 }) {
+  const { home, label: areaLabel, shortcuts } = areas[area];
   const pathname = usePathname();
   const drawer = useRef<HTMLDialogElement>(null);
   const active = nav.filter(item => pathname === item.href || pathname.startsWith(item.href + "/"))
@@ -60,21 +78,21 @@ export function AppShell({
       {logo}
       <button type="button" className="sc-mobile" aria-label="메뉴 닫기" onClick={closeMenu}><X size={21}/></button>
     </div>
-    <nav aria-label="크리에이터 메뉴">
+    <nav aria-label={areaLabel + " 메뉴"}>
       {nav.map(item => <div key={item.href}>
         {item.group && <div className="sc-group">{item.group}</div>}
         <Link href={item.href} prefetch={false} onClick={closeMenu}
           aria-current={active?.href === item.href ? "page" : undefined}>
           <NavIcon name={item.icon} size={18}/>
           {item.label}
-          {item.href === "/creator/notifications" && unreadCount > 0 &&
+          {item.href === home + "/notifications" && unreadCount > 0 &&
             <span className="sc-unread">{unreadCount > 99 ? "99+" : unreadCount}</span>}
         </Link>
       </div>)}
     </nav>
     <Link className="sc-rail-home" href="/" onClick={closeMenu}><ExternalLink size={16}/>사이트 보기</Link>
     <div className="sc-account">
-      <Link href="/creator/settings" onClick={closeMenu} aria-label={userName + " 계정 설정"}>
+      <Link href={home + "/settings"} onClick={closeMenu} aria-label={userName + " 계정 설정"}>
         {avatarUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={avatarUrl} alt="" width={38} height={38}/>
@@ -89,7 +107,7 @@ export function AppShell({
 
   return <div className={`sc-app-shell sc-app-shell-${sidebarSide}`}>
     <aside className="sc-rail">{rail}</aside>
-    <dialog className="sc-drawer" ref={drawer} aria-label="크리에이터 전체 메뉴"
+    <dialog className="sc-drawer" ref={drawer} aria-label={areaLabel + " 전체 메뉴"}
       onClick={e => { if (e.target === e.currentTarget) closeMenu(); }}>
       <div className="sc-rail">{rail}</div>
     </dialog>
@@ -99,9 +117,9 @@ export function AppShell({
           <Menu size={23}/>
         </button>
         {logo}
-        <div className="sc-crumb"><Link href="/creator">크리에이터</Link><ChevronRight size={15}/><b>{active?.label}</b></div>
+        <div className="sc-crumb"><Link href={home}>{areaLabel}</Link><ChevronRight size={15}/><b>{active?.label}</b></div>
         <Link className="sc-view-site" href="/"><ExternalLink size={16}/>사이트 보기</Link>
-        <Link className="sc-bell" href="/creator/notifications" aria-label={unreadCount ? `미확인 알림 ${unreadCount}개` : "알림"}>
+        <Link className="sc-bell" href={home + "/notifications"} aria-label={unreadCount ? `미확인 알림 ${unreadCount}개` : "알림"}>
           <Bell size={21}/>{unreadCount > 0 && <i/>}
         </Link>
       </header>

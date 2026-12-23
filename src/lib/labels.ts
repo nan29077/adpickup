@@ -116,7 +116,7 @@ export const POINT_TX_TYPE_LABELS: Record<string, string> = {
   spend: "사용",
   refund: "환불",
   adjustment: "조정",
-  commission: "대행사 수수료 적립",
+  commission: "수수료",
 };
 
 export const PAYMENT_TYPE_LABELS: Record<string, string> = {

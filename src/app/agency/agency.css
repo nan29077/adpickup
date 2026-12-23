@@ -1,0 +1,55 @@
+/* 대행사 화면. 대시보드 기본 틀은 크리에이터 대시보드(creator.css)와 같이 쓴다. */
+.agency-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px 28px;
+  padding: clamp(22px, 3cqi, 36px);
+  border-radius: 22px;
+  background: radial-gradient(ellipse at 96% 114%,#f8e3ff,transparent 38%),
+    radial-gradient(ellipse 42% 155% at 79% 45%,#d5c9ff,transparent 90%),
+    linear-gradient(112deg,#f0efff,#ebe6ff);
+}
+.agency-intro > div:first-child { flex: 1 1 280px; min-width: 0; }
+.agency-intro h1 { margin: 6px 0 4px; font-size: clamp(22px, 3cqi, 32px); font-weight: 810; letter-spacing: -.045em; line-height: 1.25; }
+.agency-intro p { color: #595670; font-size: 15px; line-height: 1.55; }
+.agency-balance {
+  flex: 0 1 300px;
+  min-width: min(100%, 240px);
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: #fffffff0;
+  box-shadow: 0 8px 26px #5a3fd014;
+}
+.agency-balance span { display: block; color: var(--muted); font-size: 13px; font-weight: 600; }
+.agency-balance strong { display: block; margin: 2px 0 12px; color: #6037e7; font-size: clamp(24px, 6cqi, 32px); font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.agency-balance .ui-button { width: 100%; }
+.agency-steps { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; counter-reset: step; }
+.agency-steps li { counter-increment: step; padding: 14px; border-radius: 14px; background: var(--canvas); font-size: 13px; line-height: 1.5; color: var(--muted); }
+.agency-steps li::before { content: counter(step); display: grid; place-items: center; width: 24px; height: 24px; margin-bottom: 8px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 12px; font-weight: 750; }
+.agency-steps b { display: block; color: var(--ink); font-size: 14px; font-weight: 720; }
+.agency-ad { display: grid; gap: 12px; }
+.agency-ad-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+.agency-ad-head h2 { font-size: 17px; font-weight: 740; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.agency-ad-head p { margin-top: 3px; color: var(--muted); font-size: 13px; }
+.agency-ad-cost { text-align: right; font-variant-numeric: tabular-nums; }
+.agency-ad-cost strong { display: block; color: #6037e7; font-size: 18px; font-weight: 780; }
+.agency-ad-cost small { color: var(--muted); font-size: 12px; }
+.agency-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.agency-facts div { padding: 10px 12px; border-radius: 12px; background: var(--canvas); }
+.agency-facts dt { color: var(--muted); font-size: 12px; font-weight: 560; }
+.agency-facts dd { margin-top: 2px; font-size: 15px; font-weight: 720; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.agency-person { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.agency-person-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 14px; }
+.agency-person-top b { font-weight: 700; }
+.agency-review { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.agency-review form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.agency-review input[type=text] { min-height: 44px; min-width: 0; width: 180px; flex: 1 1 140px; padding: 8px 12px; border: 1px solid #dcdce9; border-radius: 12px; font-size: 14px; }
+.agency-review .ui-button { min-height: 44px; }
+@container (max-width: 640px) {
+  .agency-steps { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 480px) {
+  .agency-ad-cost { text-align: left; }
+}

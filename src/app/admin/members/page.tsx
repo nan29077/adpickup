@@ -11,6 +11,8 @@ import { isProMember, GENERAL_MEMBER_LABEL, PRO_MEMBER_LABEL } from "@/lib/membe
 import { SOCIAL_PLATFORM_LABELS, displayName } from "@/lib/schema";
 import { safeHref } from "@/lib/url";
 import { requireAdmin } from "@/lib/auth";
+import { isAgency, pointBalance } from "@/lib/agency";
+import { formatPoint } from "@/lib/money";
 
 const toneClass: Record<string, string> = {
   gray:   "bg-gray-100 text-gray-600",
@@ -21,13 +23,14 @@ const toneClass: Record<string, string> = {
   purple: "bg-purple-100 text-purple-700",
 };
 
-type Tab = "all" | "creator" | "general" | "pro" | "suspended" | "withdrawn";
+type Tab = "all" | "creator" | "agency" | "general" | "pro" | "suspended" | "withdrawn";
 
 const TABS: { key: Tab; label: string }[] = [
   { key: "all", label: "전체" },
   { key: "creator", label: "크리에이터" },
   { key: "general", label: "일반회원" },
   { key: "pro", label: "프로회원" },
+  { key: "agency", label: "대행사" },
   { key: "suspended", label: "정지 회원" },
   { key: "withdrawn", label: "탈퇴 회원" },
 ];
@@ -43,7 +46,7 @@ export default async function AdminMembersPage({
   const tab = (searchParams.tab ?? "all") as Tab;
 
   const allMembers = db.profiles
-    .filter((p) => p.role === "creator")
+    .filter((p) => p.role === "creator" || isAgency(p))
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
   const query = searchParams.q?.trim().toLowerCase() || "";
@@ -55,7 +58,7 @@ export default async function AdminMembersPage({
     if (tab === "suspended")  return m.status === "suspended";
     if (tab === "general")    return m.role === "creator" && !isProMember(db, m);
     if (tab === "pro")       return m.role === "creator" && isProMember(db, m);
-    return m.role === tab;
+    return tab === "agency" ? isAgency(m) : m.role === "creator";
   });
 
   // 인증 요청(pending) 우선, 그다음 미인증 채널
@@ -66,7 +69,8 @@ export default async function AdminMembersPage({
   const currentMembers = allMembers.filter((m) => m.status !== "withdrawn");
   const counts = {
     all:        allMembers.length,
-    creator:    currentMembers.length,
+    creator:    currentMembers.filter((m) => m.role === "creator").length,
+    agency:     currentMembers.filter(isAgency).length,
     general:    currentMembers.filter((m) => !isProMember(db, m)).length,
     pro:        currentMembers.filter((m) => isProMember(db, m)).length,
     suspended:  allMembers.filter((m) => m.status === "suspended").length,
@@ -145,7 +149,7 @@ export default async function AdminMembersPage({
           <thead>
             <tr>
               <Th>회원</Th><Th>역할</Th><Th>추천코드</Th><Th>추천인</Th>
-              <Th>가입일</Th><Th>회원 등급</Th><Th>상태</Th><Th>관리</Th>
+              <Th>가입일</Th><Th>등급 · 포인트</Th><Th>상태</Th><Th>관리</Th>
             </tr>
           </thead>
           <tbody>
@@ -163,7 +167,7 @@ export default async function AdminMembersPage({
                   </Link>
                 </Td>
                 <Td>{ROLE_LABELS[m.role]}</Td>
-                <Td className="font-mono">{m.referral_code}</Td>
+                <Td className="font-mono">{m.role === "creator" ? m.referral_code : "-"}</Td>
                 <Td>{nameOf(db, m.referred_by_user_id) || "-"}</Td>
                 <Td>{formatDate(m.created_at)}</Td>
                 <Td>
@@ -176,6 +180,8 @@ export default async function AdminMembersPage({
                     ) : (
                       <span className="whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">{GENERAL_MEMBER_LABEL} · 결제 전</span>
                     )
+                  ) : isAgency(m) && m.status !== "withdrawn" ? (
+                    <span className="whitespace-nowrap text-xs font-semibold text-gray-600">포인트 {formatPoint(pointBalance(db, m.id))}</span>
                   ) : <span className="text-xs text-gray-300">-</span>}
                 </Td>
                 <Td>

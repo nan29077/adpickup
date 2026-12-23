@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb, tx } from "../db";
 import { getCurrentUser } from "../auth";
+import { canPay } from "../payment/access";
 import { getPaymentProvider, paymentProviderReady } from "../payment/provider";
 import { applyPaymentEffects } from "../payment/effects";
 import { audit, createPayment } from "../services";
@@ -18,12 +19,12 @@ const now = () => new Date().toISOString();
 export async function issueDepositAction(fd: FormData): Promise<void> {
   if (!paymentProviderReady() || fd.has("voucher")) return;
   const user = await getCurrentUser();
-  if (user?.role !== "creator" || user.status !== "active") return;
+  if (!user) return;
   const id = fd.get("payment_id");
   if (typeof id !== "string" || !id || fd.getAll("payment_id").length !== 1) return;
   tx((db) => {
     const p = db.payments.find((row) => row.id === id && row.user_id === user.id);
-    if (!p || p.provider !== "mock" || p.status !== "pending" || p.payment_type === "point_charge" || activeDeposit(p) ||
+    if (!p || p.provider !== "mock" || p.status !== "pending" || !canPay(user, p.payment_type) || activeDeposit(p) ||
         !Number.isSafeInteger(p.amount) || p.amount <= 0 || p.metadata_json.provider_payment_id_pending ||
         Number(p.metadata_json.confirm_lock_at) > Date.now() - 600000) return;
     if (p.payment_type === "credit_charge" && !creditChargeAllowed(db, user).ok) return;
@@ -47,14 +48,14 @@ export async function confirmPaymentAction(formData: FormData): Promise<void> {
   const forceFail = formData.get("force_fail") === "1";
 
   const user = await getCurrentUser();
-  if (user?.role !== "creator" || user.status !== "active") return;
+  if (!user) return;
   // 운영 환경에서 PG가 연동되지 않았으면 결제를 시도하지 않는다 (Mock은 항상 실패 → '결제 실패' 기록만 쌓이는 문제)
   if (!paymentProviderReady()) return;
 
   const db0 = getDb();
   const payment0 = db0.payments.find((p) => p.id === paymentId);
   if (!payment0) return;
-  if (payment0.user_id !== user.id || payment0.provider !== "mock" || payment0.payment_type === "point_charge") return;
+  if (payment0.user_id !== user.id || payment0.provider !== "mock" || !canPay(user, payment0.payment_type)) return;
   if (payment0.status !== "pending" || !Number.isSafeInteger(payment0.amount) || payment0.amount <= 0) return;
   const retry = formData.get("retry_apply") === "1";
   const selection = retry ? approvedSelection(payment0) : paymentSelection(formData);

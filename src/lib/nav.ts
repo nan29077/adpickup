@@ -19,6 +19,7 @@ export function navForRole(role: Role, _advertiserType?: AdvertiserType | null, 
         { href: "/admin/inquiries", label: "고객 문의", icon: "IconMessageSquare" },
         { href: "/admin/notifications", label: "알림 센터", icon: "IconBell" },
         { href: "/admin/payments", label: "결제 관리", icon: "IconCreditCard", group: "결제 및 정산" },
+        { href: "/admin/points", label: "대행사 포인트", icon: "IconGem" },
         { href: "/admin/payouts", label: "출금 신청", icon: "IconWallet" },
 
         { href: "/admin/referrals", label: "추천 수당", icon: "IconUsers" },
@@ -59,6 +60,13 @@ export function navForRole(role: Role, _advertiserType?: AdvertiserType | null, 
         { href: "/creator/settings", label: "설정", icon: "IconSettings" },
       ];
     case "advertiser":
-      return [];
+      return [
+        { href: "/agency", label: "대시보드", icon: "IconDashboard" },
+        { href: "/agency/campaigns", label: "내 광고", icon: "IconMegaphone", group: "광고" },
+        { href: "/agency/campaigns/new", label: "광고 등록", icon: "IconPlus" },
+        { href: "/agency/points", label: "포인트 충전·내역", icon: "IconGem", group: "결제" },
+        { href: "/agency/notifications", label: "알림", icon: "IconBell", group: "계정" },
+        { href: "/agency/settings", label: "설정", icon: "IconSettings" },
+      ];
   }
 }

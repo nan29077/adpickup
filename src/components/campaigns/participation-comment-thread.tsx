@@ -33,7 +33,7 @@ function roleBubbleStyle(role: ParticipationComment["author_role"], isMine: bool
 }
 
 function roleLabel(role: ParticipationComment["author_role"]) {
-  if (role === "advertiser") return "운영자";
+  if (role === "advertiser") return "대행사";
   if (role === "creator") return "크리에이터";
   return "관리자";
 }

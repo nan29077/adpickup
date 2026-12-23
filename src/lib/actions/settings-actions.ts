@@ -34,6 +34,7 @@ export async function updateNicknameAction(
     }
   });
   revalidatePath("/creator", "layout");
+  revalidatePath("/agency", "layout");
   revalidatePath("/creator/settings");
   return {
     ok: true,
@@ -106,7 +107,7 @@ export async function changePasswordAction(
 // --- 회원 탈퇴 ----------------------------------------------------------
 export async function withdrawAccountAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireUser();
-  if (user.role !== "creator") return { ok: false, message: "관리자 계정은 이 화면에서 탈퇴할 수 없습니다." };
+  if (user.role === "admin") return { ok: false, message: "관리자 계정은 이 화면에서 탈퇴할 수 없습니다." };
   if (fd.get("agree_withdraw") !== "1") {
     return { ok: false, message: "안내를 확인하고 동의해 주세요.", fieldErrors: { agree_withdraw: "동의가 필요합니다." } };
   }

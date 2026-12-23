@@ -123,16 +123,16 @@ export default async function AdminSettingsPage({ searchParams: searchParamsP }:
       <Card>
         <h2 id="creation" className="text-lg font-bold text-gray-900">영상 제작 단가</h2>
         <p className="mt-1 mb-4 text-sm text-gray-500">
-          건별 회원 지급액은 일거리 등록 시 확정됩니다. 내부 기준 금액은 예산 비교용이며 등록 시 결제가 발생하지 않습니다.
+          건별 회원 지급액은 일거리 등록 시 확정됩니다. 대행사 단가는 대행사가 광고를 등록할 때 포인트로 차감하는 금액입니다.
         </p>
         <form action={updateVideoPricingAction} className="mt-4 space-y-3">
           <div className="hidden sm:grid sm:grid-cols-[120px_1fr_1fr_1fr] gap-3 px-1 text-xs font-semibold text-gray-400">
-            <span>구간</span><span>내부 기준액(원)</span><span>크리에이터 제작 단가(원)</span><span>예상 차액</span>
+            <span>구간</span><span>대행사 단가(원)</span><span>크리에이터 제작 단가(원)</span><span>건당 차액</span>
           </div>
           {s.video_pricing_tiers.map((t) => (
             <div key={t.key} className="grid items-end gap-3 sm:grid-cols-[120px_1fr_1fr_1fr] rounded-xl border border-gray-100 p-3 sm:border-0 sm:p-1">
               <Label>{t.label}{t.max_seconds === null ? " (기준가)" : ""}</Label>
-              <Field label="내부 기준액">
+              <Field label="대행사 단가">
                 <Input type="number" name={`tier_${t.key}_charge`} defaultValue={t.advertiser_charge ?? 0} min={0} />
               </Field>
               <Field label="크리에이터 제작 단가">
@@ -152,7 +152,7 @@ export default async function AdminSettingsPage({ searchParams: searchParamsP }:
         <h2 id="distribution" className="text-lg font-bold text-gray-900">채널별 배포 단가 (1건 기준)</h2>
         <form action={updateDistributionAction} className="mt-4 space-y-3">
           <div className="hidden sm:grid sm:grid-cols-4 gap-3 px-1 text-xs font-semibold text-gray-400">
-            <span>플랫폼</span><span>회원 지급액(원)</span><span>내부 기준액(원)</span><span>예상 차액</span>
+            <span>플랫폼</span><span>회원 지급액(원)</span><span>대행사 단가(원)</span><span>건당 차액</span>
           </div>
           {s.distribution_rates.map((r) => (
             <div key={r.platform} className="grid items-end gap-3 sm:grid-cols-4 rounded-xl border border-gray-100 p-3 sm:border-0 sm:p-1">
@@ -160,7 +160,7 @@ export default async function AdminSettingsPage({ searchParams: searchParamsP }:
               <Field label="회원 지급액(원)">
                 <Input type="number" name={`${r.platform}_payout`} defaultValue={r.creator_payout} min={0} />
               </Field>
-              <Field label="내부 기준액(원)">
+              <Field label="대행사 단가(원)">
                 <Input type="number" name={`${r.platform}_charge`} defaultValue={r.advertiser_charge} min={0} />
               </Field>
               <div className="text-sm font-semibold text-green-600 pb-2">
@@ -173,7 +173,7 @@ export default async function AdminSettingsPage({ searchParams: searchParamsP }:
             <Field label="크리에이터 지급액 (원)">
               <Input type="number" name="extra_creation_creator_payout" defaultValue={s.extra_creation_creator_payout} min={0} />
             </Field>
-            <Field label="내부 기준액 (원)">
+            <Field label="대행사 단가 (원)">
               <Input type="number" name="extra_creation_advertiser_charge" defaultValue={s.extra_creation_advertiser_charge} min={0} />
             </Field>
             <div className="text-sm font-semibold text-green-600 pb-2">

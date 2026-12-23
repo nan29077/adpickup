@@ -11,6 +11,7 @@ import { formatKRW } from "@/lib/money";
 import { CAMPAIGN_TYPE_LABELS, statusLabel } from "@/lib/labels";
 import { SOCIAL_PLATFORM_LABELS } from "@/lib/schema";
 import { isPastDeadline } from "@/lib/campaign-workflow";
+import { activeAgencyOwner, isAgency } from "@/lib/agency";
 
 const channels = [
   ["instagram","#7554f6"], ["youtube","#48b4f8"], ["tiktok","#ff9676"],
@@ -35,14 +36,15 @@ export default async function AdminDashboard() {
   const pending = payouts.reduce((s,r)=>s+r.amount,0);
   const earnings = db.wallet_transactions.filter(t=>t.amount>0 && t.status!=="cancelled").reduce((s,t)=>s+t.amount,0);
   const tasks = [
-    { title:"선발 및 작업물 검토", count:db.campaign_participations.filter(p=>["applied","video_submitted","deploy_submitted","disputed"].includes(p.status)).length, href:"/admin/campaigns?tab=review", Icon:Megaphone },
+    { title:"대행사 광고 승인", count:campaigns.filter(c=>c.status==="admin_review").length, href:"/admin/campaigns?tab=review", Icon:Megaphone },
+    { title:"선발 및 작업물 검토", count:db.campaign_participations.filter(p=>p.status==="disputed" || (["applied","video_submitted","deploy_submitted"].includes(p.status) && !activeAgencyOwner(db, campaigns.find(c=>c.id===p.campaign_id)))).length, href:"/admin/campaigns?tab=review", Icon:Megaphone },
     { title:"채널 인증 요청", count:db.social_accounts.filter(a=>a.verified_status==="pending").length, href:"/admin/members#channels", Icon:ShieldCheck },
     { title:"출금 신청 처리", count:payouts.length, href:"/admin/payouts", Icon:Wallet },
     { title:"답변 대기 문의", count:db.support_threads.filter(t=>t.status==="waiting").length+(db.guest_inquiries ?? []).filter(i=>i.status==="waiting").length, href:"/admin/inquiries", Icon:MessageSquare },
   ];
   const launchTodo = launchReadiness(db).filter(i=>i.state==="todo").length;
   const metrics = [
-    {title:"전체 회원", value:stats.totalMembers+"명", text:`프로 ${pro}명 · 일반 ${members.length-pro}명`, Icon:Users, href:"/admin/members"},
+    {title:"전체 회원", value:stats.totalMembers+"명", text:`프로 ${pro}명 · 일반 ${members.length-pro}명 · 대행사 ${db.profiles.filter(isAgency).length}곳`, Icon:Users, href:"/admin/members"},
     {title:"진행 중인 일거리",value:active+"건",text:`전체 ${campaigns.length}건 · 완료 ${campaigns.filter(c=>c.status==="completed").length}건`, Icon:Megaphone, href:"/admin/campaigns?tab=active"},
     {title:"누적 결제액",value:formatKRW(stats.totalPayments),text:`결제 완료 ${db.payments.filter(p=>p.status==="paid").length}건`,Icon:CreditCard,href:"/admin/payments"},
     {title:"출금 대기액",value:formatKRW(pending),text:`지급 대기 ${payouts.length}건`,Icon:Wallet,href:"/admin/payouts"},

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getDb } from "./db";
 import { getSessionClaims } from "./session";
+import { isAgency } from "./agency";
 import type { Profile, Role } from "./schema";
 
 // ===========================================================================
@@ -13,7 +14,9 @@ export async function getCurrentUser(): Promise<Profile | null> {
   if (!claims) return null;
   const db = getDb();
   const user = db.profiles.find((p) => p.id === claims.userId) ?? null;
-  if (!user || user.role === "advertiser" || user.status === "suspended" || user.status === "withdrawn") return null;
+  if (!user || user.status === "suspended" || user.status === "withdrawn") return null;
+  // 광고주 계정은 대행사만 이용할 수 있다 (예전 실행사 계정은 종료)
+  if (user.role === "advertiser" && !isAgency(user)) return null;
   // 로그아웃·비밀번호 변경 이후 발급 전 토큰은 무효
   if ((user.session_version ?? 0) !== claims.version) return null;
   return user;

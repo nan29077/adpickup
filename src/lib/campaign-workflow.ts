@@ -5,6 +5,7 @@
 // 모든 함수는 db 스냅샷을 직접 수정하므로 반드시 tx() 내부에서 호출한다.
 // ===========================================================================
 
+import { activeAgencyOwner, isAgency } from "./agency";
 import { cancelledByReviewer } from "./participation-rules";
 import { genId } from "./crypto";
 import { formatDate } from "./date";
@@ -121,6 +122,11 @@ export function hasDownloadedVideo(db: Database, participationId: string): boole
   return (db.campaign_videos ?? []).some((v) => v.assigned_participation_id === participationId && (v.status === "downloaded" || !!v.downloaded_at));
 }
 
+/** 관리자는 모든 광고를, 대행사는 직접 등록한 광고만 선발·검수·취소할 수 있다 */
+export function managesCampaign(actor: Profile, campaign: AdCampaign): boolean {
+  return actor.role === "admin" || (isAgency(actor) && campaign.advertiser_id === actor.id);
+}
+
 // --- 알림 헬퍼 ----------------------------------------------------------------
 
 export function adminIds(db: Database): string[] {
@@ -138,18 +144,20 @@ export function notifyAdmins(db: Database, params: { title: string; message: str
 export function campaignLinkFor(db: Database, recipientId: string, campaignId: string): string {
   const role = db.profiles.find((p) => p.id === recipientId)?.role;
   if (role === "admin") return "/admin/campaigns?tab=all#job-" + campaignId;
+  if (role === "advertiser") return "/agency/campaigns/" + campaignId;
   return "/creator/campaigns";
 }
 
-/** 캠페인 소유 운영자에게 알림 (계정이 없으면 관리자에게 전달) */
+/** 광고를 등록한 관리자·대행사에게 알림 (계정이 없거나 정지되었으면 관리자에게 전달) */
 function notifyCampaignOwner(
   db: Database,
   campaign: AdCampaign,
   params: { title: string; message: string; category?: NotificationCategory }
 ): void {
   const owner = db.profiles.find((p) => p.id === campaign.advertiser_id);
-  if (owner?.role === "admin") {
-    notifyUser(db, { recipientId: owner.id, ...params, link: campaignLinkFor(db, owner.id, campaign.id) });
+  if (owner?.role === "admin" || activeAgencyOwner(db, campaign)) {
+    const recipientId = campaign.advertiser_id;
+    notifyUser(db, { recipientId, ...params, link: campaignLinkFor(db, recipientId, campaign.id) });
   } else {
     notifyAdmins(db, { title: params.title, message: params.message, link: "/admin/campaigns" });
   }
@@ -428,7 +436,7 @@ export function reviewParticipation(
   if (decision !== "approve" && decision !== "reject") return fail(400, "decision은 approve 또는 reject여야 합니다.");
   const campaign = db.ad_campaigns.find((c) => c.id === participation.campaign_id);
   if (!campaign) return fail(404, "캠페인을 찾을 수 없습니다.");
-  if (actor.role !== "admin") {
+  if (!managesCampaign(actor, campaign)) {
     return fail(403, "본인 캠페인만 승인할 수 있습니다.");
   }
   const type = participationTypeOf(participation);
@@ -847,7 +855,7 @@ export function consumedCampaignPoints(db: Database, campaign: AdCampaign): numb
 export function cancelCampaign(db: Database, actor: Profile, campaignId: string): WorkflowResult<AdCampaign> {
   const campaign = db.ad_campaigns.find((c) => c.id === campaignId);
   if (!campaign) return fail(404, "캠페인을 찾을 수 없습니다.");
-  if (actor.role !== "admin") {
+  if (!managesCampaign(actor, campaign)) {
     return fail(403, "본인 캠페인만 취소할 수 있습니다.");
   }
   if (["completed", "refunded", "rejected", "cancelled"].includes(campaign.status)) {
@@ -891,7 +899,7 @@ export function cancelCampaign(db: Database, actor: Profile, campaignId: string)
   if (actor.role === "admin") {
     notifyCampaignOwner(db, campaign, { title: "관리자가 캠페인을 취소했습니다", message: `${campaign.title}${campaign.point_spent > 0 ? " · 포인트 전액 환불" : ""}`, category: "campaign_status" });
   } else if (wasPublished) {
-    notifyAdmins(db, { title: "운영자가 캠페인을 취소했습니다", message: campaign.title, link: "/admin/campaigns" });
+    notifyAdmins(db, { title: "대행사가 캠페인을 취소했습니다", message: campaign.title, link: "/admin/campaigns" });
   }
   audit(db, { actorId: actor.id, action: "cancel_and_refund_campaign", targetTable: "ad_campaigns", targetId: campaign.id });
   return { ok: true, status: 200, body: campaign, message: campaign.point_spent > 0 ? "캠페인이 취소되고 포인트가 환불되었습니다." : "캠페인이 취소되었습니다." };

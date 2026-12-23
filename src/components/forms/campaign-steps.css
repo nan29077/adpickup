@@ -1,0 +1,13 @@
+/* 일거리·광고 등록 단계 표시 (관리자와 대행사 등록 화면 공용) */
+.ops-steps { display:flex; margin:0 0 22px; }
+.ops-steps li { flex:1; min-width:0; text-align:center; font-weight:560; line-height:1.35; font-size:14px; color:var(--muted); position:relative; }
+.ops-steps li+li::before { content:""; position:absolute; width:100%; height:2px; right:50%; top:15px; background:var(--line); }
+.ops-steps span { position:relative; z-index:1; display:grid; place-items:center; width:32px; height:32px; margin:0 auto 9px; border:1px solid var(--line); border-radius:50%; background:white; font-weight:700; }
+.ops-steps li.is-reached { color:var(--primary); }
+.ops-steps .is-reached span,.ops-steps li.is-reached::before { background:#e4ddff; border-color:#d7ccff; }
+.ops-steps [aria-current=step] span { background:var(--primary); color:white; border-color:var(--primary); box-shadow:0 3px 10px #6941f533; }
+.ops-steps [aria-current=step] { font-weight:750; }
+@media(max-width:680px) {
+  .ops-steps { margin-bottom:16px; }
+  .ops-steps li { font-size:12px; text-wrap:balance; }
+}

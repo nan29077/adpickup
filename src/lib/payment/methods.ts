@@ -47,7 +47,7 @@ export function paymentSelection(fd: FormData): PaymentSelection | null {
   return { method, gift_mode: mode, gift_kind: kind };
 }
 
-export function checkoutPath(id: string, next: "/creator/credit" | "/payment/activate", selection: PaymentSelection) {
+export function checkoutPath(id: string, next: "/creator/credit" | "/agency/points" | "/payment/activate", selection: PaymentSelection) {
   const params = new URLSearchParams({ method: selection.method });
   if (selection.method === "gift_certificate") {
     params.set("gift_mode", selection.gift_mode);
