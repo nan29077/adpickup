@@ -7,11 +7,11 @@ const MARGIN_PRESETS = [
 ];
 
 const BANNER_PRESETS = [
-  { id: "banner-first-shoot", label: "첫 숏폼 촬영" },
+  { id: "banner-first-shoot", label: "제품 촬영 현장" },
   { id: "banner-edit-and-publish", label: "편집하는 크리에이터" },
-  { id: "banner-commerce", label: "쇼츠 커머스 촬영" },
-  { id: "banner-creative-team", label: "캠페인 기획 회의" },
-  { id: "banner-mobile-studio", label: "스마트폰 촬영 현장" },
+  { id: "banner-commerce", label: "헤드폰 상품 사진" },
+  { id: "banner-creative-team", label: "멘토와 멘티" },
+  { id: "banner-mobile-studio", label: "러닝화 착용 컷" },
 ];
 
 export const MARGIN_IMAGE_SLOTS = [
@@ -19,9 +19,9 @@ export const MARGIN_IMAGE_SLOTS = [
 ] as const;
 
 export const BANNER_IMAGE_SLOTS = [
-  { id: "home-banner-1", label: "중앙 · 뷰티", original: "/images/clips/beauty.webp" },
-  { id: "home-banner-2", label: "왼쪽 · 카페", original: "/images/clips/matcha.webp" },
-  { id: "home-banner-3", label: "오른쪽 · 패션", original: "/images/clips/style.webp" },
+  { id: "home-banner-1", label: "중앙 · 크리에이터", original: "/images/clips/creator.webp" },
+  { id: "home-banner-2", label: "왼쪽 · 오렌지 주스", original: "/images/clips/citrus.webp" },
+  { id: "home-banner-3", label: "오른쪽 · 패션", original: "/images/clips/street.webp" },
 ] as const;
 
 export type SiteImageSlot = (typeof MARGIN_IMAGE_SLOTS | typeof BANNER_IMAGE_SLOTS)[number];

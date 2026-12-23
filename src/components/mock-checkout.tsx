@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { ArrowRight, Clock } from "lucide-react";
-import { Input } from "@/components/ui";
-import { SubmitButton } from "@/components/form";
-import { confirmPaymentAction, issueDepositAction } from "@/lib/actions/payment-actions";
+import { Button, Input, LinkButton } from "@/components/ui";
+import { ConfirmDialog, SubmitButton } from "@/components/form";
+import { cancelPendingPaymentAction, confirmPaymentAction, issueDepositAction } from "@/lib/actions/payment-actions";
 import { giftKinds, previewVoucher, type Deposit } from "@/lib/payment/methods";
 import { formatKRW } from "@/lib/money";
 import { formatDateTime } from "@/lib/date";
@@ -15,6 +15,7 @@ interface CheckoutProps {
   orderName: string;
   ready: boolean;
   blockedReason?: string;
+  canCancel?: boolean;
 }
 
 function Total({ amount, orderName }: Pick<CheckoutProps, "amount" | "orderName">) {
@@ -24,22 +25,91 @@ function Total({ amount, orderName }: Pick<CheckoutProps, "amount" | "orderName"
   </div>;
 }
 
-/** 가입비 결제 시작 화면. 대기 주문을 생성하거나 재사용한 뒤 주문 화면에서만 승인한다. */
-export function SignupCheckout({ amount, orderName, ready, startAction }: CheckoutProps & {
+// 주문 화면과 결제 수단 선택 화면을 열어 둔 동안에도 입금 기한을 반영한다.
+function useDepositExpired(deposit: Deposit | null) {
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    if (!deposit) return;
+    const timer = window.setTimeout(() => setExpired(true), Math.max(0, Date.parse(deposit.expiresAt) - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [deposit]);
+  return expired;
+}
+
+// 입금 대기 중 수단을 바꿀 때는 발급된 계좌의 주문부터 종료한다.
+function usePaymentSelection(initial: PaymentChoice, waiting: boolean, cancelId?: string) {
+  const [choice, setChoice] = useState(initial);
+  const [request, setRequest] = useState<"restart" | "gift" | null>(null);
+  const [busy, startTransition] = useTransition();
+  const [showError, setShowError] = useState(false);
+  const changeToGift = request === "gift";
+  const cancel = () => {
+    if (!cancelId || busy) return;
+    const data = new FormData();
+    data.set("payment_id", cancelId);
+    if (changeToGift) data.set("method", "gift_certificate");
+    setRequest(null);
+    setShowError(false);
+    startTransition(async () => {
+      await cancelPendingPaymentAction(data);
+      // 성공하면 결제 수단 선택 화면으로 이동한다. 승인 중처럼 취소할 수 없는 경우만 남는다.
+      setShowError(true);
+    });
+  };
+  const selector = <PaymentSelector choice={choice} locked={busy || (waiting && !cancelId)}
+    onChange={next => {
+      if (waiting && next.method === "gift_certificate") setRequest("gift");
+      else setChoice(next);
+    }} />;
+  const cancelControl = cancelId && <>
+    <Button type="button" variant="outline" disabled={busy} onClick={() => setRequest("restart")}>
+      {busy ? "취소 처리 중…" : "결제 취소"}
+    </Button>
+    {showError && <p role="alert" className="text-red-700">주문 상태를 확인하고 다시 시도해 주세요. 승인 진행 중에는 취소할 수 없어요.</p>}
+    {request && <ConfirmDialog
+      message={changeToGift
+        ? "입금 대기 중인 주문을 취소하고 상품권으로 변경할까요? 기존 가상계좌는 더 이상 사용할 수 없어요."
+        : waiting ? "입금 대기 중인 주문을 취소할까요? 기존 가상계좌는 사용할 수 없게 되고 결제 수단을 다시 선택할 수 있어요."
+          : "이 주문을 취소하고 결제 수단을 다시 선택할까요?"}
+      confirmLabel={changeToGift ? "상품권으로 변경" : "취소하고 다시 선택"}
+      cancelLabel="기존 주문 유지" onConfirm={cancel} onCancel={() => setRequest(null)} />}
+  </>;
+  return { choice, selector, cancelControl, busy };
+}
+
+/** 가입비 결제 시작 화면. 입금 대기 주문도 이곳에서 계속 진행하거나 취소할 수 있다. */
+export function SignupCheckout({ amount, orderName, ready, startAction, pendingId, canCancel, deposit, gift }: CheckoutProps & {
+  pendingId?: string;
+  deposit: Deposit | null;
+  gift: boolean;
   startAction: (data: FormData) => Promise<void>;
 }) {
-  const [choice, setChoice] = useState(defaultChoice);
+  const expired = useDepositExpired(deposit);
+  const waiting = deposit && !expired;
+  const { choice, selector, cancelControl, busy } = usePaymentSelection(
+    gift && !waiting ? { ...defaultChoice, method: "gift_certificate" } : defaultChoice,
+    !!waiting, canCancel ? pendingId : undefined,
+  );
   return (
     <section className="pay-checkout">
       <Total amount={amount} orderName={orderName} />
-      <PaymentSelector choice={choice} onChange={setChoice} />
+      {selector}
+      {expired && <p role="status" className="text-sm text-red-700">입금 기한이 지났습니다. 결제 수단을 다시 선택하세요.</p>}
+      {waiting && <div className="pay-waiting">
+        <p><Clock size={16} />입금 대기 중인 주문이 있어요</p>
+        <p>입금 기한 {formatDateTime(deposit.expiresAt)}</p>
+        {canCancel && <p>상품권 충전을 선택하면 기존 주문을 취소하고 수단을 바꿀 수 있어요.</p>}
+      </div>}
       <PaymentNotice ready={ready} />
-      <form action={ready ? startAction : undefined}>
-        <ChoiceFields choice={choice} />
-        <SubmitButton disabled={!ready} className="w-full" size="lg">
-          {ready ? <>가입비 결제 시작하기 <ArrowRight size={17} /></> : "온라인 결제를 준비 중입니다"}
-        </SubmitButton>
-      </form>
+      {waiting && pendingId
+        ? <LinkButton href={`/payment/${encodeURIComponent(pendingId)}?next=/payment/activate`} size="lg">기존 가상계좌 확인 <ArrowRight size={17}/></LinkButton>
+        : <form action={ready ? startAction : undefined}>
+          <ChoiceFields choice={choice} />
+          <SubmitButton disabled={!ready || busy} className="w-full" size="lg">
+            {ready ? <>가입비 결제 시작하기 <ArrowRight size={17} /></> : "온라인 결제를 준비 중입니다"}
+          </SubmitButton>
+        </form>}
+      {cancelControl}
     </section>
   );
 }
@@ -69,35 +139,31 @@ function TestPin({ paymentId, ready }: { paymentId: string; ready: boolean }) {
   </>;
 }
 
-export function MockCheckout({ paymentId, amount, orderName, ready, deposit, initialChoice = defaultChoice, depositExpired = false, blockedReason }: CheckoutProps & {
+export function MockCheckout({ paymentId, amount, orderName, ready, deposit, canCancel, initialChoice = defaultChoice, depositExpired = false, blockedReason }: CheckoutProps & {
   paymentId: string;
   deposit: Deposit | null;
   initialChoice?: PaymentChoice;
   depositExpired?: boolean;
 }) {
-  const [choice, setChoice] = useState<PaymentChoice>(deposit ? defaultChoice : initialChoice);
-  const [expired, setExpired] = useState(depositExpired);
+  const expired = useDepositExpired(deposit) || depositExpired;
   const waiting = deposit && !expired;
+  const { choice, selector, cancelControl, busy } = usePaymentSelection(
+    deposit ? defaultChoice : initialChoice, !!waiting, canCancel ? paymentId : undefined,
+  );
   const bank = choice.method === "virtual_account";
   const purchase = !bank && choice.giftMode === "purchase";
-
-  useEffect(() => {
-    if (!deposit) return;
-    const timer = window.setTimeout(() => setExpired(true), Math.max(0, Date.parse(deposit.expiresAt) - Date.now()));
-    return () => window.clearTimeout(timer);
-  }, [deposit]);
 
   return (
     <section className="pay-checkout">
       <Total amount={amount} orderName={orderName} />
-      <PaymentSelector choice={choice} onChange={setChoice} locked={!!waiting && ready} />
+      {selector}
       <PaymentNotice ready={ready} blockedReason={blockedReason} />
       {expired && <p role="status" className="text-sm text-red-700">입금 기한이 지났습니다. 결제 수단을 다시 선택하세요.</p>}
 
       {bank && !waiting ? (
         <form action={ready ? issueDepositAction : undefined}>
           <input type="hidden" name="payment_id" value={paymentId} />
-          <SubmitButton disabled={!ready} className="w-full" size="lg">
+          <SubmitButton disabled={!ready || busy} className="w-full" size="lg">
             {ready ? "테스트 가상계좌 발급" : "가상계좌 발급 준비 중"} <ArrowRight size={17} />
           </SubmitButton>
         </form>
@@ -112,17 +178,19 @@ export function MockCheckout({ paymentId, amount, orderName, ready, deposit, ini
               <strong>모의 계좌 {deposit.reference}</strong>
               <p>입금액 {formatKRW(amount)}</p>
               <p>기한 {formatDateTime(deposit.expiresAt)} (한국 시간)</p>
+              {canCancel && <p className="pay-hint mt-2">수단을 바꾸려면 ‘상품권 충전’을, 처음부터 다시 시작하려면 ‘결제 취소’를 선택하세요.</p>}
             </div>
-            <SubmitButton className="w-full" size="lg" disabled={!ready}>테스트 입금 확인</SubmitButton>
+            <SubmitButton className="w-full" size="lg" disabled={!ready || busy}>테스트 입금 확인</SubmitButton>
           </> : purchase ? (
-            <SubmitButton disabled={!ready} size="lg" className="w-full"
+            <SubmitButton disabled={!ready || busy} size="lg" className="w-full"
               confirmMessage={`${giftKinds[choice.giftKind]} ${formatKRW(amount)}을 모의 구매해 이 주문을 결제할까요? 실제 금액이 청구되거나 상품권이 발급되지는 않아요.`}
               confirmLabel="테스트 구매 확인">
               {ready ? "테스트 상품권 구매하기" : "상품권 구매 준비 중"} <ArrowRight size={17} />
             </SubmitButton>
-          ) : <TestPin key={choice.giftKind} paymentId={paymentId} ready={ready} />}
+          ) : <TestPin key={choice.giftKind} paymentId={paymentId} ready={ready && !busy} />}
         </form>
       )}
+      {cancelControl}
       <p className="pay-hint text-center">결제 전 <a href="/refund" target="_blank" rel="noreferrer">환불정책</a>과 <a href="/terms" target="_blank" rel="noreferrer">이용약관</a>을 확인하세요.</p>
     </section>
   );

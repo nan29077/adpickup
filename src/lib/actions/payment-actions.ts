@@ -1,7 +1,10 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { activeDeposit, approvedSelection, checkoutPath, paymentSelection, previewVoucher } from "../payment/methods";
+import {
+  activeDeposit, approvedSelection, canCancelPendingPayment, checkoutPath, isPaymentMethod,
+  paymentApprovalLocked, paymentSelection, previewVoucher,
+} from "../payment/methods";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb, tx } from "../db";
@@ -15,6 +18,36 @@ import { notifyAdmins } from "../campaign-workflow";
 
 const now = () => new Date().toISOString();
 
+/** 미승인 주문을 끝내고 결제 수단 선택으로 돌아간다. 다음 시도는 새 주문 번호를 사용한다. */
+export async function cancelPendingPaymentAction(fd: FormData): Promise<void> {
+  if (!paymentProviderReady() || fd.has("voucher")) return;
+  const id = fd.get("payment_id");
+  const method = fd.get("method");
+  if (typeof id !== "string" || !id || fd.getAll("payment_id").length !== 1) return;
+  if (method !== null && (!isPaymentMethod(method) || fd.getAll("method").length !== 1)) return;
+  const user = await getCurrentUser();
+  if (user?.role !== "creator" || user.status !== "active") return;
+
+  const restart = tx((db) => {
+    const owner = db.profiles.find((p) => p.id === user.id);
+    if (owner?.role !== "creator" || owner.status !== "active") return;
+    const payment = db.payments.find((p) => p.id === id && p.user_id === user.id);
+    if (!payment || payment.provider !== "mock" ||
+        (payment.payment_type !== "signup_fee" && payment.payment_type !== "credit_charge")) return;
+    const path = payment.payment_type === "signup_fee" ? "/payment/activate" : "/creator/credit";
+    if (payment.status === "cancelled" && payment.metadata_json.cancel_reason === "user_cancelled") return path;
+    // 가상계좌 정보는 이력에만 보존한다. 취소된 주문은 activeDeposit과 승인 처리에서 모두 제외된다.
+    if (!canCancelPendingPayment(payment)) return;
+    payment.status = "cancelled";
+    payment.metadata_json.cancel_reason = "user_cancelled";
+    audit(db, { actorId: user.id, action: "payment_cancelled", targetTable: "payments", targetId: payment.id });
+    return path;
+  });
+
+  revalidatePath("/", "layout");
+  if (restart) redirect(`${restart}?cancelled=1${method === "gift_certificate" ? "&method=gift_certificate" : ""}`);
+}
+
 // 테스트 식별자는 실제 계좌 형식과 구별한다. 발급만으로 결제 효과를 적용하지 않는다.
 export async function issueDepositAction(fd: FormData): Promise<void> {
   if (!paymentProviderReady() || fd.has("voucher")) return;
@@ -26,7 +59,7 @@ export async function issueDepositAction(fd: FormData): Promise<void> {
     const p = db.payments.find((row) => row.id === id && row.user_id === user.id);
     if (!p || p.provider !== "mock" || p.status !== "pending" || !canPay(user, p.payment_type) || activeDeposit(p) ||
         !Number.isSafeInteger(p.amount) || p.amount <= 0 || p.metadata_json.provider_payment_id_pending ||
-        Number(p.metadata_json.confirm_lock_at) > Date.now() - 600000) return;
+        paymentApprovalLocked(p)) return;
     if (p.payment_type === "credit_charge" && !creditChargeAllowed(db, user).ok) return;
     p.method = "virtual_account";
     delete p.metadata_json.gift_kind;
@@ -71,7 +104,7 @@ export async function confirmPaymentAction(formData: FormData): Promise<void> {
   if (payment0.payment_type === "credit_charge" && !creditChargeAllowed(db0, owner).ok) {
     tx((db) => {
       const payment = db.payments.find((p) => p.id === paymentId);
-      if (!payment || payment.status !== "pending") return;
+      if (!payment || !canCancelPendingPayment(payment)) return;
       payment.status = "cancelled";
       payment.metadata_json = { ...payment.metadata_json, cancel_reason: "ai_shorts_closed" };
       audit(db, { actorId: user.id, action: "credit_charge_blocked", targetTable: "payments", targetId: payment.id });
@@ -87,7 +120,7 @@ export async function confirmPaymentAction(formData: FormData): Promise<void> {
     if (current <= 0 || current !== payment0.amount) {
       tx((db) => {
         const payment = db.payments.find((p) => p.id === paymentId);
-        if (!payment || payment.status !== "pending") return;
+        if (!payment || !canCancelPendingPayment(payment)) return;
         payment.status = "cancelled";
         payment.metadata_json = { ...payment.metadata_json, cancel_reason: "fee_changed" };
         audit(db, { actorId: user.id, action: "signup_fee_stale_cancelled", targetTable: "payments", targetId: payment.id });
@@ -120,8 +153,7 @@ export async function confirmPaymentAction(formData: FormData): Promise<void> {
     } else if (method === "virtual_account") {
       if (!deposit || formData.getAll("reference").length !== 1 || deposit.reference !== formData.get("reference")) return false;
     } else if (deposit) return false;
-    const lockAt = Number(payment.metadata_json?.confirm_lock_at ?? 0);
-    if (lockAt && Date.now() - lockAt < 10 * 60 * 1000) return false;
+    if (paymentApprovalLocked(payment)) return false;
     payment.method = method;
     if (method === "gift_certificate" && !approvedBefore) {
       delete payment.deposit;
@@ -252,6 +284,7 @@ export async function retrySignupPaymentAction(fd?: FormData): Promise<void> {
     const pending = db.payments.find((p) => p.user_id === profile.id && p.payment_type === "signup_fee" && p.status === "pending");
     if (pending && pending.amount === fee.signup_fee_amount) return pending.id;
     if (pending) {
+      if (!canCancelPendingPayment(pending)) return;
       pending.status = "cancelled";
       pending.metadata_json = { ...pending.metadata_json, cancel_reason: "fee_amount_changed" };
     }

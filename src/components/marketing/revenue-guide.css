@@ -2,8 +2,32 @@
 .revenue-guide .intro > div:first-child { padding:clamp(28px,4vw,62px); }
 .revenue-guide h1 { font-size:clamp(35px,3.2vw,50px); font-weight:800; letter-spacing:-.05em; line-height:1.2; text-wrap:balance; }
 .revenue-guide h1+p { font-size:18px; line-height:1.65; color:var(--sub); margin:22px 0 26px; }
-.revenue-guide .studio { border-radius:0; }
-.revenue-guide .guide { align-items:start; }
+.revenue-guide .studio { border-radius:0; min-height:clamp(400px,35vw,480px); }
+.revenue-guide .guide { align-items:start; padding-block:76px; }
+.revenue-guide .guide ol { margin-bottom:0; }
+.guide-actions,.guide-next { display:flex; gap:10px 22px; align-items:center; flex-wrap:wrap; }
+.guide-next { padding:34px 0 80px; justify-content:space-between; }
+.guide-actions .text-link { gap:4px; }
+.activity-example {
+  display:grid; grid-template-columns:40% 1fr; align-items:center; gap:clamp(30px,5vw,76px);
+  padding-top:72px; border-top:1px solid var(--line);
+}
+.example-media { position:relative; align-self:stretch; overflow:hidden; border-radius:26px; min-height:360px; }
+.example-media img { object-fit:cover; }
+.example-media.with-video {
+  display:grid; justify-items:center; align-content:center; gap:14px; padding:32px 0 20px;
+  background:radial-gradient(ellipse at 90% 88%, #d6d3ff, transparent 68%),linear-gradient(120deg,#f4efff,#e9edff);
+}
+.example-media video { background:#161432; width:min(78%,230px); aspect-ratio:9/16; object-fit:cover; border-radius:18px; box-shadow:0 14px 32px #47229d29; }
+.example-media figcaption { font-size:14px; color:#595977; font-weight:560; }
+.activity-example h2 { text-wrap:balance; }
+.activity-example ul { margin-block:24px; }
+.activity-example li { padding:14px 0; display:grid; grid-template-columns:88px 1fr; gap:12px; font-size:16px; line-height:1.65; }
+.activity-example li + li { border-top:1px solid var(--line); }
+.activity-example li b { font-weight:710; }
+.activity-example li p { color:#575873; }
+.example-check { padding:18px 20px; border-radius:16px; background:#f4f1ff; display:flex; gap:10px; color:#4a4178; font-size:15px; line-height:1.6; }
+.example-check svg { flex-shrink:0; margin-top:2px; color:var(--tone); }
 .revenue-guide aside { background:#f8f8fc; padding:36px; border-radius:22px; }
 .revenue-guide aside h2 { font-size:26px; }
 .revenue-guide dl { margin:16px 0 24px; }
@@ -17,10 +41,25 @@
   .revenue-guide h1 { font-size:clamp(26px,7.6vw,36px); }
   .revenue-guide h1+p { font-size:15px; margin:16px 0 20px; }
   .revenue-guide aside h2 { font-size:22px; }
-  .revenue-guide .studio { width:100%; aspect-ratio:1.95; }
+  .revenue-guide .studio { width:100%; aspect-ratio:1.74; min-height:0; }
   .revenue-guide .guide { padding:42px 0; }
-  .revenue-guide .guide ol { margin-bottom:0; }
+  .activity-example { grid-template-columns:1fr; gap:24px; padding-top:42px; }
+  .example-media { min-height:0; aspect-ratio:1.7; border-radius:20px; }
+  .example-media.with-video { aspect-ratio:auto; padding:20px 0 14px; }
+  .example-media video { width:min(68%,200px); }
+  .activity-example ul { margin-block:12px; }
+  .activity-example li { font-size:15px; gap:8px; grid-template-columns:74px 1fr; }
+  .example-check { font-size:14px; padding:16px; }
+  .guide-next { padding:24px 0 58px; }
 }
 @media(max-width:480px) {
-  .revenue-guide .clip-button { width:100%; }
+  .guide-actions { gap:8px 14px; }
+  .guide-actions .clip-button { padding:0 14px; font-size:14px; }
+  .guide-next { flex-direction:column-reverse; }
+  .guide-next .clip-button { width:100%; }
+}
+@media(max-width:380px) {
+  .guide-actions .clip-button { width:100%; }
+  .guide-actions { justify-content:center; }
+  .activity-example li { grid-template-columns:1fr; gap:4px; }
 }

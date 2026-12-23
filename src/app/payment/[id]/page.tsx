@@ -5,7 +5,8 @@ import { canPay } from "@/lib/payment/access";
 import { getDb } from "@/lib/db";
 import { LinkButton } from "@/components/ui";
 import { AccountPage } from "@/components/marketing/account-page";
-import { activeDeposit, approvedSelection, isGiftKind, isGiftMode, isPaymentMethod, paymentMethodLabel } from "@/lib/payment/methods";
+import { activeDeposit, approvedSelection, canCancelPendingPayment, isGiftKind, isGiftMode, isPaymentMethod, paymentMethodLabel } from "@/lib/payment/methods";
+import { AuthEntry } from "@/components/marketing/auth-entry";
 import { confirmPaymentAction } from "@/lib/actions/payment-actions";
 import { SubmitButton } from "@/components/form";
 import { creditChargeAllowed } from "@/lib/ai/settings";
@@ -65,28 +66,31 @@ export default async function CheckoutPage({
     const initialChoice = isPaymentMethod(method) && method === "gift_certificate" && isGiftMode(gift_mode) && isGiftKind(gift_kind)
       ? { method, giftMode: gift_mode, giftKind: gift_kind } as const : undefined;
     return (
-      <AccountPage title={`${orderName} 결제`}>
-        {payment.payment_type === "credit_charge" && (
-          <div className="mt-4 text-sm text-[var(--muted)]">
-            충전 크레딧 <b className="text-[var(--ink)]">{Number(metadata.credit ?? 0).toLocaleString("ko-KR")}크레딧</b>
-            {Number(metadata.bonus ?? 0) > 0 && (
-              <> + 보너스 <b className="text-brand-purple">{Number(metadata.bonus).toLocaleString("ko-KR")}크레딧</b></>
-            )}
-            <span className="mt-1 block text-xs">1크레딧 = 10원 · AI 숏츠 제작 전용 · 현금 출금 불가</span>
-          </div>
-        )}
-        {payment.payment_type === "point_charge" && (
-          <p className="mt-4 text-sm text-[var(--muted)]">
-            충전 포인트 <b className="text-[var(--ink)]">{formatPoint(payment.amount)}</b> · 광고 등록에 사용합니다.
-          </p>
-        )}
-        <MockCheckout key={payment.deposit?.reference ?? payment.id} deposit={deposit}
-          depositExpired={!!payment.deposit && !deposit} initialChoice={initialChoice}
-          paymentId={payment.id} amount={payment.amount} orderName={orderName} ready={ready}
-          blockedReason={charge?.reason} />
-        <LinkButton href={deposit && next === "/payment/activate" ? "/creator" : next}
-          variant="outline" className="mt-3 w-full">돌아가기</LinkButton>
-      </AccountPage>
+      <AuthEntry mode="payment">
+        <AccountPage title={`${orderName} 결제`}>
+          {payment.payment_type === "credit_charge" && (
+            <div className="mt-4 text-sm text-[var(--muted)]">
+              충전 크레딧 <b className="text-[var(--ink)]">{Number(metadata.credit ?? 0).toLocaleString("ko-KR")}크레딧</b>
+              {Number(metadata.bonus ?? 0) > 0 && (
+                <> + 보너스 <b className="text-brand-purple">{Number(metadata.bonus).toLocaleString("ko-KR")}크레딧</b></>
+              )}
+              <span className="mt-1 block text-xs">1크레딧 = 10원 · AI 숏츠 제작 전용 · 현금 출금 불가</span>
+            </div>
+          )}
+          {payment.payment_type === "point_charge" && (
+            <p className="mt-4 text-sm text-[var(--muted)]">
+              충전 포인트 <b className="text-[var(--ink)]">{formatPoint(payment.amount)}</b> · 광고 등록에 사용합니다.
+            </p>
+          )}
+          <MockCheckout key={payment.deposit?.reference ?? payment.id} deposit={deposit}
+            canCancel={paymentProviderReady() && user.role === "creator" && user.status === "active" && canCancelPendingPayment(payment)}
+            depositExpired={!!payment.deposit && !deposit} initialChoice={initialChoice}
+            paymentId={payment.id} amount={payment.amount} orderName={orderName} ready={ready}
+            blockedReason={charge?.reason} />
+          <LinkButton href={payment.payment_type === "signup_fee" ? "/payment/activate" : next}
+            variant="ghost" className="mt-2 w-full">{payment.payment_type === "signup_fee" ? "결제 수단 선택으로 돌아가기" : "돌아가기"}</LinkButton>
+        </AccountPage>
+      </AuthEntry>
     );
   }
 
@@ -98,6 +102,8 @@ export default async function CheckoutPage({
   };
   const failed = payment.status === "failed";
   const paid = payment.status === "paid";
+  const restart = payment.status === "cancelled" && metadata.cancel_reason === "user_cancelled";
+  const restartPath = payment.payment_type === "signup_fee" ? "/payment/activate" : "/creator/credit";
   const symbol = paid ? <CircleCheck size={48}/> : payment.status === "refunded"
     ? <ReceiptText size={48}/> : <CircleX size={48} className={failed ? "text-red-600" : "text-[var(--muted)]"}/>;
 
@@ -108,12 +114,12 @@ export default async function CheckoutPage({
       {payment.status === "cancelled" && (
         <p>{payment.payment_type === "credit_charge" && metadata.cancel_reason === "ai_shorts_closed"
           ? "현재 AI 숏츠 제작이 운영 중이 아니어서 크레딧 충전을 진행할 수 없습니다. 청구된 금액은 없습니다."
-          : "청구된 금액은 없습니다."}</p>
+          : restart ? "취소된 주문은 사용할 수 없어요. 결제 수단을 다시 선택해 주세요." : "청구된 금액은 없습니다."}</p>
       )}
       {failed && <p>다시 시도해 주세요.</p>}
       <div>
-        <LinkButton href={failed && payment.payment_type === "signup_fee" ? "/payment/activate" : next} className="w-full">
-          {failed ? "다시 시도" : paid ? "계속하기" : "돌아가기"}
+        <LinkButton href={restart ? restartPath : failed && payment.payment_type === "signup_fee" ? "/payment/activate" : next} className="w-full">
+          {restart ? "결제 다시 시작하기" : failed ? "다시 시도" : paid ? "계속하기" : "돌아가기"}
         </LinkButton>
       </div>
     </AccountPage>

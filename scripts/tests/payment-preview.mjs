@@ -16,10 +16,11 @@ function fixture() {
     audit_logs: [], payments: [], credit_transactions: [], point_wallets: [], point_transactions: [],
   };
   let sequence = 0;
+  let depositSequence = 0;
   const env = { NODE_ENV: "development", PAYMENT_PROVIDER: "mock" };
   const user = () => db.profiles[0];
   const imports = {
-    "node:crypto": { randomUUID: () => "abcdef01-0000" },
+    "node:crypto": { randomUUID: () => String(++depositSequence).padStart(8, "0") + "-0000" },
     "next/cache": { revalidatePath() {} },
     "next/navigation": { redirect(path) { throw new Error(path); } },
     "../db": {
@@ -123,9 +124,125 @@ test("가상계좌 대기 중 중복 발급·수단 변경을 차단하고 유�
   assert.equal(db.credit_wallets[0].paid_balance, 150);
 });
 
+test("가입비 입금 대기를 취소하면 이전 주문은 무효가 되고 새 계좌 또는 상품권으로 한 번만 전환한다", async () => {
+  for (const selection of [bank, purchase]) {
+    const { db, retrySignupPaymentAction, issueDepositAction, activeDeposit, cancelPendingPaymentAction, confirmPaymentAction } = fixture();
+    db.profiles[0].pro_member_at = null;
+    await assert.rejects(retrySignupPaymentAction(form(bank)), /payment\/id-/);
+    await issueDepositAction(form(order));
+    const { reference } = activeDeposit(db.payments[0]);
+    const gift = selection === purchase;
+    const cancel = form(gift ? { ...order, method: purchase.method } : order);
+    const message = "/payment/activate?cancelled=1" + (gift ? "&method=gift_certificate" : "");
+    await assert.rejects(cancelPendingPaymentAction(cancel), { message });
+    assert.equal(db.payments[0].status, "cancelled");
+    assert.equal(db.payments[0].metadata_json.cancel_reason, "user_cancelled");
+    assert.equal(activeDeposit(db.payments[0]), null);
+    assert.equal(db.profiles[0].pro_member_at, null);
+
+    await assert.rejects(retrySignupPaymentAction(form(selection)), /payment\/id-/);
+    const next = { payment_id: db.payments[1].id, ...selection };
+    assert.notEqual(next.payment_id, order.payment_id);
+    await assert.rejects(cancelPendingPaymentAction(cancel), { message });
+    assert.equal(db.audit_logs.filter(a => a.action === "payment_cancelled").length, 1);
+    await issueDepositAction(form(order));
+    await confirmPaymentAction(form({ ...order, ...bank, reference }));
+    await confirmPaymentAction(form({ ...order, ...purchase }));
+    if (!gift) {
+      await issueDepositAction(form(next));
+      next.reference = activeDeposit(db.payments[1]).reference;
+      assert.notEqual(next.reference, reference);
+      await confirmPaymentAction(form({ ...next, reference }));
+    }
+    assert.deepEqual(db.payments.map(p => p.status), ["cancelled", "pending"]);
+    assert.equal(db.profiles[0].pro_member_at, null);
+    await confirmPaymentAction(form(next));
+    await cancelPendingPaymentAction(form({ payment_id: next.payment_id }));
+    assert.deepEqual(db.payments.map(p => p.status), ["cancelled", "paid"]);
+    assert.ok(db.profiles[0].pro_member_at);
+    assert.equal(db.audit_logs.filter(a => a.action === "signup_fee_paid").length, 1);
+  }
+});
+
+test("크레딧 계좌 취소 후 새 상품권 주문만 적립하고 기한 만료된 계좌도 정리할 수 있다", async () => {
+  for (const expired of [false, true]) {
+    const { db, issueDepositAction, chargeCreditAction, cancelPendingPaymentAction, confirmPaymentAction, previewVoucher } = fixture();
+    await assert.rejects(chargeCreditAction(form({ ...bank, custom_won: "1500" })), { message: creditPath + "virtual_account" });
+    await issueDepositAction(form(order));
+    if (expired) db.payments[0].deposit.expiresAt = "2000-01-01T00:00:00Z";
+    const { reference } = db.payments[0].deposit;
+    await assert.rejects(cancelPendingPaymentAction(form({ ...order, method: pin.method })),
+      { message: "/creator/credit?cancelled=1&method=gift_certificate" });
+    await confirmPaymentAction(form({ ...order, ...bank, reference }));
+    await assert.rejects(chargeCreditAction(form({ ...pin, custom_won: "1000" })), /payment\/id-/);
+    const next = { payment_id: db.payments[1].id, ...pin };
+    await confirmPaymentAction(form({ ...next, voucher: previewVoucher(order.payment_id) }));
+    assert.equal(db.credit_transactions.length, 0);
+    await confirmPaymentAction(form({ ...next, voucher: previewVoucher(next.payment_id) }));
+    assert.deepEqual(db.payments.map(p => p.status), ["cancelled", "paid"]);
+    assert.equal(db.credit_wallets[0].paid_balance, 100);
+  }
+});
+
+test("입금 확인과 주문 취소가 겹치면 먼저 처리한 요청만 지갑과 결제 내역에 반영한다", async () => {
+  for (const cancelFirst of [true, false]) {
+    const { db, chargeCreditAction, issueDepositAction, confirmPaymentAction, cancelPendingPaymentAction } = fixture();
+    await assert.rejects(chargeCreditAction(form({ ...bank, custom_won: "1500" })), { message: creditPath + "virtual_account" });
+    await issueDepositAction(form(order));
+    const { reference } = db.payments[0].deposit;
+    const confirm = () => confirmPaymentAction(form({ ...order, ...bank, reference }));
+    const cancel = () => cancelPendingPaymentAction(form(order));
+    if (cancelFirst) {
+      await Promise.all([assert.rejects(cancel(), { message: "/creator/credit?cancelled=1" }), confirm()]);
+    } else {
+      await Promise.all([confirm(), cancel()]);
+    }
+    assert.equal(db.payments[0].status, cancelFirst ? "cancelled" : "paid");
+    assert.equal(db.credit_transactions.length, cancelFirst ? 0 : 1);
+    const events = db.audit_logs.map(a => a.action).filter(a => a === "payment_paid" || a === "payment_cancelled");
+    assert.deepEqual(events, [cancelFirst ? "payment_cancelled" : "payment_paid"]);
+  }
+});
+
+test("본인의 미승인 모의 주문만 취소할 수 있고 승인 진행 중에는 취소하지 않는다", async () => {
+  const { db, env, chargeCreditAction, cancelPendingPaymentAction } = fixture();
+  await assert.rejects(chargeCreditAction(form({ ...purchase, custom_won: "1000" })), /payment\/id-/);
+  const original = structuredClone(db);
+  for (const patch of [
+    { user_id: "different" }, { provider: "other" }, { payment_type: "custom_video_order" },
+    { provider_payment_id: "approved" }, { paid_at: new Date().toISOString() },
+    { metadata_json: { confirm_lock_at: Date.now(), confirm_lock: "in_progress" } },
+    { metadata_json: { confirm_lock: "in_progress" } },
+  ]) {
+    db.payments[0] = { ...original.payments[0], ...patch };
+    const before = structuredClone(db);
+    await cancelPendingPaymentAction(form(order));
+    assert.deepEqual(db, before);
+  }
+  db.payments[0] = structuredClone(original.payments[0]);
+  const duplicate = form(order);
+  duplicate.append("payment_id", order.payment_id);
+  const duplicateMethod = form({ ...order, method: purchase.method });
+  duplicateMethod.append("method", bank.method);
+  for (const fd of [duplicate, duplicateMethod, form({ ...order, voucher: "unused" }), form({ ...order, method: "other" })]) {
+    await cancelPendingPaymentAction(fd);
+  }
+  env.NODE_ENV = "production";
+  await cancelPendingPaymentAction(form(order));
+  assert.deepEqual(db, original);
+  env.NODE_ENV = "development";
+  db.profiles[0].status = "suspended";
+  await cancelPendingPaymentAction(form(order));
+  assert.deepEqual(db.payments, original.payments);
+  db.profiles[0].status = "active";
+  db.settings.ai_shorts.enabled = false;
+  await assert.rejects(cancelPendingPaymentAction(form(order)), { message: "/creator/credit?cancelled=1" });
+  assert.equal(db.payments[0].status, "cancelled");
+});
+
 test("승인된 주문만 새 계좌나 PIN 없이 반영을 다시 시도할 수 있다", async () => {
   for (const selection of [bank, pin, purchase]) {
-    const { db, effects, chargeCreditAction, confirmPaymentAction, issueDepositAction, previewVoucher } = fixture();
+    const { db, effects, chargeCreditAction, confirmPaymentAction, issueDepositAction, previewVoucher, cancelPendingPaymentAction } = fixture();
     await assert.rejects(chargeCreditAction(form({ ...selection, custom_won: "1000" })), /payment\/id-/);
     const retry = { ...order, retry_apply: "1" };
     await confirmPaymentAction(form(retry));
@@ -142,6 +259,9 @@ test("승인된 주문만 새 계좌나 PIN 없이 반영을 다시 시도할 �
     if (selection === bank) db.payments[0].deposit.expiresAt = "2000-01-01T00:00:00Z";
     const approved = db.payments[0].metadata_json.provider_payment_id_pending;
     assert.ok(approved);
+    await cancelPendingPaymentAction(form(order));
+    assert.equal(db.payments[0].status, "pending");
+    assert.equal(db.payments[0].metadata_json.provider_payment_id_pending, approved);
     effects.applyPaymentEffects = apply;
     await confirmPaymentAction(form(retry));
     await confirmPaymentAction(form(retry));

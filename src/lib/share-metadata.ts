@@ -26,7 +26,7 @@ export async function publicMetadata(path = "/", title?: string, summary = descr
   const metadataBase = await getSiteUrl();
   const shareTitle = title ? `${title} · ${SITE_NAME}` : `${SITE_NAME} | ${SLOGAN}`;
   const images = [{
-    url: new URL("/og.png?v=adpickup-1", metadataBase).href,
+    url: new URL("/og.png?v=adpickup-2", metadataBase).href,
     width: 1200, height: 630, type: "image/png",
     alt: `${SITE_NAME} · ${SLOGAN}`,
   }];
