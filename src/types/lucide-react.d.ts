@@ -13,6 +13,9 @@ declare module 'lucide-react' {
   export const BookOpen: LucideIcon;
   export const Landmark: LucideIcon;
   export const Gift: LucideIcon;
+  export const Ticket: LucideIcon;
+  export const Info: LucideIcon;
+  export const RotateCcw: LucideIcon;
   export const Receipt: LucideIcon;
   export const Wallet: LucideIcon;
   export const LogOut: LucideIcon;

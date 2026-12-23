@@ -329,11 +329,11 @@ export async function logoutAction(): Promise<void> {
 }
 
 // 역할별 테스트 로그인. 계정과 권한은 서버에서 결정한다.
-async function loginAs(email: string, form?: FormData): Promise<void> {
+async function loginAs(email: string, role: Role, form?: FormData): Promise<void> {
   if (process.env.NODE_ENV !== "development") return;
   const db = getDb();
-  const user = db.profiles.find((p) => p.email === email && p.status === "active" && (p.role !== "advertiser" || isAgency(p)));
-  if (!user) redirect("/login?unavailable=1");
+  const user = db.profiles.find((p) => p.email === email && p.status === "active");
+  if (!user || user.role !== role || (role === "advertiser" && !isAgency(user))) redirect("/login?unavailable=1");
   await setSession(user.id, user.session_version ?? 0);
   redirect(form && user.role === "creator" ? creatorDestination(form) : roleHome(user.role));
 }
@@ -341,16 +341,16 @@ async function loginAs(email: string, form?: FormData): Promise<void> {
 export async function testLoginAdmin(): Promise<void> {
   // 프로덕션 환경에서는 테스트 로그인 비활성화
   if (process.env.NODE_ENV === "production") return;
-  await loginAs("admin@sellerclip.test");
+  await loginAs("admin@sellerclip.test", "admin");
 }
 
 export async function testLoginCreator(form: FormData): Promise<void> {
   if (process.env.NODE_ENV === "production") return;
-  await loginAs("creator_test@sellerclip.test", form);
+  await loginAs("creator_test@sellerclip.test", "creator", form);
 }
 
 export async function testLoginStarter(form: FormData): Promise<void> {
-  await loginAs("starter@sellerclip.test", form);
+  await loginAs("starter@sellerclip.test", "creator", form);
 }
 
 const TEST_AGENCY_EMAIL = "agency_test@sellerclip.test";
@@ -381,5 +381,5 @@ export async function testLoginAgency(): Promise<void> {
       });
     });
   }
-  await loginAs(TEST_AGENCY_EMAIL);
+  await loginAs(TEST_AGENCY_EMAIL, "advertiser");
 }

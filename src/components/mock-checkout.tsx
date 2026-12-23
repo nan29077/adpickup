@@ -62,7 +62,7 @@ function usePaymentSelection(initial: PaymentChoice, waiting: boolean, cancelId?
       else setChoice(next);
     }} />;
   const cancelControl = cancelId && <>
-    <Button type="button" variant="outline" disabled={busy} onClick={() => setRequest("restart")}>
+    <Button type="button" variant="outline" className="rounded-full" disabled={busy} onClick={() => setRequest("restart")}>
       {busy ? "취소 처리 중…" : "결제 취소"}
     </Button>
     {showError && <p role="alert" className="text-red-700">주문 상태를 확인하고 다시 시도해 주세요. 승인 진행 중에는 취소할 수 없어요.</p>}
@@ -92,7 +92,6 @@ export function SignupCheckout({ amount, orderName, ready, startAction, pendingI
   );
   return (
     <section className="pay-checkout">
-      <Total amount={amount} orderName={orderName} />
       {selector}
       {expired && <p role="status" className="text-sm text-red-700">입금 기한이 지났습니다. 결제 수단을 다시 선택하세요.</p>}
       {waiting && <div className="pay-waiting">
@@ -100,12 +99,13 @@ export function SignupCheckout({ amount, orderName, ready, startAction, pendingI
         <p>입금 기한 {formatDateTime(deposit.expiresAt)}</p>
         {canCancel && <p>상품권 충전을 선택하면 기존 주문을 취소하고 수단을 바꿀 수 있어요.</p>}
       </div>}
+      <Total amount={amount} orderName={orderName} />
       <PaymentNotice ready={ready} />
       {waiting && pendingId
-        ? <LinkButton href={`/payment/${encodeURIComponent(pendingId)}?next=/payment/activate`} size="lg">기존 가상계좌 확인 <ArrowRight size={17}/></LinkButton>
+        ? <LinkButton href={`/payment/${encodeURIComponent(pendingId)}?next=/payment/activate`} size="lg" className="pay-submit">기존 가상계좌 확인 <ArrowRight size={17}/></LinkButton>
         : <form action={ready ? startAction : undefined}>
           <ChoiceFields choice={choice} />
-          <SubmitButton disabled={!ready || busy} className="w-full" size="lg">
+          <SubmitButton disabled={!ready || busy} className="pay-submit" size="lg">
             {ready ? <>가입비 결제 시작하기 <ArrowRight size={17} /></> : "온라인 결제를 준비 중입니다"}
           </SubmitButton>
         </form>}
@@ -135,7 +135,7 @@ function TestPin({ paymentId, ready }: { paymentId: string; ready: boolean }) {
     </div>
     {/* 원본 입력에는 name을 주지 않는다. 주문에 발급한 모의 번호만 서버로 보낸다. */}
     {valid && <input type="hidden" name="voucher" value={code} />}
-    <SubmitButton disabled={!valid} size="lg" className="mt-3 w-full">테스트 상품권 사용하기</SubmitButton>
+    <SubmitButton disabled={!valid} size="lg" className="pay-submit mt-3">테스트 상품권 사용하기</SubmitButton>
   </>;
 }
 
@@ -155,15 +155,15 @@ export function MockCheckout({ paymentId, amount, orderName, ready, deposit, can
 
   return (
     <section className="pay-checkout">
-      <Total amount={amount} orderName={orderName} />
       {selector}
+      <Total amount={amount} orderName={orderName} />
       <PaymentNotice ready={ready} blockedReason={blockedReason} />
       {expired && <p role="status" className="text-sm text-red-700">입금 기한이 지났습니다. 결제 수단을 다시 선택하세요.</p>}
 
       {bank && !waiting ? (
         <form action={ready ? issueDepositAction : undefined}>
           <input type="hidden" name="payment_id" value={paymentId} />
-          <SubmitButton disabled={!ready || busy} className="w-full" size="lg">
+          <SubmitButton disabled={!ready || busy} className="pay-submit" size="lg">
             {ready ? "테스트 가상계좌 발급" : "가상계좌 발급 준비 중"} <ArrowRight size={17} />
           </SubmitButton>
         </form>
@@ -180,9 +180,9 @@ export function MockCheckout({ paymentId, amount, orderName, ready, deposit, can
               <p>기한 {formatDateTime(deposit.expiresAt)} (한국 시간)</p>
               {canCancel && <p className="pay-hint mt-2">수단을 바꾸려면 ‘상품권 충전’을, 처음부터 다시 시작하려면 ‘결제 취소’를 선택하세요.</p>}
             </div>
-            <SubmitButton className="w-full" size="lg" disabled={!ready || busy}>테스트 입금 확인</SubmitButton>
+            <SubmitButton className="pay-submit" size="lg" disabled={!ready || busy}>테스트 입금 확인</SubmitButton>
           </> : purchase ? (
-            <SubmitButton disabled={!ready || busy} size="lg" className="w-full"
+            <SubmitButton disabled={!ready || busy} size="lg" className="pay-submit"
               confirmMessage={`${giftKinds[choice.giftKind]} ${formatKRW(amount)}을 모의 구매해 이 주문을 결제할까요? 실제 금액이 청구되거나 상품권이 발급되지는 않아요.`}
               confirmLabel="테스트 구매 확인">
               {ready ? "테스트 상품권 구매하기" : "상품권 구매 준비 중"} <ArrowRight size={17} />
@@ -191,7 +191,6 @@ export function MockCheckout({ paymentId, amount, orderName, ready, deposit, can
         </form>
       )}
       {cancelControl}
-      <p className="pay-hint text-center">결제 전 <a href="/refund" target="_blank" rel="noreferrer">환불정책</a>과 <a href="/terms" target="_blank" rel="noreferrer">이용약관</a>을 확인하세요.</p>
     </section>
   );
 }

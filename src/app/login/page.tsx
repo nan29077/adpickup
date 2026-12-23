@@ -12,7 +12,7 @@ import { SubmitButton, FormMessage, FieldError, initialActionState, useFormActio
 const accounts = process.env.NODE_ENV === "development" ? [
   { label: "프로 크리에이터", hint: "캠페인 참여와 수익 관리", action: testLoginCreator, Icon: Film },
   { label: "일반 크리에이터", hint: "가입 직후와 프로 전환", action: testLoginStarter, Icon: UserRound },
-  { label: "대행사", hint: "포인트 충전과 광고 등록", action: testLoginAgency, Icon: Building2 },
+  { label: "광고주(대행사)", hint: "포인트 충전과 광고 등록", action: testLoginAgency, Icon: Building2 },
   { label: "최고관리자", hint: "캠페인 등록, 선발, 검수와 정산", action: testLoginAdmin, Icon: ShieldCheck },
 ] : [];
 
@@ -23,7 +23,7 @@ function CampaignInput() {
 
 function TestNotice() {
   return useSearchParams().has("unavailable")
-    ? <p role="alert" className="mt-2 text-sm text-red-600">선택한 테스트 계정이 없거나 비활성 상태입니다.</p> : null;
+    ? <p role="alert" className="mt-2 text-sm text-red-600">선택한 역할로 로그인할 수 있는 활성 테스트 계정이 없습니다.</p> : null;
 }
 
 function WithdrawnNotice() {

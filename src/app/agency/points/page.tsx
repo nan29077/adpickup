@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { Card, PageHeader, StatCard, Table, Th, Td, EmptyState, Badge, LinkButton } from "@/components/ui";
+import { ClipboardList } from "lucide-react";
+import { Card, PageHeader, StatCard, Badge, LinkButton } from "@/components/ui";
 import { PointCheckout } from "@/components/agency/point-checkout";
 import { paymentProviderReady } from "@/lib/payment/provider";
 import { activeDeposit, paymentMethodLabel } from "@/lib/payment/methods";
@@ -8,6 +9,7 @@ import { formatKRW, formatPoint } from "@/lib/money";
 import { POINT_TX_TYPE_LABELS } from "@/lib/labels";
 import { pointBalance } from "@/lib/agency";
 import { formatDateTime } from "@/lib/date";
+import "./points.css";
 
 const ERRORS: Record<string, string> = {
   method: "결제 수단과 상품권 종류를 다시 선택해 주세요.",
@@ -22,6 +24,7 @@ export default async function AgencyPointsPage({ searchParams: searchParamsP }: 
   const balance = pointBalance(db, user.id);
   const ledger = db.point_transactions.filter((t) => t.advertiser_id === user.id).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const sum = (type: string) => ledger.filter((t) => t.type === type).reduce((s, t) => s + t.amount, 0);
+  const spent = Math.max(0, -(sum("spend") + sum("refund")));
   const payments = db.payments.filter((p) => p.user_id === user.id && p.payment_type === "point_charge");
   const paymentById = new Map(payments.map((p) => [p.id, p]));
   const campaignTitle = new Map(db.ad_campaigns.filter((c) => c.advertiser_id === user.id).map((c) => [c.id, c.title]));
@@ -33,8 +36,8 @@ export default async function AgencyPointsPage({ searchParams: searchParamsP }: 
   const checkout = (id: string) => `/payment/${encodeURIComponent(id)}?next=/agency/points`;
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="포인트 충전·내역" description="포인트를 충전해 두면 광고를 등록할 때 차감됩니다. 1P는 1원이에요."
+    <div className="agency-points">
+      <PageHeader title="포인트 충전·내역"
         action={<LinkButton href="/agency/campaigns/new" variant="outline" size="sm">광고 등록</LinkButton>} />
 
       {error && ERRORS[error] && (
@@ -45,10 +48,9 @@ export default async function AgencyPointsPage({ searchParams: searchParamsP }: 
         <Card className="text-sm"><p role="status">충전 주문을 취소했습니다. 결제 수단과 금액을 다시 선택해 주세요.</p></Card>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="보유 포인트" value={formatPoint(balance)} accent="purple" />
+      <div className="point-summary">
+        <StatCard label="보유 포인트" value={formatPoint(balance)} accent="gray" />
         <StatCard label="누적 충전" value={formatPoint(sum("charge"))} accent="gray" />
-        <StatCard label="광고에 쓴 포인트 (환불 제외)" value={formatPoint(Math.max(0, -(sum("spend") + sum("refund"))))} accent="gray" />
       </div>
 
       {unapplied.map((payment) => (
@@ -86,38 +88,44 @@ export default async function AgencyPointsPage({ searchParams: searchParamsP }: 
         </Card>
       )}
 
-      <Card><PointCheckout key={method} gift={method === "gift_certificate"} ready={paymentProviderReady()} /></Card>
-
-      <Card>
-        <h2 className="mb-3 text-base font-bold">포인트 내역</h2>
-        {ledger.length === 0 ? (
-          <EmptyState title="아직 포인트 내역이 없습니다" description="충전하거나 광고에 사용한 포인트가 여기에 표시됩니다." />
-        ) : (
-          <Table>
-            <thead>
-              <tr><Th>구분</Th><Th>변동</Th><Th>잔액</Th><Th>내용</Th><Th>일시</Th></tr>
-            </thead>
-            <tbody>
+      <div className="point-panels">
+        <Card><PointCheckout key={method} gift={method === "gift_certificate"} ready={paymentProviderReady()} /></Card>
+        <Card>
+          <div className="point-history-heading">
+            <h2 className="pay-title">포인트 내역</h2>
+            <p>광고 사용액 (환불 제외) <b>{formatPoint(spent)}</b></p>
+          </div>
+          {ledger.length === 0 ? (
+            <div className="point-empty">
+              <ClipboardList size={26} aria-hidden />
+              <p>아직 포인트 내역이 없습니다</p>
+              <span>충전하거나 광고에 사용한 포인트가 여기에 표시됩니다.</span>
+            </div>
+          ) : (
+            <ul className="point-history">
               {ledger.slice(0, 200).map((t) => {
                 const payment = t.payment_id ? paymentById.get(t.payment_id) : undefined;
+                const detail = payment ? paymentMethodLabel(payment) : t.memo || (t.campaign_id && campaignTitle.get(t.campaign_id));
                 return (
-                  <tr key={t.id}>
-                    <Td label="구분"><Badge tone={t.amount >= 0 ? "green" : "yellow"}>{POINT_TX_TYPE_LABELS[t.type] ?? t.type}</Badge></Td>
-                    <Td label="변동" className={t.amount >= 0 ? "font-semibold text-green-600" : "font-semibold text-red-500"}>
-                      {t.amount >= 0 ? "+" : ""}{formatPoint(t.amount)}
-                    </Td>
-                    <Td label="잔액">{formatPoint(t.balance_after)}</Td>
-                    <Td label="내용" className="whitespace-normal text-gray-500">
-                      {payment ? `${paymentMethodLabel(payment)}${payment.provider === "mock" ? " · 모의 결제" : ""}` : t.memo ?? (t.campaign_id && campaignTitle.get(t.campaign_id)) ?? "-"}
-                    </Td>
-                    <Td label="일시" className="text-xs text-gray-400">{formatDateTime(t.created_at)}</Td>
-                  </tr>
+                  <li key={t.id}>
+                    <div>
+                      <p>{POINT_TX_TYPE_LABELS[t.type] ?? t.type}{detail && ` · ${detail}`}</p>
+                      <time dateTime={t.created_at}>{formatDateTime(t.created_at, { dateStyle: "short", timeStyle: "short" })}</time>
+                      {payment?.provider === "mock" && " · 모의 결제"}
+                    </div>
+                    <div>
+                      <strong className={t.amount >= 0 ? "text-brand-purple" : "text-red-600"}>
+                        {t.amount >= 0 ? "+" : ""}{formatPoint(t.amount)}
+                      </strong>
+                      잔액 {formatPoint(t.balance_after)}
+                    </div>
+                  </li>
                 );
               })}
-            </tbody>
-          </Table>
-        )}
-      </Card>
+            </ul>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }

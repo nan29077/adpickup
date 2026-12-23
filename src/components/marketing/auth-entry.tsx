@@ -22,18 +22,6 @@ const features = {
     description: "가입할 때 사용한 이메일 주소가 맞는지 확인하고 스팸함도 살펴보세요. 그래도 메일이 오지 않으면 고객센터에 문의해 주세요.",
     href: "/contact", link: "이메일로 문의하기",
   },
-  payment: {
-    image: "banner-creative-team.jpg",
-    heading: <>가입비와 크레딧은<br />어떻게 다른가요?</>,
-    description: "가입비는 프로회원으로 전환할 때 한 번 결제해요. AI 숏츠 크레딧은 AI 제작 기능을 이용할 때 별도로 충전하는 금액이에요.",
-    href: "/#membership", link: "가입·결제 안내",
-  },
-  points: {
-    image: "banner-creative-team.jpg",
-    heading: <>포인트는<br />언제 차감되나요?</>,
-    description: "충전한 포인트는 광고를 등록할 때 광고 금액만큼 차감돼요. 광고가 반려되거나 완료되지 않은 분량이 있으면 포인트로 돌려드려요.",
-    href: "/refund", link: "포인트 환불 기준",
-  },
 };
 
 export function AuthEntry({ mode, children }: { mode: keyof typeof features; children: ReactNode }) {

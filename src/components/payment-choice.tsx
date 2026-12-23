@@ -1,6 +1,6 @@
 "use client";
 
-import { Gift, Landmark, Receipt, ShoppingBag } from "lucide-react";
+import { Check, Gift, Info, Landmark, ShoppingBag, Ticket } from "lucide-react";
 import { giftKinds, type GiftKind, type GiftMode, type PaymentMethod } from "@/lib/payment/methods";
 import "./payment-choice.css";
 
@@ -13,6 +13,12 @@ export interface PaymentChoice {
 export const defaultChoice: PaymentChoice = {
   method: "virtual_account", giftMode: "purchase", giftKind: "lotte",
 };
+
+export function PaymentHeading({ title, ready }: { title: string; ready: boolean }) {
+  return <h2 className="pay-title">
+    {title}<span>{ready ? "테스트" : "미리보기"}</span>
+  </h2>;
+}
 
 export function ChoiceFields({ choice }: { choice: PaymentChoice }) {
   return <>
@@ -46,17 +52,19 @@ export function PaymentSelector({ choice, onChange, locked = false }: {
         <div role="group" aria-labelledby="gift-mode-title">
           <h3 className="pay-label" id="gift-mode-title">상품권 충전 방법</h3>
           <div className="pay-gift-modes">
-            <button type="button" aria-pressed={choice.giftMode === "purchase"}
+            <button type="button" aria-pressed={choice.giftMode === "purchase"} disabled={locked}
               onClick={() => onChange({ ...choice, giftMode: "purchase" })}>
+              {choice.giftMode === "purchase" && <Check className="pay-check" size={17} aria-hidden />}
               <ShoppingBag size={20} aria-hidden />
               상품권 구매
               <small>구매 후 충전</small>
             </button>
-            <button type="button" aria-pressed={choice.giftMode === "pin"}
+            <button type="button" aria-pressed={choice.giftMode === "pin"} disabled={locked}
               onClick={() => onChange({ ...choice, giftMode: "pin" })}>
-              <Receipt size={20} aria-hidden />
+              {choice.giftMode === "pin" && <Check className="pay-check" size={17} aria-hidden />}
+              <Ticket size={21} aria-hidden />
               보유 상품권
-              <small>PIN 등록 후 충전</small>
+              <small>PIN 등록 충전</small>
             </button>
           </div>
         </div>
@@ -64,7 +72,7 @@ export function PaymentSelector({ choice, onChange, locked = false }: {
           <h3 className="pay-label" id="gift-kind-title">상품권 종류 선택</h3>
           {(Object.keys(giftKinds) as GiftKind[]).map(kind => (
             <label key={kind}>
-              <input type="radio" name="gift-kind-choice" value={kind} checked={choice.giftKind === kind}
+              <input type="radio" name="gift-kind-choice" value={kind} checked={choice.giftKind === kind} disabled={locked}
                 onChange={() => onChange({ ...choice, giftKind: kind })} />
               {giftKinds[kind]}
             </label>
@@ -78,11 +86,8 @@ export function PaymentSelector({ choice, onChange, locked = false }: {
 export function PaymentNotice({ ready, blockedReason }: { ready: boolean; blockedReason?: string }) {
   return (
     <div className="pay-notice" role="status">
-      <b>{ready ? "개발 전용 모의 결제" : "결제 미리보기"}</b>
-      <p>{blockedReason || (ready
-        ? "실제 결제나 상품권 발급은 이루어지지 않아요."
-        : "온라인 결제를 준비 중입니다. 결제 수단을 미리 살펴볼 수 있어요.")}</p>
-      <p>실제 송금이나 상품권 번호 입력은 하지 마세요.</p>
+      <Info size={15} aria-hidden />
+      <p>{blockedReason || (ready ? "모의 결제입니다." : "온라인 결제를 준비 중입니다.")} 실제 송금이나 상품권 번호 입력은 하지 마세요.</p>
     </div>
   );
 }

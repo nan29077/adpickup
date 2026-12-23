@@ -85,6 +85,17 @@ test("production test-login actions are disabled", () => {
   assert.match(read("src/app/login/page.tsx"), /NODE_ENV === "development"/);
 });
 
+test("광고주(대행사) 테스트 로그인은 대행사 역할을 확인하고 대행사 홈으로 이동한다", async () => {
+  assert.match(read("src/app/login/page.tsx"), /label: "광고주\(대행사\)"[^}]*action: testLoginAgency\b/);
+  const auth = read("src/lib/actions/auth-actions.ts");
+  const loginAs = auth.slice(auth.indexOf("async function loginAs"), auth.indexOf("export async function testLoginAdmin"));
+  assert.match(auth, /await loginAs\(TEST_AGENCY_EMAIL, "advertiser"\)/);
+  assert.match(loginAs, /user\.role !== role \|\| \(role === "advertiser" && !isAgency\(user\)\)\) redirect\("\/login\?unavailable=1"\)/);
+  assert.match(loginAs, /redirect\([^\n]*roleHome\(user\.role\)\)/);
+  const { roleHome } = await loadPureModule("src/lib/routes.ts");
+  assert.equal(roleHome("advertiser"), "/agency");
+});
+
 test("development and production use separate SellerClip roots in the server and CLI", () => {
   for (const env of ["development", "production"]) {
     const child = spawnSync(process.execPath, ["--input-type=module", "-e",
