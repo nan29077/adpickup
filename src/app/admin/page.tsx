@@ -45,7 +45,7 @@ export default async function AdminDashboard() {
   const launchTodo = launchReadiness(db).filter(i=>i.state==="todo").length;
   const metrics = [
     {title:"전체 회원", value:stats.totalMembers+"명", text:`프로 ${pro}명 · 일반 ${members.length-pro}명 · 대행사 ${db.profiles.filter(isAgency).length}곳`, Icon:Users, href:"/admin/members"},
-    {title:"진행 중인 일거리",value:active+"건",text:`전체 ${campaigns.length}건 · 완료 ${campaigns.filter(c=>c.status==="completed").length}건`, Icon:Megaphone, href:"/admin/campaigns?tab=active"},
+    {title:"진행 중인 캠페인",value:active+"건",text:`전체 ${campaigns.length}건 · 완료 ${campaigns.filter(c=>c.status==="completed").length}건`, Icon:Megaphone, href:"/admin/campaigns?tab=active"},
     {title:"누적 결제액",value:formatKRW(stats.totalPayments),text:`결제 완료 ${db.payments.filter(p=>p.status==="paid").length}건`,Icon:CreditCard,href:"/admin/payments"},
     {title:"출금 대기액",value:formatKRW(pending),text:`지급 대기 ${payouts.length}건`,Icon:Wallet,href:"/admin/payouts"},
   ];
@@ -59,7 +59,7 @@ export default async function AdminDashboard() {
     <div className="ops-title">
       <h1>관리자 대시보드</h1>
       <time><CalendarDays size={16}/>{formatDateKo(today,{year:"numeric",month:"long",day:"numeric",weekday:"short"})}</time>
-      <Link className="ops-add" href="/admin/campaigns/new">＋ 일거리 등록</Link>
+      <Link className="ops-add" href="/admin/campaigns/new">＋ 캠페인 등록</Link>
     </div>
     <div className="ops-metrics">
       {metrics.map(({title,value,text,Icon,href})=><Link href={href} key={title} className="ops-metric">
@@ -68,7 +68,7 @@ export default async function AdminDashboard() {
     </div>
     <div className="ops-columns">
       <section className="ops-panel">
-        <PanelTitle title="채널별 일거리" href="/admin/settings#distribution" action="단가 설정"/>
+        <PanelTitle title="채널별 캠페인" href="/admin/settings#distribution" action="단가 설정"/>
         <div className="ops-donut-row">
           <div className="ops-donut" aria-hidden>
             <svg viewBox="0 0 120 120" fill="none" strokeWidth="13">
@@ -92,7 +92,7 @@ export default async function AdminDashboard() {
         {launchTodo > 0 && <p className="ops-note">오픈 전에 준비할 항목이 {launchTodo}개 남았습니다. <Link href="/admin/launch" className="font-bold text-brand-purple underline">확인하기</Link></p>}
       </section>
       <section className="ops-panel">
-        <PanelTitle title="최근 등록 일거리" href="/admin/campaigns?tab=all"/>
+        <PanelTitle title="최근 등록 캠페인" href="/admin/campaigns?tab=all"/>
         <div className="ops-feed">
           {campaigns.slice(0,5).map(c=><Link key={c.id} href={"/admin/campaigns?tab=all&q="+encodeURIComponent(c.title)}>
             <Image src={c.cover_key ? "/images/clips/"+c.cover_key+".webp" : "/images/brand/adpickup-mark.svg"} width={42} height={42} unoptimized alt=""/>

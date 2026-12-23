@@ -8,14 +8,16 @@ import { SubmitButton, FormMessage, FieldError, initialActionState } from "@/com
 import { formatKRW } from "@/lib/money";
 import { totalRateLabel, withholdingAtRate } from "@/lib/withholding";
 
-export function PayoutForm({ available, minPayout = 1, incomeTaxRate }: {
+export function PayoutForm({ available, minPayout = 1, incomeTaxRate, rrnRequired = false }: {
   available: number;
   minPayout?: number;
   /** 오늘 지급할 때의 소득세율 % (서버에서 계산) */
   incomeTaxRate: number;
+  /** 주민등록번호를 반드시 받아야 하는지 (관리자 정책) */
+  rrnRequired?: boolean;
 }) {
   const [state, formAction] = useFormActionState(requestPayoutAction, initialActionState);
-  const [showRrn, setShowRrn] = useState(false);
+  const [showRrn, setShowRrn] = useState(rrnRequired);
   const [amount, setAmount] = useState("");
   const value = Math.floor(Number(amount));
   const tax = value > 0 ? withholdingAtRate(value, incomeTaxRate) : null;
@@ -69,7 +71,7 @@ export function PayoutForm({ available, minPayout = 1, incomeTaxRate }: {
           </div>
         </div>
 
-        <div className="mt-3">
+        {!rrnRequired && <div className="mt-3">
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-gray-700">
             <input
               type="checkbox"
@@ -79,13 +81,14 @@ export function PayoutForm({ available, minPayout = 1, incomeTaxRate }: {
             />
             주민등록번호를 입력하겠습니다 (선택)
           </label>
-        </div>
+        </div>}
 
         {showRrn && (
           <div className="mt-3">
-            <Field label="주민등록번호">
+            <Field label="주민등록번호" required={rrnRequired}>
               <Input
                 name="resident_id_number"
+                required={rrnRequired}
                 placeholder="000000-0000000"
                 maxLength={14}
                 className="tracking-widest"

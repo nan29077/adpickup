@@ -7,13 +7,13 @@ import { Input } from "@/components/ui";
 import { chargePointsAction } from "@/lib/actions/point-actions";
 import { POINT_CHARGE_MAX, POINT_CHARGE_UNIT, validPointCharge } from "@/lib/agency";
 import { formatKRW, formatPoint } from "@/lib/money";
-import { ChoiceFields, defaultChoice, PaymentNotice, PaymentSelector } from "@/components/payment-choice";
+import { ChoiceFields, defaultChoice, PaymentNotice, PaymentSelector, type PaymentChoice } from "@/components/payment-choice";
 
 const increments = [100_000, 500_000, 1_000_000, 5_000_000];
 
 /** 대행사 포인트 충전: 가입비·크레딧 결제와 같은 결제수단 선택기를 쓴다 */
-export function PointCheckout({ ready }: { ready: boolean }) {
-  const [choice, setChoice] = useState(defaultChoice);
+export function PointCheckout({ ready, gift: startWithGift = false }: { ready: boolean; gift?: boolean }) {
+  const [choice, setChoice] = useState<PaymentChoice>(startWithGift ? { ...defaultChoice, method: "gift_certificate" } : defaultChoice);
   const [input, setInput] = useState("");
   const [overLimit, setOverLimit] = useState(false);
   const amount = Number(input);

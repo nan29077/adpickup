@@ -5,12 +5,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormActionState } from "@/components/form";
-import { createCampaignAction } from "@/lib/actions/campaign-actions";
+import { createCampaignAction, updateCampaignAction } from "@/lib/actions/campaign-actions";
 import { Card, Field, Input, Textarea, Select, Button } from "@/components/ui";
 import { FieldError, initialActionState } from "@/components/form";
 import { PLATFORM_LABELS, type SocialPlatform } from "@/lib/schema";
 import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
 import { formatKRW, formatPoint } from "@/lib/money";
+import type { CampaignFormFile, CampaignFormValues, CampaignFormVideo } from "@/lib/campaign-form";
+import { addDays, DEFAULT_SUBMISSION_DAYS, MAX_SUBMISSION_DAYS } from "@/lib/deadlines";
 import { FileUpload } from "./file-upload";
 import "./campaign-steps.css";
 import { CampaignVideoPool } from "./campaign-video-pool";
@@ -26,34 +28,6 @@ import {
 /** payout: 관리자 등록이면 회원 지급 단가, 대행사 등록이면 대행사 단가 */
 interface Rate { platform: SocialPlatform; payout: number; }
 interface VideoTier { key: string; label: string; payout: number; amount: number; max_seconds: number | null; }
-
-const YOUTUBE_CATEGORIES = [
-  "엔터테인먼트 / 코미디", "뷰티 / 메이크업", "패션 / 스타일",
-  "음식 / 먹방 / 요리", "피트니스 / 건강 / 다이어트", "게임",
-  "여행 / 브이로그", "교육 / 정보 / 꿀팁", "반려동물",
-  "음악 / 댄스", "스포츠", "테크 / IT / 리뷰",
-  "라이프스타일", "육아 / 가족", "금융 / 재테크",
-];
-
-const INSTAGRAM_CATEGORIES = [
-  "패션 / 스타일", "뷰티 / 스킨케어", "음식 / 카페",
-  "피트니스 / 운동", "여행 / 감성", "라이프스타일",
-  "인테리어 / 홈데코", "반려동물", "육아",
-  "아트 / 크리에이티브", "비즈니스 / 자기계발", "음악 / 댄스",
-];
-
-const TIKTOK_CATEGORIES = [
-  "댄스 / 음악", "먹방 / 쿡", "뷰티 / 패션",
-  "피트니스", "코미디 / 유머", "DIY / 핸드메이드",
-  "교육 / 꿀팁", "반려동물", "게임",
-  "라이프스타일", "여행", "스포츠",
-];
-
-const FACEBOOK_CATEGORIES = [
-  "브랜드 스토리", "제품 홍보 / 리뷰", "이벤트 / 프로모션",
-  "교육 / 정보", "엔터테인먼트", "라이프스타일",
-  "뉴스 / 트렌드", "비즈니스",
-];
 
 const TONE_OPTIONS = [
   "재미있고 유쾌한 (밈/챌린지형)",
@@ -100,7 +74,7 @@ const KPI_OPTIONS = [
 
 const STEP_LABELS = [
   "브랜드 정보",
-  "캠페인 설정",
+  "유형과 일정",
   "작업 가이드",
   "참여 자격",
   "확인 & 제출",
@@ -150,7 +124,7 @@ const ALL_CAMPAIGN_PLATFORMS: SocialPlatform[] = ["youtube", "instagram", "tikto
 
 function StepIndicator({ current }: { current: number }) {
   return (
-    <ol className="ops-steps" aria-label="일거리 등록 단계">
+    <ol className="ops-steps" aria-label="등록 단계">
       {STEP_LABELS.map((label, index) => (
         <li key={label} aria-current={index + 1 === current ? "step" : undefined}
           className={index < current ? "is-reached" : undefined}>
@@ -224,27 +198,104 @@ function NavRow({
   );
 }
 
-// ── Main Form ───────────────────────────────────────────────────────────────
+// ── 임시 저장 ───────────────────────────────────────────────────────────────
 
-export function NewCampaignForm({
-  rates,
-  extraCreationFee,
-  videoPricingTiers = [],
-  defaultEndDate = "",
-  minEndDate = "",
-  agencyBalance,
-}: {
+interface Draft { savedAt: number; values: Partial<CampaignFormValues>; }
+/** 제출하지 않은 업로드 파일은 3일 뒤 서버에서 지워지므로 그 전까지만 이어 쓴다 */
+const DRAFT_FILE_MS = 2 * 86_400_000;
+const DRAFT_MAX_MS = 30 * 86_400_000;
+
+function readDraft(key: string): Draft | null {
+  try {
+    const draft = JSON.parse(localStorage.getItem(key) ?? "null") as Draft | null;
+    if (!draft?.values || typeof draft.savedAt !== "number") return null;
+    const age = Date.now() - draft.savedAt;
+    if (age > DRAFT_MAX_MS) return null;
+    if (age > DRAFT_FILE_MS) {
+      draft.values.attachment = null;
+      draft.values.videos = (draft.values.videos ?? []).filter((v) => !v.fileData);
+    }
+    return draft;
+  } catch {
+    return null;
+  }
+}
+function writeDraft(key: string, values: CampaignFormValues | null) {
+  try {
+    if (values) localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), values } satisfies Draft));
+    else localStorage.removeItem(key);
+  } catch { /* 저장 공간이 없거나 막혀 있으면 임시 저장 없이 계속 쓴다 */ }
+}
+
+interface NewCampaignFormProps {
   rates: Rate[];
   extraCreationFee: number;
   videoPricingTiers?: VideoTier[];
+  /** 채널별 영상 카테고리 (관리자 카테고리 메뉴에서 관리) */
+  categories?: Partial<Record<SocialPlatform, string[]>>;
   /** 종료일 기본값(서버가 한국 시간 기준으로 계산해 전달) */
   defaultEndDate?: string;
   /** 선택 가능한 가장 이른 종료일(오늘, 한국 시간) */
   minEndDate?: string;
   /** 대행사 등록일 때만 전달하는 포인트 잔액. 등록 금액만큼 포인트로 결제한다 */
   agencyBalance?: number;
-}) {
-  const agency = agencyBalance !== undefined;
+  /** 미리 채울 값 (수정하거나 예전 광고를 복사할 때) */
+  initial?: Partial<CampaignFormValues>;
+  /** 수정할 광고 id. 있으면 금액과 관계없는 내용만 고친다 */
+  editId?: string;
+  /** 모집 중인 광고를 고칠 때 true. 시작일은 바꿀 수 없다 */
+  published?: boolean;
+  /** 대행사 화면이면 true (수정할 때) */
+  forAgency?: boolean;
+  /** 임시 저장을 구분하는 회원 id. 없으면 임시 저장하지 않는다 */
+  draftOwner?: string;
+}
+
+export function NewCampaignForm(props: NewCampaignFormProps) {
+  const draftKey = props.draftOwner ? `adpickup:campaign-draft:${props.draftOwner}` : null;
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [resumed, setResumed] = useState<Partial<CampaignFormValues> | null>(null);
+  // 브라우저에만 있는 값이라 화면을 그린 뒤에 읽는다
+  useEffect(() => {
+    if (!draftKey) return;
+    const id = window.setTimeout(() => setDraft(readDraft(draftKey)), 0);
+    return () => window.clearTimeout(id);
+  }, [draftKey]);
+  return (
+    <>
+      {draft && (
+        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--tint)] px-4 py-3 text-sm text-[#55448b]">
+          <span><b>작성하던 내용이 있습니다.</b> {draft.values.title ? `“${draft.values.title}”` : ""} {new Date(draft.savedAt).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })} 저장</span>
+          <span className="flex gap-2">
+            <Button type="button" size="sm" onClick={() => { setResumed(draft.values); setDraft(null); }}>이어서 쓰기</Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => { if (draftKey) writeDraft(draftKey, null); setDraft(null); }}>새로 쓰기</Button>
+          </span>
+        </div>
+      )}
+      <CampaignForm key={resumed ? "draft" : "new"} {...props} initial={resumed ?? props.initial} draftKey={draftKey} />
+    </>
+  );
+}
+
+// ── Main Form ───────────────────────────────────────────────────────────────
+
+function CampaignForm({
+  rates,
+  extraCreationFee,
+  videoPricingTiers = [],
+  categories = {},
+  defaultEndDate = "",
+  minEndDate = "",
+  agencyBalance = 0,
+  initial: init = {},
+  editId,
+  published = false,
+  forAgency = false,
+  draftKey,
+}: NewCampaignFormProps & { draftKey: string | null }) {
+  const editing = editId !== undefined;
+  const agency = forAgency;
+  const noun = agency ? "광고" : "캠페인";
   const money = agency ? formatPoint : formatKRW;
   const router = useRouter();
   // 다른 탭에서 포인트를 충전하고 돌아오면 입력한 내용은 두고 잔액만 새로 받는다
@@ -254,61 +305,97 @@ export function NewCampaignForm({
     document.addEventListener("visibilitychange", refresh);
     return () => document.removeEventListener("visibilitychange", refresh);
   }, [agency, router]);
-  const [state, formAction, pending] = useFormActionState(createCampaignAction, initialActionState);
+  const [state, formAction, pending] = useFormActionState(editing ? updateCampaignAction : createCampaignAction, initialActionState);
   const [step, setStep] = useState(1);
 
   // Step 1
-  const [brandName, setBrandName] = useState("");
-  const [industry, setIndustry] = useState("");
-  const [websiteUrl, setWebsiteUrl] = useState("");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  const [brandName, setBrandName] = useState(init.brandName ?? "");
+  const [industry, setIndustry] = useState(init.industry ?? "");
+  const [websiteUrl, setWebsiteUrl] = useState(init.websiteUrl ?? "");
+  const [title, setTitle] = useState(init.title ?? "");
+  const [description, setDescription] = useState(init.description ?? "");
 
   // Step 2
-  const [type, setType] = useState("create_and_distribute");
-  const [platforms, setPlatforms] = useState<SocialPlatform[]>(["youtube"]);
-  const [deployCount, setDeployCount] = useState(10);
-  const [videoProductionCount, setVideoProductionCount] = useState(10);
+  const [type, setType] = useState(init.type ?? "create_and_distribute");
+  const [platforms, setPlatforms] = useState<SocialPlatform[]>(init.platforms ?? ["youtube"]);
+  const [deployCount, setDeployCount] = useState(init.deployCount ?? 10);
+  const [videoProductionCount, setVideoProductionCount] = useState(init.videoProductionCount ?? 10);
   // 영상 길이 구간 (회원 지급 단가 산정 기준). 15s/30s/60s/90s 중 선택
   const durationTierOptions = videoPricingTiers.filter((t) => t.max_seconds !== null);
-  const [durationTier, setDurationTier] = useState<string>(durationTierOptions[0]?.key ?? "15s");
-  const [distributions, setDistributions] = useState<Record<string, number>>({
+  const [durationTier, setDurationTier] = useState<string>(
+    durationTierOptions.some((t) => t.key === init.durationTier) ? init.durationTier! : durationTierOptions[0]?.key ?? "15s");
+  const [distributions, setDistributions] = useState<Record<string, number>>(init.distributions ?? {
     youtube: 10, instagram: 0, tiktok: 0, facebook: 0,
   });
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState(defaultEndDate);
-  const [targetKeywords, setTargetKeywords] = useState("");
-  const [referenceLinks, setReferenceLinks] = useState("");
+  const [startDate, setStartDate] = useState(init.startDate ?? "");
+  // 임시 저장이 오래되어 종료일이 지났으면 기본값으로 되돌린다
+  const keepDates = Boolean(init.endDate && (editing || init.endDate >= minEndDate));
+  const [endDate, setEndDate] = useState(keepDates ? init.endDate! : defaultEndDate);
+  const [submissionDeadline, setSubmissionDeadline] = useState(
+    keepDates && init.submissionDeadline ? init.submissionDeadline : defaultEndDate ? addDays(defaultEndDate, DEFAULT_SUBMISSION_DAYS) : "");
+  function chooseEndDate(next: string) {
+    // 직접 고른 제출 마감일이 아니라면 종료일 7일 뒤로 함께 옮긴다
+    if (next && (!submissionDeadline || (endDate && submissionDeadline === addDays(endDate, DEFAULT_SUBMISSION_DAYS)))) {
+      setSubmissionDeadline(addDays(next, DEFAULT_SUBMISSION_DAYS));
+    }
+    setEndDate(next);
+  }
+  const deadlineValid = Boolean(endDate && submissionDeadline && submissionDeadline >= endDate && submissionDeadline <= addDays(endDate, MAX_SUBMISSION_DAYS));
+  const [targetKeywords, setTargetKeywords] = useState(init.targetKeywords ?? "");
+  const [referenceLinks, setReferenceLinks] = useState(init.referenceLinks ?? "");
 
   // Step 3
-  const [briefProductName, setBriefProductName] = useState("");
-  const [briefProductDetail, setBriefProductDetail] = useState("");
-  const [briefYoutubeCategory, setBriefYoutubeCategory] = useState("");
-  const [briefInstagramCategory, setBriefInstagramCategory] = useState("");
-  const [briefTiktokCategory, setBriefTiktokCategory] = useState("");
-  const [briefFacebookCategory, setBriefFacebookCategory] = useState("");
-  const [briefTone, setBriefTone] = useState("");
-  const [briefStyle, setBriefStyle] = useState("");
-  const [briefTargetAudience, setBriefTargetAudience] = useState("");
-  const [briefKeyMessages, setBriefKeyMessages] = useState("");
-  const [briefAvoid, setBriefAvoid] = useState("");
-  const [briefHashtags, setBriefHashtags] = useState("");
+  const [briefProductName, setBriefProductName] = useState(init.briefProductName ?? "");
+  const [briefProductDetail, setBriefProductDetail] = useState(init.briefProductDetail ?? "");
+  const [briefYoutubeCategory, setBriefYoutubeCategory] = useState(init.briefYoutubeCategory ?? "");
+  const [briefInstagramCategory, setBriefInstagramCategory] = useState(init.briefInstagramCategory ?? "");
+  const [briefTiktokCategory, setBriefTiktokCategory] = useState(init.briefTiktokCategory ?? "");
+  const [briefFacebookCategory, setBriefFacebookCategory] = useState(init.briefFacebookCategory ?? "");
+  const [briefTone, setBriefTone] = useState(init.briefTone ?? "");
+  const [briefStyle, setBriefStyle] = useState(init.briefStyle ?? "");
+  const [briefTargetAudience, setBriefTargetAudience] = useState(init.briefTargetAudience ?? "");
+  const [briefKeyMessages, setBriefKeyMessages] = useState(init.briefKeyMessages ?? "");
+  const [briefAvoid, setBriefAvoid] = useState(init.briefAvoid ?? "");
+  const [briefHashtags, setBriefHashtags] = useState(init.briefHashtags ?? "");
 
   // Step 4
-  const [creatorMinFollowers, setCreatorMinFollowers] = useState("none");
-  const [creatorGender, setCreatorGender] = useState("all");
-  const [creatorAgeGroup, setCreatorAgeGroup] = useState("all");
-  const [creatorRequirements, setCreatorRequirements] = useState("");
-  const [brandForbiddenWords, setBrandForbiddenWords] = useState("");
-  const [brandNoCompetitor, setBrandNoCompetitor] = useState(false);
-  const [brandNoAdult, setBrandNoAdult] = useState(true);
-  const [brandNoViolence, setBrandNoViolence] = useState(true);
-  const [brandNoPolitics, setBrandNoPolitics] = useState(false);
-  const [useUtm, setUseUtm] = useState(false);
-  const [utmLink, setUtmLink] = useState("");
-  const [usePromoCode, setUsePromoCode] = useState(false);
-  const [promoCode, setPromoCode] = useState("");
-  const [kpiGoals, setKpiGoals] = useState<string[]>([]);
+  const [creatorMinFollowers, setCreatorMinFollowers] = useState(init.creatorMinFollowers ?? "none");
+  const [creatorGender, setCreatorGender] = useState(init.creatorGender ?? "all");
+  const [creatorAgeGroup, setCreatorAgeGroup] = useState(init.creatorAgeGroup ?? "all");
+  const [creatorRequirements, setCreatorRequirements] = useState(init.creatorRequirements ?? "");
+  const [brandForbiddenWords, setBrandForbiddenWords] = useState(init.brandForbiddenWords ?? "");
+  const [brandNoCompetitor, setBrandNoCompetitor] = useState(init.brandNoCompetitor ?? false);
+  const [brandNoAdult, setBrandNoAdult] = useState(init.brandNoAdult ?? true);
+  const [brandNoViolence, setBrandNoViolence] = useState(init.brandNoViolence ?? true);
+  const [brandNoPolitics, setBrandNoPolitics] = useState(init.brandNoPolitics ?? false);
+  const [useUtm, setUseUtm] = useState(Boolean(init.utmLink));
+  const [utmLink, setUtmLink] = useState(init.utmLink ?? "");
+  const [usePromoCode, setUsePromoCode] = useState(Boolean(init.promoCode));
+  const [promoCode, setPromoCode] = useState(init.promoCode ?? "");
+  const [kpiGoals, setKpiGoals] = useState<string[]>(init.kpiGoals ?? []);
+
+  const [attachment, setAttachment] = useState<CampaignFormFile | null>(init.attachment ?? null);
+  const [videos, setVideos] = useState<CampaignFormVideo[]>(init.videos ?? []);
+
+  // 임시 저장: 처음 상태에서 바뀐 뒤부터 이 브라우저에 저장하고, 등록이 끝나면 지운다
+  const snapshot = JSON.stringify({
+    brandName, industry, websiteUrl, title, description, type, platforms, deployCount, videoProductionCount, durationTier, distributions,
+    startDate, endDate, submissionDeadline, targetKeywords, referenceLinks, briefProductName, briefProductDetail,
+    briefYoutubeCategory, briefInstagramCategory, briefTiktokCategory, briefFacebookCategory, briefTone, briefStyle,
+    briefTargetAudience, briefKeyMessages, briefAvoid, briefHashtags, creatorMinFollowers, creatorGender, creatorAgeGroup,
+    creatorRequirements, brandForbiddenWords, brandNoCompetitor, brandNoAdult, brandNoViolence, brandNoPolitics,
+    utmLink: useUtm ? utmLink : "", promoCode: usePromoCode ? promoCode : "", kpiGoals, attachment, videos,
+  } satisfies CampaignFormValues);
+  const [firstSnapshot] = useState(snapshot);
+  useEffect(() => {
+    if (!draftKey || snapshot === firstSnapshot) return;
+    const id = window.setTimeout(() => writeDraft(draftKey, JSON.parse(snapshot)), 400);
+    return () => window.clearTimeout(id);
+  }, [draftKey, snapshot, firstSnapshot]);
+  // 등록에 성공하면 제출 중인 상태로 다음 화면으로 넘어간다
+  const submitting = useRef(false);
+  useEffect(() => { submitting.current = pending; }, [pending]);
+  useEffect(() => () => { if (draftKey && submitting.current) writeDraft(draftKey, null); }, [draftKey]);
 
   // Step 5 terms
   const [termsPlatform, setTermsPlatform] = useState(false);
@@ -348,7 +435,7 @@ export function NewCampaignForm({
     return { perDist, uniformRate, distributionCost, creationCost, total: distributionCost + creationCost };
   }, [rates, platforms, distributions, type, deployCount, videoProductionCount, perCreation]);
 
-  const shortage = agency ? Math.max(0, estimate.total - agencyBalance) : 0;
+  const shortage = agency && !editing ? Math.max(0, estimate.total - agencyBalance) : 0;
 
   // 배포 건수를 선택된 플랫폼들에 최대한 균등하게 분배
   const distributeEven = (count: number, plats: SocialPlatform[]): Record<string, number> => {
@@ -418,7 +505,8 @@ export function NewCampaignForm({
       <Card>
         <form action={formAction} noValidate onSubmit={e=>{if(step!==5)e.preventDefault();}}>
           {/* Hidden fields */}
-          {agency && <input type="hidden" name="expected_cost" value={estimate.total} />}
+          {editing && <input type="hidden" name="id" value={editId} />}
+          {agency && !editing && <input type="hidden" name="expected_cost" value={estimate.total} />}
           <input type="hidden" name="title" value={title} />
           <input type="hidden" name="description" value={description} />
           <input type="hidden" name="brand_name" value={brandName} />
@@ -437,6 +525,7 @@ export function NewCampaignForm({
           ))}
           <input type="hidden" name="start_date" value={startDate} />
           <input type="hidden" name="end_date" value={endDate} />
+          <input type="hidden" name="submission_deadline" value={submissionDeadline} />
           <input type="hidden" name="target_keywords" value={targetKeywords} />
           <input type="hidden" name="reference_links" value={referenceLinks} />
           <input type="hidden" name="brief_product_name" value={briefProductName} />
@@ -468,7 +557,7 @@ export function NewCampaignForm({
           {/* ── STEP 1: 브랜드 기본 정보 ───────────────────────────── */}
           {step === 1 && (
             <div className="space-y-5">
-              <SectionHeader sub="브랜드 및 캠페인 기본 정보를 입력해 주세요.">
+              <SectionHeader sub={`브랜드와 ${noun} 기본 정보를 입력해 주세요.`}>
                 브랜드 기본 정보
               </SectionHeader>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -496,19 +585,19 @@ export function NewCampaignForm({
                   placeholder="https://..."
                 />
               </Field>
-              <Field label="캠페인 제목" required>
+              <Field label={`${noun} 제목`} required>
                 <Input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="예: 2026 여름 신제품 홍보 캠페인"
+                  placeholder="예: 여름 신제품 홍보 숏폼"
                 />
                 <FieldError state={state} name="title" />
               </Field>
-              <Field label="캠페인 설명">
+              <Field label={`${noun} 설명`}>
                 <Textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="캠페인 목적, 배경, 특이사항 등을 간략히 설명해 주세요."
+                  placeholder="목적, 배경, 특이사항 등을 간략히 설명해 주세요."
                   rows={3}
                 />
               </Field>
@@ -520,14 +609,24 @@ export function NewCampaignForm({
           {/* 2단계는 다른 단계로 넘어가도 언마운트하지 않는다 — 업로드한 영상·첨부 파일(hidden input)이 최종 제출에 포함되도록 */}
           {(
             <div className={step === 2 ? "space-y-5" : "hidden"} aria-hidden={step !== 2}>
-              <SectionHeader sub="캠페인 유형, 플랫폼, 배포 건수, 일정을 설정해 주세요.">
-                캠페인 설정
+              <SectionHeader sub={editing ? "모집과 제출 일정, 키워드를 고칠 수 있습니다." : "유형, 채널, 건수, 일정을 설정해 주세요."}>
+                유형과 일정
               </SectionHeader>
 
+              {editing && (
+                <div className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-600">
+                  <b className="text-gray-800">{CAMPAIGN_TYPE_LABELS[type as keyof typeof CAMPAIGN_TYPE_LABELS]}</b>
+                  {" · "}{platforms.map((p) => PLATFORM_LABELS[p]).join(", ")}
+                  {needsDeployment && ` · 배포 ${deployCount}건`}
+                  {needsVideoProduction && ` · 영상 제작 ${videoProductionCount}건`}
+                  <p className="mt-1 text-xs text-gray-500">유형, 채널, 건수, 영상 길이와 첨부 파일은 금액과 배정에 연결되어 있어 바꿀 수 없습니다. 바꾸려면 새로 등록해 주세요.</p>
+                </div>
+              )}
+
               {/* 유형 카드 */}
-              <div>
+              {!editing && <div>
                 <label className="mb-2.5 block text-sm font-semibold text-gray-700">
-                  캠페인 유형 <span className="text-red-500">*</span>
+                  {noun} 유형 <span className="text-red-500">*</span>
                 </label>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {CAMPAIGN_TYPE_CARDS.map((card) => {
@@ -575,10 +674,10 @@ export function NewCampaignForm({
                     );
                   })}
                 </div>
-              </div>
+              </div>}
 
               {/* 건수 & 플랫폼 */}
-              <SubCard label="건수 & 플랫폼">
+              {!editing && <SubCard label="건수 & 플랫폼">
                 {/* 배포 건수 — create_only 제외 */}
                 {needsDeployment && (
                   <div className="flex items-center justify-between">
@@ -709,15 +808,20 @@ export function NewCampaignForm({
                     </div>
                   )}
                 </div>
-              </SubCard>
+              </SubCard>}
 
               {/* 일정 & 키워드 */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="모집 시작일" hint={`이 날짜 0시부터 신청을 받습니다. 비우면 ${agency ? "승인되는 대로" : "등록하자마자"} 모집합니다.`}>
-                  <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                <Field label="모집 시작일" hint={published ? "이미 모집을 시작해 바꿀 수 없습니다." : `이 날짜 0시부터 신청을 받습니다. 비우면 ${agency ? "승인되는 대로" : "등록하자마자"} 모집합니다.`}>
+                  <Input type="date" value={startDate} disabled={published} onChange={(e) => setStartDate(e.target.value)} />
                 </Field>
-                <Field label="모집 종료일" required hint="종료일 밤 12시까지 신청과 제출을 받고, 승인된 작업만 정산한 뒤 자동으로 종료됩니다.">
-                  <Input type="date" value={endDate} min={minEndDate || undefined} onChange={(e) => setEndDate(e.target.value)} />
+                <Field label="모집 종료일" required hint="이날 밤 12시까지 신청을 받습니다.">
+                  <Input type="date" value={endDate} min={minEndDate || undefined} onChange={(e) => chooseEndDate(e.target.value)} />
+                  <FieldError state={state} name="end_date" />
+                </Field>
+                <Field label="제출 마감일" required hint={`선발된 회원이 이날 밤 12시까지 결과물을 제출합니다. 모집 종료일부터 ${MAX_SUBMISSION_DAYS}일 안에서 고르세요. 마감 뒤 승인된 작업만 정산합니다.`}>
+                  <Input type="date" value={submissionDeadline} min={endDate || undefined} max={endDate ? addDays(endDate, MAX_SUBMISSION_DAYS) : undefined} onChange={(e) => setSubmissionDeadline(e.target.value)} />
+                  <FieldError state={state} name="submission_deadline" />
                 </Field>
                 <Field label="타겟 키워드">
                   <Input value={targetKeywords} onChange={(e) => setTargetKeywords(e.target.value)} placeholder="예: 신상, 할인" />
@@ -727,29 +831,32 @@ export function NewCampaignForm({
                 </Field>
               </div>
 
-              {(showVideoUpload || type === "distribute_existing_video") && (
+              {!editing && (showVideoUpload || type === "distribute_existing_video") && (
                 <SubCard label="배포할 영상 등록">
                   <CampaignVideoPool
+                    initial={init.videos}
+                    onChange={setVideos}
                     maxCount={deployCount}
                     hint={`배포 건수(${deployCount}건)까지 영상을 등록할 수 있습니다. 등록한 영상은 신청한 크리에이터에게 1개씩 배타 분배됩니다.`}
                   />
                 </SubCard>
               )}
-              {!showVideoUpload && type !== "distribute_existing_video" && (
+              {!editing && !showVideoUpload && type !== "distribute_existing_video" && (
                 <Field label="참고 파일 첨부 (선택)" hint="이미지 또는 영상 파일을 첨부할 수 있습니다.">
-                  <FileUpload name="attachment" accept="image/*,video/*" label="파일 업로드" hint="이미지 또는 동영상 (선택)" />
+                  <FileUpload name="attachment" initial={init.attachment} onChange={setAttachment} accept="image/*,video/*" label="파일 업로드" hint="이미지 또는 동영상 (선택)" />
                 </Field>
               )}
               <NavRow
                 onPrev={goPrev}
                 onNext={goNext}
                 nextDisabled={
-                  platforms.length === 0 ||
-                  !distValid ||
-                  (needsDeployment && deployCount < 1) ||
-                  (needsVideoProduction && videoProductionCount < 1) ||
+                  (!editing && (platforms.length === 0 ||
+                    !distValid ||
+                    (needsDeployment && deployCount < 1) ||
+                    (needsVideoProduction && videoProductionCount < 1))) ||
                   !endDate ||
-                  Boolean(minEndDate && endDate < minEndDate) ||
+                  !deadlineValid ||
+                  Boolean(minEndDate && endDate < minEndDate && endDate !== init.endDate) ||
                   Boolean(startDate && endDate && startDate > endDate)
                 }
               />
@@ -771,38 +878,24 @@ export function NewCampaignForm({
                 </Field>
               </SubCard>
               {type !== "blog_post" && <SubCard label="플랫폼별 카테고리">
-                {platforms.includes("youtube") && (
-                  <Field label="YouTube Shorts 카테고리">
-                    <Select value={briefYoutubeCategory} onChange={(e) => setBriefYoutubeCategory(e.target.value)}>
-                      <option value="">선택 안함</option>
-                      {YOUTUBE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </Select>
-                  </Field>
-                )}
-                {platforms.includes("instagram") && (
-                  <Field label="Instagram 카테고리">
-                    <Select value={briefInstagramCategory} onChange={(e) => setBriefInstagramCategory(e.target.value)}>
-                      <option value="">선택 안함</option>
-                      {INSTAGRAM_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </Select>
-                  </Field>
-                )}
-                {platforms.includes("tiktok") && (
-                  <Field label="TikTok 카테고리">
-                    <Select value={briefTiktokCategory} onChange={(e) => setBriefTiktokCategory(e.target.value)}>
-                      <option value="">선택 안함</option>
-                      {TIKTOK_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </Select>
-                  </Field>
-                )}
-                {platforms.includes("facebook") && (
-                  <Field label="Facebook 카테고리">
-                    <Select value={briefFacebookCategory} onChange={(e) => setBriefFacebookCategory(e.target.value)}>
-                      <option value="">선택 안함</option>
-                      {FACEBOOK_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </Select>
-                  </Field>
-                )}
+                {([
+                  { platform: "youtube", label: "YouTube Shorts 카테고리", value: briefYoutubeCategory, set: setBriefYoutubeCategory },
+                  { platform: "instagram", label: "Instagram 카테고리", value: briefInstagramCategory, set: setBriefInstagramCategory },
+                  { platform: "tiktok", label: "TikTok 카테고리", value: briefTiktokCategory, set: setBriefTiktokCategory },
+                  { platform: "facebook", label: "Facebook 카테고리", value: briefFacebookCategory, set: setBriefFacebookCategory },
+                ] as const).filter((item) => platforms.includes(item.platform)).map(({ platform, label, value, set }) => {
+                  const options = categories[platform] ?? [];
+                  return (
+                    <Field key={platform} label={label}>
+                      <Select value={value} onChange={(e) => set(e.target.value)}>
+                        <option value="">선택 안함</option>
+                        {/* 목록에서 빠진 예전 값도 그대로 보여 준다 */}
+                        {value && !options.includes(value) && <option value={value}>{value}</option>}
+                        {options.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </Select>
+                    </Field>
+                  );
+                })}
                 {platforms.length === 0 && (
                   <p className="text-sm text-gray-400">2단계에서 플랫폼을 선택해 주세요.</p>
                 )}
@@ -938,7 +1031,7 @@ export function NewCampaignForm({
           {/* ── STEP 5: 확인 & 제출 ────────────────────────────────── */}
           {step === 5 && (
             <div className="space-y-5">
-              <SectionHeader sub={agency ? "조건과 등록 금액을 확인하세요. 등록하면 포인트가 차감됩니다." : "조건과 예상 지급액을 확인한 뒤 회원 모집을 시작하세요."}>
+              <SectionHeader sub={editing ? "바뀐 내용을 확인하고 저장하세요." : agency ? "조건과 등록 금액을 확인하세요. 등록하면 포인트가 차감됩니다." : "조건과 예상 지급액을 확인한 뒤 회원 모집을 시작하세요."}>
                 확인 & 제출
               </SectionHeader>
 
@@ -949,10 +1042,11 @@ export function NewCampaignForm({
                   {[
                     { label: "브랜드명", value: brandName || "—" },
                     { label: "업종", value: industry || "—" },
-                    { label: "캠페인 제목", value: title || "—" },
-                    { label: "캠페인 유형", value: CAMPAIGN_TYPE_LABELS[type as keyof typeof CAMPAIGN_TYPE_LABELS] || type },
+                    { label: `${noun} 제목`, value: title || "—" },
+                    { label: `${noun} 유형`, value: CAMPAIGN_TYPE_LABELS[type as keyof typeof CAMPAIGN_TYPE_LABELS] || type },
                     { label: "플랫폼", value: platforms.map((p) => PLATFORM_LABELS[p]).join(", ") || "—" },
                     { label: "모집 종료일", value: endDate || "—" },
+                    { label: "제출 마감일", value: submissionDeadline || "—" },
                     ...(needsDeployment ? [{ label: "배포 건수", value: `${deployCount}건` }] : []),
                     ...(needsVideoProduction ? [{ label: "영상제작 건수", value: `${videoProductionCount}건` }] : []),
                     ...(briefProductName ? [{ label: "제품/서비스명", value: briefProductName }] : []),
@@ -967,7 +1061,7 @@ export function NewCampaignForm({
               </div>
 
               {/* 비용 */}
-              <div className="rounded-2xl border border-brand-purple/20 bg-gradient-to-br from-purple-50/60 to-white p-4">
+              {!editing && <div className="rounded-2xl border border-brand-purple/20 bg-gradient-to-br from-purple-50/60 to-white p-4">
                 <div className="text-sm font-semibold text-gray-800 mb-3">{agency ? "광고 등록 금액" : "회원 예상 지급액"}</div>
                 <div className="space-y-2 text-sm text-gray-600">
                   {estimate.distributionCost > 0 && (
@@ -1006,10 +1100,10 @@ export function NewCampaignForm({
                     <p className="text-xs text-gray-500">승인이 반려되거나 작업 전에 취소하면 전액, 마감 후 정산하면 완료되지 않은 분량만큼 포인트로 돌려드립니다.</p>
                   </> : <p className="text-xs text-gray-500">모든 모집 건이 승인된 경우의 예상 총액입니다. 실제 수익은 승인 시 회원 지갑에 건별 적립됩니다.</p>}
                 </div>
-              </div>
+              </div>}
 
               {/* 이용약관 */}
-              <div className="space-y-2">
+              {!editing && <div className="space-y-2">
                 <div className="text-sm font-semibold text-gray-700">이용약관 동의</div>
                 {[
                   { val: termsPlatform, set: setTermsPlatform, label: "플랫폼 광고 정책을 준수하겠습니다." },
@@ -1027,16 +1121,16 @@ export function NewCampaignForm({
                     {label}
                   </label>
                 ))}
-              </div>
+              </div>}
 
               <div className="pt-2">
                 <NavRow onPrev={goPrev} isLast />
                 <Button
                   type="submit"
-                  disabled={pending || !allTermsAgreed || !distValid || shortage > 0}
+                  disabled={pending || (!editing && (!allTermsAgreed || !distValid)) || shortage > 0}
                   className="mt-3 w-full"
                 >
-                  {agency ? `${formatPoint(estimate.total)} 차감하고 광고 등록` : "일거리 등록 및 공개"}
+                  {editing ? "변경 내용 저장" : agency ? `${formatPoint(estimate.total)} 차감하고 광고 등록` : "캠페인 등록 및 공개"}
                 </Button>
                 {state?.message && (
                   <p className={["mt-2 text-center text-sm", state.ok ? "text-green-600" : "text-red-500"].join(" ")}>

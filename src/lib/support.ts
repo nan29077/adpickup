@@ -11,8 +11,12 @@ export type FaqSubcategory = {
   faqs: FaqItem[];
 };
 
+/** 답변을 볼 회원 유형. 정하지 않으면 모두에게 보인다 */
+export type FaqAudience = "creator" | "agency";
+
 export type FaqCategory = {
   category: string;
+  audience?: FaqAudience;
   subcategories: FaqSubcategory[];
 };
 
@@ -21,6 +25,7 @@ export type FaqCategory = {
 export const FAQ_CATEGORIES: FaqCategory[] = [
   {
     category: "수익 · 정산",
+    audience: "creator",
     subcategories: [
       {
         name: "수익 구조",
@@ -86,6 +91,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
   },
   {
     category: "캠페인",
+    audience: "creator",
     subcategories: [
       {
         name: "캠페인 신청",
@@ -106,7 +112,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
             question: "캠페인 신청을 취소할 수 있나요?",
             keywords: ["취소", "신청 취소", "캠페인 취소", "참여 취소"],
             answer:
-              "캠페인 진행 상태에 따라 취소 가능 여부가 다릅니다. 관리자가 승인하기 전 단계에서는 취소 신청이 가능하며, 승인 후에는 관리자에게 별도 문의가 필요합니다.",
+              "메뉴 → 캠페인 → 내 참여에서 캠페인을 열고 '참여 취소'를 누르세요. 결과물을 제출하기 전까지 취소할 수 있습니다. 제출한 뒤에는 이 문의 창에 남겨 주세요.",
           },
         ],
       },
@@ -123,7 +129,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
             question: "영상 제출 기한이 언제까지인가요?",
             keywords: ["기한", "마감", "제출 기한", "데드라인"],
             answer:
-              "캠페인별 제출 기한은 캠페인 상세 페이지에 명시되어 있습니다. 기한 내 제출하지 않으면 캠페인에서 제외될 수 있으니 반드시 확인해 주세요.",
+              "캠페인 상세 화면의 '제출 마감일' 밤 12시까지입니다. 모집 종료일과는 다른 날짜예요. 늦게 선발되거나 수정 요청을 받으면 내 참여에 따로 표시된 제출 기한까지 낼 수 있습니다. 기한이 지나면 제출할 수 없습니다.",
           },
           {
             question: "영상 규격(해상도, 길이) 조건이 있나요?",
@@ -140,13 +146,13 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
             question: "캠페인 승인 결과는 어떻게 확인하나요?",
             keywords: ["승인", "결과", "합격", "캠페인 결과", "선발"],
             answer:
-              "캠페인 목록 → 신청한 캠페인 → 상태 항목에서 '검토 중', '승인', '반려' 등의 결과를 확인할 수 있습니다. 상태 변경 시 알림도 발송됩니다.",
+              "캠페인 목록 → 신청한 캠페인 → 상태 항목에서 '선발 완료', '검토 중', '승인', '수정 요청' 등의 결과를 확인할 수 있습니다. 상태 변경 시 알림도 발송됩니다.",
           },
           {
-            question: "캠페인이 반려(리젝)됐어요. 이유를 알 수 있나요?",
-            keywords: ["반려", "리젝", "거절", "이유"],
+            question: "수정 요청을 받았어요. 어떻게 하나요?",
+            keywords: ["수정 요청", "재제출", "다시 제출", "반려", "리젝", "거절", "이유"],
             answer:
-              "캠페인 상세 페이지에서 반려 사유를 확인할 수 있습니다. 사유 확인 후 수정·재제출이 가능한 경우 해당 안내가 함께 표시됩니다.",
+              "메뉴 → 캠페인 → 내 참여에서 수정 요청 사유와 다시 제출할 기한을 확인하세요. 내용을 고쳐 기한 안에 다시 제출하면 됩니다. 요청 내용에 동의하기 어렵다면 같은 화면에서 분쟁을 신청할 수 있습니다.",
           },
         ],
       },
@@ -154,6 +160,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
   },
   {
     category: "크리에이터",
+    audience: "creator",
     subcategories: [
       {
         name: "가입 · 인증",
@@ -185,7 +192,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
             question: "영상은 어디에 등록하나요?",
             keywords: ["영상 등록", "영상 올리기", "영상 판매"],
             answer:
-              "영상은 참여 중인 캠페인 상세 페이지의 '결과물 제출'로 등록합니다. 직접 만든 쇼츠는 '쇼츠 커머스' 메뉴에서 링크를 등록해 상품을 연동할 수 있습니다. (영상 단독 판매 기능은 제공하지 않습니다)",
+              "영상은 참여 중인 캠페인 상세 화면의 제출란에 주소를 넣어 등록합니다. 직접 만든 쇼츠는 '쇼츠 커머스' 메뉴에서 링크를 등록해 상품을 연동할 수 있습니다. (영상 단독 판매 기능은 제공하지 않습니다)",
           },
           {
             question: "어떤 콘텐츠는 금지되나요?",
@@ -199,6 +206,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
   },
   {
     category: "멘토 · 멘티",
+    audience: "creator",
     subcategories: [
       {
         name: "추천인 코드",
@@ -226,6 +234,82 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
     ],
   },
   {
+    category: "광고 · 포인트",
+    audience: "agency",
+    subcategories: [
+      {
+        name: "포인트 충전",
+        faqs: [
+          {
+            question: "포인트는 어떻게 충전하나요?",
+            keywords: ["포인트 충전", "충전 방법", "포인트 결제", "충전하려면"],
+            answer: "메뉴 → 포인트 충전·내역에서 가상계좌나 상품권을 고르고 금액을 입력하세요. 1,000원 단위로 한 번에 최대 1억원까지 충전할 수 있고, 1P는 1원입니다.",
+          },
+          {
+            question: "충전 주문을 취소하거나 결제 수단을 바꿀 수 있나요?",
+            keywords: ["충전 취소", "주문 취소", "결제 수단 변경", "결제 취소", "입금 대기"],
+            answer: "입금하기 전이라면 결제 화면에서 '결제 취소'를 누르고 결제 수단을 다시 고를 수 있습니다. 이미 입금했거나 승인된 충전은 취소하지 말고 이 문의 창에 남겨 주세요.",
+          },
+          {
+            question: "남은 포인트를 환불받을 수 있나요?",
+            keywords: ["포인트 환불", "환불", "포인트 돌려", "포인트 유효기간"],
+            answer: "광고에 쓰지 않은 충전 포인트는 환불을 요청할 수 있습니다. 기준은 사이트 하단의 환불정책에 있으며, 이 문의 창에 금액과 환불 계좌를 상담하고 싶다고 남겨 주시면 운영팀이 안내합니다. 계좌번호는 먼저 적지 마세요.",
+          },
+          {
+            question: "세금계산서를 받을 수 있나요?",
+            keywords: ["세금계산서", "계산서", "사업자 정보", "사업자등록번호"],
+            answer: "메뉴 → 설정 → 사업자 정보에 사업자등록번호와 세금계산서 받을 이메일을 등록한 뒤 이 문의 창으로 요청해 주세요. 자동 발행은 아직 제공하지 않습니다.",
+          },
+        ],
+      },
+      {
+        name: "광고 등록 · 승인",
+        faqs: [
+          {
+            question: "광고는 어떻게 등록하나요?",
+            keywords: ["광고 등록", "광고 올리기", "광고 신청"],
+            answer: "메뉴 → 광고 등록에서 유형, 채널, 건수, 모집 종료일과 제출 마감일, 작업 가이드를 입력하세요. 등록하면 광고 금액만큼 포인트가 차감되고, 운영팀이 승인하면 회원 모집이 시작됩니다. 작성 중인 내용은 사용하는 브라우저에 임시 저장됩니다.",
+          },
+          {
+            question: "등록한 광고 내용을 고칠 수 있나요?",
+            keywords: ["광고 수정", "내용 수정", "광고 변경"],
+            answer: "승인 대기 중에는 내 광고에서 '내용 수정'을 눌러 고칠 수 있습니다. 유형, 채널, 건수처럼 금액이 바뀌는 항목은 고칠 수 없습니다. 승인된 뒤에는 바꿀 내용을 이 문의 창에 남겨 주세요.",
+          },
+          {
+            question: "광고가 반려되면 어떻게 되나요?",
+            keywords: ["광고 반려", "반려", "재등록", "다시 등록"],
+            answer: "차감한 포인트를 전액 돌려드리고 반려 사유를 알려드립니다. 내 광고에서 '수정해서 다시 등록'을 누르면 입력했던 내용을 그대로 가져와 고칠 수 있습니다.",
+          },
+          {
+            question: "광고를 취소할 수 있나요?",
+            keywords: ["광고 취소", "광고 중단", "광고 내리기"],
+            answer: "제출되거나 완료된 작업이 없으면 광고 상세 화면에서 취소하고 포인트를 전액 돌려받을 수 있습니다. 작업이 제출된 뒤에는 마감 후 완료되지 않은 분량만 환불됩니다.",
+          },
+        ],
+      },
+      {
+        name: "선발 · 검수 · 정산",
+        faqs: [
+          {
+            question: "작업물은 언제까지 검수해야 하나요?",
+            keywords: ["검수 기한", "자동 승인", "검수", "검수 기간"],
+            answer: "광고 상세 화면에서 작업마다 표시된 검수 기한까지 승인하거나 수정을 요청해 주세요. 기한 전에 알림을 보내드리며, 기한이 지나면 자동으로 승인되고 회원에게 수익이 지급됩니다.",
+          },
+          {
+            question: "작업물이 마음에 들지 않으면 어떻게 하나요?",
+            keywords: ["수정 요청", "분쟁", "작업물 불만", "다시 작업"],
+            answer: "광고 상세 화면에서 사유를 적어 수정을 요청하세요. 회원에게 다시 제출할 기간이 주어집니다. 의견이 맞지 않으면 '운영팀에 분쟁 조정 요청'을 이용할 수 있습니다.",
+          },
+          {
+            question: "완료되지 않은 분량의 포인트는 언제 돌려받나요?",
+            keywords: ["미집행", "정산", "남은 분량", "포인트 언제"],
+            answer: "제출 마감일이 지나고 남은 검수가 모두 끝나면 광고가 자동으로 종료되고, 완료되지 않은 분량이 포인트로 돌아옵니다. 포인트 충전·내역에서 확인할 수 있습니다.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     category: "계정 · 가입",
     subcategories: [
       {
@@ -235,7 +319,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
             question: "회원가입은 어떻게 하나요?",
             keywords: ["회원가입", "가입 방법", "등록"],
             answer:
-              "회원가입에서 이메일 인증, 추천 코드 입력, 약관 동의를 마치면 일반회원으로 시작합니다.",
+              "회원가입 화면에서 크리에이터나 대행사를 고르고 이메일 인증과 약관 동의를 마치세요. 크리에이터는 추천인 코드가, 대행사는 사업자 정보가 필요합니다.",
           },
           {
             question: "이메일 인증이 오지 않아요",
@@ -246,7 +330,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
           {
             question: "어떤 회원 등급이 있나요?",
             keywords: ["회원 유형", "회원 등급"],
-            answer: "일반회원은 채널과 프로필을 준비할 수 있고 프로회원은 일거리 신청과 수익 활동이 가능합니다.",
+            answer: "크리에이터 중 일반회원은 채널과 프로필을 준비할 수 있고, 프로회원은 캠페인 신청과 수익 활동을 할 수 있습니다. 대행사는 등급 없이 포인트를 충전해 광고를 등록합니다.",
           },
         ],
       },
@@ -280,7 +364,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
             question: "프로필 정보를 변경하려면 어떻게 하나요?",
             keywords: ["프로필 변경", "정보 수정", "이름 변경"],
             answer:
-              "메뉴 → 설정에서 닉네임, 비밀번호, 성별과 연령대를 바꿀 수 있습니다. 이름, 연락처, 이메일을 바꿔야 하면 이 문의 창에 남겨 주세요.",
+              "메뉴 → 설정에서 표시 이름과 비밀번호를 바꿀 수 있습니다. 크리에이터는 성별과 연령대, 대행사는 사업자 정보와 담당자 연락처도 바꿀 수 있습니다. 이름(업체명)이나 로그인 이메일을 바꿔야 하면 이 문의 창에 남겨 주세요.",
           },
           {
             question: "회원 탈퇴는 어떻게 하나요?",
@@ -308,7 +392,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
             question: "애드픽업은 어떤 서비스인가요?",
             keywords: ["애드픽업", "AdPickup", "서비스 소개", "플랫폼"],
             answer:
-              "애드픽업에서는 운영자가 등록한 블로그 글, Instagram 피드, 숏폼 제작과 배포 일거리에 참여할 수 있어요.",
+              "크리에이터는 블로그 글, Instagram 피드, 숏폼 제작과 배포 캠페인에 참여해 수익을 얻고, 대행사는 포인트로 광고를 등록해 크리에이터에게 작업을 맡기는 서비스입니다.",
           },
           {
             question: "모바일에서도 이용 가능한가요?",
@@ -392,9 +476,13 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
 
 // ─── 기존 코드 호환용 flat export ─────────────────────────────────────────────
 
-export const SUPPORT_FAQS = FAQ_CATEGORIES.flatMap((c) =>
-  c.subcategories.flatMap((s) => s.faqs)
-);
+const faqItems = (categories: FaqCategory[]) => categories.flatMap((c) => c.subcategories.flatMap((s) => s.faqs));
+export const SUPPORT_FAQS = faqItems(FAQ_CATEGORIES);
+
+/** 회원 유형에 맞는 분류만. 로그인 전이면 전체를 보여 준다 */
+export function faqCategoriesFor(audience?: FaqAudience): FaqCategory[] {
+  return audience ? FAQ_CATEGORIES.filter((c) => !c.audience || c.audience === audience) : FAQ_CATEGORIES;
+}
 
 // 여러 질문에 공통으로 쓰이는 일반 단어 — 이것만 맞으면 엉뚱한 답을 확정처럼 보내므로 점수를 1점만 준다
 const GENERIC_KEYWORDS = new Set([
@@ -404,10 +492,10 @@ const GENERIC_KEYWORDS = new Set([
 const BOT_FALLBACK = "문의가 정상적으로 접수되었습니다. 담당 관리자가 확인 후 이 대화창으로 답변드릴게요. 운영 시간에는 순서대로 빠르게 안내해 드립니다.";
 
 /** 문의 내용과 가장 잘 맞는 FAQ (구체적 키워드 일치 점수 기준). 확신이 낮으면 null */
-export function matchSupportFaq(content: string): FaqItem | null {
+export function matchSupportFaq(content: string, audience?: FaqAudience): FaqItem | null {
   const normalized = content.replace(/\s+/g, "").toLowerCase();
   let best: { faq: FaqItem; score: number } | null = null;
-  for (const faq of SUPPORT_FAQS) {
+  for (const faq of faqItems(faqCategoriesFor(audience))) {
     let specific = 0;
     let generic = 0;
     for (const keyword of faq.keywords) {
@@ -422,8 +510,8 @@ export function matchSupportFaq(content: string): FaqItem | null {
   return best && best.score >= 2 ? best.faq : null;
 }
 
-export function getSupportBotReply(content: string): string {
-  const matched = matchSupportFaq(content);
+export function getSupportBotReply(content: string, audience?: FaqAudience): string {
+  const matched = matchSupportFaq(content, audience);
   if (matched) return `[자동 안내] ${matched.answer}\n\n더 궁금한 점은 담당 관리자가 이 대화창으로 이어서 답변드릴게요.`;
   return BOT_FALLBACK;
 }

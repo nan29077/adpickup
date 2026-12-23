@@ -3,9 +3,9 @@ import Image from "next/image";
 import { campaignCover } from "@/lib/public-campaigns";
 import { getDb } from "@/lib/db";
 import { notFound, redirect } from "next/navigation";
-import { Card, PageHeader, StatusBadge, Badge, Field, Input, Textarea } from "@/components/ui";
+import { Card, PageHeader, StatusBadge, Badge } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
-import { PLATFORM_LABELS } from "@/lib/schema";
+import { PLATFORM_LABELS, type CampaignParticipation } from "@/lib/schema";
 import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
 import { formatKRW } from "@/lib/money";
 import { creatorDeployPayout, creatorVideoPayout } from "@/lib/queries";
@@ -14,8 +14,9 @@ import {
   submitParticipationWorkAction as _submitParticipationWorkAction,
 } from "@/lib/actions/campaign-actions";
 import { safeHref } from "@/lib/url";
-import { canCreatorViewCampaign, isBeforeStart, isCampaignActive } from "@/lib/campaign-workflow";
+import { canCreatorViewCampaign, isBeforeStart, isCampaignActive, isPastDeadline } from "@/lib/campaign-workflow";
 import { formatDate } from "@/lib/date";
+import { kstDate, submissionDeadlineMs, workDueMs } from "@/lib/deadlines";
 import { ProOnlyNotice } from "@/components/membership/pro-only-notice";
 import { isProMember } from "@/lib/membership";
 import { blocksReapply, cancelledByReviewer } from "@/lib/participation-rules";
@@ -78,6 +79,21 @@ export default async function CreatorCampaignDetailPage({
   try { if (campaign.kpi_goals) kpiGoals = JSON.parse(campaign.kpi_goals); } catch { /* ignore */ }
 
   const opensOn = isBeforeStart(campaign.start_date) ? formatDate(campaign.start_date!) : null;
+  // 모집이 끝나면 신청 버튼을 숨기고, 제출은 회원별 기한까지 받는다
+  const closed = isPastDeadline(campaign.end_date);
+  const submitBy = submissionDeadlineMs(campaign);
+  const workOver = (p: CampaignParticipation) => {
+    const due = workDueMs(campaign, p);
+    return due !== null && isPastDeadline(new Date(due).toISOString());
+  };
+  const dueNotice = (p: CampaignParticipation | undefined) => {
+    const due = p && ["accepted", "video_rejected", "deploy_rejected"].includes(p.status) ? workDueMs(campaign, p) : null;
+    if (!p || due === null) return null;
+    const date = formatDate(kstDate(due));
+    return workOver(p)
+      ? <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">제출 기한({date})이 지나 더 이상 제출할 수 없습니다.</p>
+      : <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">{date} 밤 12시까지 제출해 주세요.</p>;
+  };
 
   return (
     <div className="space-y-4">
@@ -127,6 +143,7 @@ export default async function CreatorCampaignDetailPage({
           {campaign.distribution_count > 0 && <div><span className="text-gray-500">배포 건수</span><div className="font-medium">{campaign.distribution_count}건</div></div>}
           {campaign.start_date && <div><span className="text-gray-500">모집 시작일</span><div className="font-medium">{formatDate(campaign.start_date)}</div></div>}
           {campaign.end_date && <div><span className="text-gray-500">모집 종료일</span><div className="font-medium">{formatDate(campaign.end_date)}</div></div>}
+          {submitBy !== null && <div><span className="text-gray-500">제출 마감일</span><div className="font-medium">{formatDate(kstDate(submitBy))}</div></div>}
           {campaign.target_keywords && <div><span className="text-gray-500">타겟 키워드</span><div className="font-medium">{campaign.target_keywords}</div></div>}
         </div>
       </Card>
@@ -215,6 +232,7 @@ export default async function CreatorCampaignDetailPage({
         <Card>
           <div className="font-semibold text-gray-800 mb-3">캠페인 참여</div>
           {opensOn && <p className="mb-3 rounded-xl bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-900">{opensOn}부터 신청할 수 있습니다.</p>}
+          {closed && !myDeployPt && !myVideoPt && <p className="mb-3 rounded-xl bg-gray-100 px-4 py-3 text-sm font-semibold text-gray-600">모집이 종료되어 신청할 수 없습니다.</p>}
           <div className="space-y-4">
 
             {campaign.distribution_count > 0 && (
@@ -224,7 +242,7 @@ export default async function CreatorCampaignDetailPage({
                     <div className="text-sm font-semibold text-blue-800">배포 참여</div>
                     <div className="text-xs text-blue-600 mt-0.5">배포 건수: {campaign.distribution_count}건</div>
                   </div>
-                  {pro && !opensOn && (!myDeployPt || !blocksReapply(myDeployPt)) && (
+                  {pro && !opensOn && !closed && (!myDeployPt || !blocksReapply(myDeployPt)) && (
                     <form action={joinParticipationAction}>
                       <input type="hidden" name="campaign_id" value={campaign.id} />
                       <input type="hidden" name="participation_type" value="deploy" />
@@ -255,11 +273,12 @@ export default async function CreatorCampaignDetailPage({
 
                 {myDeployPt && myDeployPt.status === "deploy_rejected" && (
                   <div className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
-                    반려됨: {myDeployPt.rejection_reason ?? "사유 없음"}
+                    수정 요청: {myDeployPt.rejection_reason ?? "사유 없음"}
                   </div>
                 )}
 
-                {myDeployPt && (myDeployPt.status === "accepted" || myDeployPt.status === "deploy_rejected") && (
+                {dueNotice(myDeployPt)}
+                {myDeployPt && !workOver(myDeployPt) && (myDeployPt.status === "accepted" || myDeployPt.status === "deploy_rejected") && (
                   <form action={submitParticipationWorkAction} className="mt-3 space-y-3 border-t border-blue-100 pt-3">
                     <input type="hidden" name="participation_id" value={myDeployPt.id} />
                     <input type="hidden" name="campaign_id" value={campaign.id} />
@@ -286,7 +305,7 @@ export default async function CreatorCampaignDetailPage({
                     <div className="text-sm font-semibold text-purple-800">영상제작 참여</div>
                     <div className="text-xs text-purple-600 mt-0.5">영상제작 건수: {campaign.video_production_count}건</div>
                   </div>
-                  {pro && !opensOn && (!myVideoPt || !blocksReapply(myVideoPt)) && (
+                  {pro && !opensOn && !closed && (!myVideoPt || !blocksReapply(myVideoPt)) && (
                     <form action={joinParticipationAction}>
                       <input type="hidden" name="campaign_id" value={campaign.id} />
                       <input type="hidden" name="participation_type" value="video_production" />
@@ -317,11 +336,12 @@ export default async function CreatorCampaignDetailPage({
 
                 {myVideoPt && myVideoPt.status === "video_rejected" && (
                   <div className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
-                    반려됨: {myVideoPt.rejection_reason ?? "사유 없음"}
+                    수정 요청: {myVideoPt.rejection_reason ?? "사유 없음"}
                   </div>
                 )}
 
-                {myVideoPt && (myVideoPt.status === "accepted" || myVideoPt.status === "video_rejected") && (
+                {dueNotice(myVideoPt)}
+                {myVideoPt && !workOver(myVideoPt) && (myVideoPt.status === "accepted" || myVideoPt.status === "video_rejected") && (
                   <form action={submitParticipationWorkAction} className="mt-3 space-y-3 border-t border-purple-100 pt-3">
                     <input type="hidden" name="participation_id" value={myVideoPt.id} />
                     <input type="hidden" name="campaign_id" value={campaign.id} />

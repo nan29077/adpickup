@@ -51,12 +51,6 @@ export default async function CreatorReferralsPage() {
 
   const totalCount = myRelations.length;
   const totalEarned = [...myRewardMap.values()].filter((r) => r.status !== "CANCELLED").reduce((s, r) => s + r.amount, 0); // 취소된 수당 제외
-  const pendingAmount = [...myRewardMap.values()]
-    .filter((r) => r.status === "PENDING")
-    .reduce((s, r) => s + r.amount, 0);
-  const paidAmount = [...myRewardMap.values()]
-    .filter((r) => r.status === "PAID")
-    .reduce((s, r) => s + r.amount, 0);
 
   // 테이블 행: referral_relations 기준으로 피추천인 정보 조인
   const rows = myRelations

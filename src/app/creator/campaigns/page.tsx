@@ -9,12 +9,15 @@ import { displayName } from "@/lib/schema";
 import { hasVideoPool, isDistributionUnlocked, poolStats, campaignPoolVideos } from "@/lib/distribution";
 import { participationCapacity } from "@/lib/campaign-eligibility";
 import { campaignAcceptsType, hasDisputed, isPastDeadline, isBeforeStart } from "@/lib/campaign-workflow";
+import { kstDate, submissionDeadlineMs, workDueMs } from "@/lib/deadlines";
 import { ProOnlyNotice } from "@/components/membership/pro-only-notice";
 import { isProMember } from "@/lib/membership";
 import { campaignCover } from "@/lib/public-campaigns";
 import "./campaigns.css";
 
 export const dynamic = "force-dynamic";
+
+const dueLabel = (ms: number | null) => (ms === null ? null : formatDate(kstDate(ms)));
 
 export default async function CreatorCampaignsPage({searchParams}: {searchParams: Promise<{work?:string; tab?:string}>}) {
   const {work, tab} = await searchParams;
@@ -51,20 +54,6 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
     .filter((item) => item.creator_id === user.id)
     .map((item) => item.campaign_id);
 
-  // 내가 참여한 캠페인들의 댓글을 미리 로드
-  const participatedIds = new Set(myParticipations.map((p) => p.campaign_id));
-  const allRelevantIds = new Set([
-    ...campaigns.map((c) => c.id),
-    ...participatedIds,
-  ]);
-
-  const initialComments: Record<string, import("@/lib/schema").CampaignComment[]> = {};
-  for (const id of allRelevantIds) {
-    initialComments[id] = (db.campaign_comments ?? []).filter(
-      (c) => c.campaign_id === id
-    );
-  }
-
   // 1:1 DM 메시지 (participation_id -> messages)
   const allDMs = db.campaign_direct_messages ?? [];
   const initialDirectMessages: Record<string, import("@/lib/schema").CampaignDirectMessage[]> = {};
@@ -78,25 +67,6 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
   const mySubmissions = (db.campaign_submissions ?? []).filter(
     (s) => s.creator_id === user.id
   );
-  // 제출물별 댓글 (submission_id -> comments)
-  const allSubmissionComments = db.submission_comments ?? [];
-  const initialSubmissionComments: Record<string, import("@/lib/schema").SubmissionComment[]> = {};
-  for (const sub of mySubmissions) {
-    initialSubmissionComments[sub.id] = allSubmissionComments.filter(
-      (c) => c.submission_id === sub.id
-    );
-  }
-
-  // 댓글 작성자 이름 조회용 프로필 맵
-  // 화면에 필요한 사람(댓글·메시지 작성자, 캠페인 광고주, 나)의 표시 이름만 전달 — 전체 회원 목록 전송 방지
-  const neededIds = new Set<string>([user.id, ...campaigns.map((c) => c.advertiser_id)]);
-  for (const list of Object.values(initialComments)) for (const cm of list) neededIds.add(cm.author_id);
-  for (const list of Object.values(initialSubmissionComments)) for (const cm of list) neededIds.add((cm as { author_id?: string }).author_id ?? "");
-  const profileMap: Record<string, string> = {};
-  for (const p of db.profiles) {
-    if (neededIds.has(p.id)) profileMap[p.id] = displayName(p);
-  }
-
   // 캠페인별 건당 예상 수익 (최고관리자 정책설정의 크리에이터 지급액 기준)
   const expectedRewards: Record<string, { deploy: number; video: number }> = {};
   for (const c of campaigns) {
@@ -131,8 +101,15 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
       /** 참여 기한 경과 여부 (한국 시간 마감일 23:59 기준) */
       expired: boolean;
       opensOn: string | null;
+      submitBy: string | null;
     }
   > = {};
+  const workDue: Record<string, { date: string; over: boolean }> = {};
+  for (const p of myParticipations) {
+    const c = campaigns.find((x) => x.id === p.campaign_id);
+    const due = c ? workDueMs(c, p) : null;
+    if (due !== null) workDue[p.id] = { date: dueLabel(due)!, over: isPastDeadline(new Date(due).toISOString()) };
+  }
   for (const c of campaigns) {
     const pool = hasVideoPool(c);
     const stats = poolStats(db, c.id);
@@ -153,6 +130,7 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
       },
       expired: isPastDeadline(c.end_date),
       opensOn: isBeforeStart(c.start_date) ? formatDate(c.start_date!) : null,
+      submitBy: dueLabel(submissionDeadlineMs(c)),
     };
   }
   // 내 배포 참여에 분배된 영상 (participation_id -> 영상 정보)
@@ -178,7 +156,7 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
     <div>
       <PageHeader
         title="캠페인"
-        description="인증한 채널에서 블로그 글, Instagram 피드, 숏폼 제작과 배포 일거리를 찾아보세요."
+        description="인증한 채널에서 블로그 글, Instagram 피드, 숏폼 제작과 배포 캠페인을 찾아보세요."
       />
       {!isProMember(db, user) && (
         <div className="mb-4">
@@ -199,16 +177,14 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
         }))}
         myParticipations={myParticipations.map((p) => ({ ...p, disputed_by: hasDisputed(db, p, "creator") ? ["creator" as const] : [] }))}
         canJoin={isProMember(db, user)}
-        initialComments={initialComments}
         initialDirectMessages={initialDirectMessages}
         initialWork={work}
         userId={user.id}
         userName={displayName(user)}
         mySubmissions={mySubmissions}
-        initialSubmissionComments={initialSubmissionComments}
-        profileMap={profileMap}
         expectedRewards={expectedRewards}
         distributionInfo={distributionInfo}
+        workDue={workDue}
         myAssignedVideos={myAssignedVideos}
         favoriteCampaignIds={favoriteCampaignIds}
       />

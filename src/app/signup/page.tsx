@@ -7,6 +7,7 @@ import { useFormActionState } from "@/components/form";
 import { signupAction } from "@/lib/actions/auth-actions";
 import { FieldError, FormMessage, SubmitButton, initialActionState } from "@/components/form";
 import { Field, Input } from "@/components/ui";
+import { BusinessFields } from "@/components/agency/business-fields";
 
 function SignupForm() {
   const searchParams = useSearchParams();
@@ -112,6 +113,7 @@ function SignupForm() {
             <FieldError state={state} name="password_confirm" />
           </Field>
 
+            {agency && <BusinessFields state={state} />}
             {!agency && <Field label="추천인(멘토) 코드 (필수)">
               <Input name="referral_code" defaultValue={lockedReferralCode} readOnly={referralLinkMode} required className={referralLinkMode ? "bg-gray-100" : undefined} placeholder="멘토의 추천인 코드" />
               {!referralLinkMode && <p className="mt-1 text-xs text-gray-500">프로회원이나 운영자에게 받은 코드를 입력해 주세요.</p>}

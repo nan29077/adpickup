@@ -9,7 +9,7 @@ import fs from "fs";
 import path from "path";
 import { DATA_DIR } from "../runtime-path.mjs";
 import type { Database } from "../schema";
-import { DEFAULT_BANNER_TITLE, seedDatabase, createProductionDatabase, seedProductCategories, seedDemoProducts, seedDemoOrders, defaultCafe24Settings } from "../seed";
+import { DEFAULT_BANNER_TITLE, seedDatabase, createProductionDatabase, seedProductCategories, seedDemoProducts, seedDemoOrders, defaultCafe24Settings, facebookCategories } from "../seed";
 import { syncAllCampaignVideos } from "../distribution";
 import { profileAvatarForSeed } from "../profile-avatars";
 
@@ -23,6 +23,7 @@ const IS_PRODUCTION = process.env.NODE_ENV === "production";
  */
 function ensureCommerceCollections(db: Database): boolean {
   let dirty = false;
+  if (db.categories && !db.categories.some((c) => c.platform === "facebook")) { db.categories.push(...facebookCategories()); dirty = true; }
   if (!db.product_categories) { db.product_categories = seedProductCategories(); dirty = true; }
   if (!db.products) {
     const adminId = db.profiles?.find((p) => p.role === "admin")?.id ?? "admin";

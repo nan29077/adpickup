@@ -42,7 +42,8 @@ export default async function HomePage({searchParams}: { searchParams: Promise<{
     ["영상 없이도 참여할 수 있나요?", "블로그와 Instagram 피드 배포는 영상 파일이 필요 없어요. 내 SNS 계정에 채널을 등록하고 인증을 받은 후 사진, 문구와 키워드 조건을 확인하세요."],
     ["수익은 언제 받을 수 있나요?", `작업이 승인되면 지갑에 수익이 적립돼요. 지급 가능 잔액이 ${won(minimum)}원 이상이면 ‘수익 / 출금’에서 신청할 수 있어요. 신청 후에는 같은 화면에서 승인과 지급 상태를 확인하세요.`],
     ...(reward && fee && settings.referral_system_enabled ? [["추천 수당은 언제 적립되나요?", `내가 직접 초대한 멘티가 가입비 결제를 마치면 ${won(reward)}원이 한 번 지급 대기로 기록됩니다. 운영자가 지급 처리하면 출금 가능한 잔액에 반영돼요.`]] : []),
-    ["작업물은 누가 검수하나요?", "일거리를 등록한 애드픽업 운영자나 대행사가 일거리의 요건을 기준으로 신청자를 선발하고 결과물을 확인합니다. 수정 요청과 승인 내역은 내 참여 캠페인에서 확인하세요."],
+    ["대행사도 이용할 수 있나요?", "네. 대행사로 가입하면 가입비 없이 포인트를 충전해 광고를 등록할 수 있어요. 운영팀이 승인하면 크리에이터 모집이 시작되고, 선발과 검수는 대행사가 직접 합니다."],
+    ["작업물은 누가 검수하나요?", "캠페인을 등록한 애드픽업 운영자나 대행사가 캠페인의 요건을 기준으로 신청자를 선발하고 결과물을 확인합니다. 수정 요청과 승인 내역은 내 참여 캠페인에서 확인하세요."],
   ];
   const steps = (settings.site_howto_blocks || []).filter(b => b.role !== "advertiser" && b.title).sort((a,b)=>a.step-b.step);
   return <div className="sellerclip">
@@ -82,13 +83,29 @@ export default async function HomePage({searchParams}: { searchParams: Promise<{
         </div>
       </section>
       <MembershipGuide db={db} user={user}/>
+      <section className="wrap agency-pitch" id="agency">
+        <div>
+          <p className="kicker">대행사 안내</p>
+          <h2>광고를 맡길 크리에이터를 찾고 있나요?</h2>
+          <p>블로그 글, Instagram 피드, 숏폼 제작과 배포를 건별 단가로 등록하세요. 가입비 없이 쓴 만큼만 포인트로 결제합니다.</p>
+          <Link className="agency-pitch-link" href={user?.role === "advertiser" ? "/agency/campaigns/new" : "/signup?type=agency"}>
+            {user?.role === "advertiser" ? "광고 등록하기" : "대행사로 가입하기"} <ArrowRight size={17}/>
+          </Link>
+        </div>
+        <ol>
+          <li><b>포인트 충전</b><span>가상계좌나 상품권으로 충전합니다. 1P는 1원이에요.</span></li>
+          <li><b>광고 등록</b><span>유형과 건수, 일정, 작업 가이드를 정하면 운영팀이 확인합니다.</span></li>
+          <li><b>선발과 검수</b><span>신청한 크리에이터를 고르고 결과물을 확인합니다.</span></li>
+          <li><b>정산</b><span>완료되지 않은 분량은 포인트로 돌려받습니다.</span></li>
+        </ol>
+      </section>
       <section className="wrap questions" id="faq">
         <div><p className="kicker">FAQ</p><h2>자주 묻는 질문</h2>
           <Link className="question-contact" href="/contact">
             <Image width={600} height={400} unoptimized src="/images/site-presets/talk.webp" alt=""/>
             <span>이메일로 문의하기 <ArrowUpRight size={18}/></span>
           </Link>
-          <SupportWidget isAuthenticated={!!user}/>
+          <SupportWidget isAuthenticated={!!user} audience={user?.role === "advertiser" ? "agency" : user?.role === "creator" ? "creator" : undefined}/>
         </div>
         <div>{faqs.map(([q,a]) => <details name="faq" key={q}>
           <summary>{q}<ChevronDown size={20}/></summary><p>{a}</p>

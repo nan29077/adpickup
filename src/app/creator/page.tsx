@@ -89,7 +89,7 @@ export default async function CreatorDashboard() {
     { label: "지급 가능 수익", value: formatKRW(w.available_balance), Icon: Wallet, href: "/creator/wallet" },
     { label: "지급 대기 수익", value: formatKRW(w.pending_balance), Icon: Clock3, href: "/creator/wallet" },
     { label: "지급 완료", value: formatKRW(w.paid_balance), Icon: CheckCircle2, href: "/creator/wallet" },
-    { label: "참여한 일거리", value: `${new Set(myApplications.map(a => a.campaign_id)).size}건`, Icon: Megaphone, href: "/creator/campaigns?tab=my" },
+    { label: "참여한 캠페인", value: `${new Set(myApplications.map(a => a.campaign_id)).size}건`, Icon: Megaphone, href: "/creator/campaigns?tab=my" },
   ];
 
   return (
@@ -151,7 +151,7 @@ export default async function CreatorDashboard() {
       <div className="creator-overview">
         <Card>
           <div className="creator-panel-title">
-            <h2>일거리 현황</h2>
+            <h2>캠페인 현황</h2>
             <Link href="/creator/campaigns?tab=my">내 참여 캠페인 <ChevronRight size={16} /></Link>
           </div>
           <dl className="creator-work">
@@ -159,7 +159,7 @@ export default async function CreatorDashboard() {
             <div><dt>진행 중 · 검수 대기</dt><dd>{campaignStats.approved}건</dd></div>
             <div><dt>누적 제작·배포 수익</dt><dd>{formatKRW(jobEarnings)}</dd></div>
           </dl>
-          <nav aria-label="일거리 찾기" className="creator-shortcuts">
+          <nav aria-label="캠페인 찾기" className="creator-shortcuts">
             {shortcuts.map(({ work, label, Icon }) => (
               <Link key={work} href={`/creator/campaigns?work=${work}`}>
                 <Icon size={19} />{label}

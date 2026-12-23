@@ -41,9 +41,12 @@ export async function requestPayoutAction(
   }
   const d = parsed.data;
 
-  const result = tx<ActionState>((db) => {
+  const result = tx<ActionState>((db): ActionState => {
     const proBlock = proOnlyError(db, user);
     if (proBlock) return { ok: false, message: proBlock };
+    if (db.settings.payout_rrn_required && !d.resident_id_number) {
+      return { ok: false, message: "원천징수 신고를 위해 주민등록번호를 입력해 주세요.", fieldErrors: { resident_id_number: "주민등록번호를 입력하세요." } };
+    }
     const w = ensureWallet(db, user.id);
     const minPayout = db.settings.min_payout_amount ?? DEFAULT_MIN_PAYOUT;
     if (d.amount < minPayout) {

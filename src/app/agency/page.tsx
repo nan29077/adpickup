@@ -8,6 +8,7 @@ import { displayName } from "@/lib/schema";
 import { pointBalance } from "@/lib/agency";
 import { campaignProgress, isCampaignActive } from "@/lib/campaign-workflow";
 import { CAMPAIGN_TYPE_LABELS, POINT_TX_TYPE_LABELS } from "@/lib/labels";
+import { reviewDays } from "@/lib/deadlines";
 import { formatDate } from "@/lib/date";
 
 export default async function AgencyDashboard() {
@@ -46,6 +47,13 @@ export default async function AgencyDashboard() {
         </div>
       </section>
 
+      {!user.business_number && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span><b>사업자 정보를 등록해 주세요.</b> 정산 확인과 세금계산서 발행에 필요합니다.</span>
+          <LinkButton href="/agency/settings#business" size="sm" variant="outline">등록하기</LinkButton>
+        </div>
+      )}
+
       <div className="creator-stats">
         {stats.map(({ label, value, Icon, href }) => (
           <Link key={label} href={href}>
@@ -60,8 +68,8 @@ export default async function AgencyDashboard() {
         <ol className="agency-steps">
           <li><b>포인트 충전</b>가상계좌나 상품권으로 충전합니다. 1P는 1원입니다.</li>
           <li><b>광고 등록</b>등록할 때 광고 금액만큼 포인트가 차감됩니다.</li>
-          <li><b>회원 선발과 검수</b>승인된 광고에 회원이 신청하면 선발하고 결과물을 확인합니다.</li>
-          <li><b>정산</b>마감되면 완료되지 않은 분량의 포인트를 돌려받습니다.</li>
+          <li><b>회원 선발과 검수</b>승인된 광고에 회원이 신청하면 선발하고, 제출된 결과물을 {reviewDays(db.settings)}일 안에 검수합니다.</li>
+          <li><b>정산</b>제출과 검수가 끝나면 완료되지 않은 분량의 포인트를 돌려받습니다.</li>
         </ol>
       </Card>
 

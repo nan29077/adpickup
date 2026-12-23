@@ -80,10 +80,20 @@ export function paymentApprovalLocked(p: Payment, time = Date.now()) {
   return !Number.isFinite(lockAt) || lockAt > time - 10 * 60_000;
 }
 
+/** 결제 수단을 처음부터 다시 고르는 화면. 이 화면이 없는 결제는 회원이 취소할 수 없다 */
+export function paymentStartPath(type: Payment["payment_type"]) {
+  switch (type) {
+    case "signup_fee": return "/payment/activate";
+    case "credit_charge": return "/creator/credit";
+    case "point_charge": return "/agency/points";
+    default: return null;
+  }
+}
+
 /** 실제 PG 주문은 계좌 해지·승인 취소 절차가 별도로 필요하므로 모의 주문만 허용한다. */
 export function canCancelPendingPayment(p: Payment) {
   return p.provider === "mock" && p.status === "pending" &&
-    (p.payment_type === "signup_fee" || p.payment_type === "credit_charge") &&
+    paymentStartPath(p.payment_type) !== null &&
     p.provider_payment_id == null && p.paid_at == null &&
     p.metadata_json.provider_payment_id_pending == null && !paymentApprovalLocked(p);
 }

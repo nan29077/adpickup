@@ -71,6 +71,10 @@ export interface Profile {
   phone: string | null;
   role: Role;
   advertiser_type: AdvertiserType | null;
+  /** 대행사 사업자 정보 (세금계산서 발행과 연락용) */
+  business_number?: string | null;
+  contact_name?: string | null;
+  tax_email?: string | null;
   parent_advertiser_id: string | null; // 대행사 -> 상위 실행사
   referral_code: string; // 본인 추천 코드
   referred_by_user_id: string | null; // 나를 가입시킨 추천인
@@ -220,13 +224,20 @@ export interface AppSettings {
   referral_system_enabled: boolean; // 관리자가 ON/OFF – false면 멘티 결제 시 추천 수당을 적립하지 않음
   /** 최소 출금 신청 금액(원). 없으면 DEFAULT_MIN_PAYOUT */
   min_payout_amount?: number;
+  /** 출금 신청 때 주민등록번호를 반드시 받을지 (기본: 선택 입력) */
+  payout_rrn_required?: boolean;
+  /** 대행사 검수 기한(일). 지나면 자동 승인한다. 없으면 DEFAULT_REVIEW_DAYS */
+  review_due_days?: number;
+  /** 선발·수정 요청 뒤 보장하는 최소 제출 기간(일). 없으면 DEFAULT_REWORK_DAYS */
+  rework_days?: number;
   is_paid_model: boolean;           // 유료 부업 여부 (true 시 고정 추천 수당 지급)
   referral_bonus: number;           // 고정 추천인 수당 금액 (원, is_paid_model=true 일 때 사용)
   // 광고주 수직 수수료 (실행사 <- 대행사)
   advertiser_commission_rate: number; // 실행사 수수료율 %
   advertiser_commission_basis: CommissionBasis;
-  extra_creation_creator_payout: number; // 영상 제작 포함 시 크리에이터 지급액(1건)
-  extra_creation_advertiser_charge: number; // 영상 제작 포함 시 광고주 청구액(1건)
+  // 영상 길이를 정하지 않던 예전 광고의 정산에만 쓴다 (새 광고는 video_pricing_tiers 사용)
+  extra_creation_creator_payout: number;
+  extra_creation_advertiser_charge: number;
   // 사이트 관리
   site_banners: SiteBanner[];
   site_image_selections?: SiteImageSelections;
@@ -383,7 +394,7 @@ export interface Payment {
 // 6.10 categories ---------------------------------------------------------
 export interface Category {
   id: string;
-  platform: Platform;
+  platform: SocialPlatform;
   name: string;
   slug: string;
   parent_id: string | null;
@@ -500,7 +511,8 @@ export interface AdCampaign {
   target_keywords: string | null;
   reference_links: string | null;
   start_date: string | null;
-  end_date: string | null;
+  end_date: string | null; // 모집 종료일
+  submission_deadline?: string | null; // 결과물 제출 마감일. 없으면 모집 종료 7일 뒤
   total_cost: number; // 서버 계산 결과
   point_spent: number;
   status: CampaignStatus;
@@ -713,6 +725,14 @@ export interface CampaignParticipation {
   disputed_by?: Array<"creator" | "advertiser">;
   /** 취소 주체 — creator(본인 취소)만 재신청 가능. reviewer(광고주·관리자 선발 취소)·admin(분쟁 취소)·system(캠페인 종료)은 재신청 불가 */
   cancelled_by?: "creator" | "reviewer" | "admin" | "system";
+  /** 늦은 선발·수정 요청으로 따로 보장한 제출 기한(YYYY-MM-DD). 광고의 제출 마감일보다 늦을 때만 쓴다 */
+  work_due_at?: string | null;
+  /** 마지막 제출 시각. 검수 기한 계산 기준 */
+  submitted_at?: string | null;
+  /** 검수 기한이 다가온다고 대행사에게 알린 시각 */
+  review_reminded_at?: string | null;
+  /** 자동 승인할 수 없어 관리자에게 넘긴 시각 */
+  review_escalated_at?: string | null;
   applied_at: string;
   updated_at: string;
 }

@@ -4,12 +4,18 @@ import { useState, useRef } from "react";
 import { IconUpload, IconX, IconFile, IconFilm } from "@/components/icons";
 import { uploadPrivateFile } from "@/lib/upload-client";
 
+interface UploadedFile { url: string; name: string; type: string; }
+
 interface FileUploadProps {
   name: string;
   accept?: string;
   label?: string;
   hint?: string;
   className?: string;
+  /** 이미 올려 둔 파일 (임시 저장한 내용이나 복사한 광고) */
+  initial?: UploadedFile | null;
+  /** 업로드를 마치거나 파일을 뺐을 때 */
+  onChange?: (file: UploadedFile | null) => void;
 }
 
 /**
@@ -22,10 +28,12 @@ export function FileUpload({
   label = "파일 첨부",
   hint = "이미지 또는 동영상 파일을 업로드하세요.",
   className,
+  initial,
+  onChange,
 }: FileUploadProps) {
-  const [fileName, setFileName] = useState<string | null>(null);
-  const [fileType, setFileType] = useState<string | null>(null);
-  const [fileData, setFileData] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string | null>(initial?.name ?? null);
+  const [fileType, setFileType] = useState<string | null>(initial?.type ?? null);
+  const [fileData, setFileData] = useState<string | null>(initial?.url ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -38,9 +46,11 @@ export function FileUpload({
     setFileName(file.name);
     setFileType(file.type);
     setFileData(null);
+    onChange?.(null);
     const result = await uploadPrivateFile(file);
     if ("url" in result) {
       setFileData(result.url);
+      onChange?.({ url: result.url, name: file.name, type: file.type });
     } else {
       setError(result.error);
       setFileName(null);
@@ -51,6 +61,7 @@ export function FileUpload({
   };
 
   const handleClear = () => {
+    onChange?.(null);
     setError(null);
     setFileName(null);
     setFileType(null);

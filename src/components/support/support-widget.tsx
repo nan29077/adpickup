@@ -18,7 +18,7 @@ import {
   IconSend,
   IconX,
 } from "@/components/icons";
-import { getFaqAnswer, getSupportBotReply, FAQ_CATEGORIES } from "@/lib/support";
+import { getFaqAnswer, getSupportBotReply, faqCategoriesFor, type FaqAudience } from "@/lib/support";
 import type { SupportAvailability } from "@/lib/support-hours";
 
 type Message = {
@@ -39,28 +39,32 @@ const greeting: Message = {
 
 type FaqStep = "categories" | "subcategories" | "questions";
 
-const FAQ_CATEGORY_ICONS = [
-  IconWallet,
-  IconMegaphone,
-  IconFilm,
-  IconBuilding,
-  IconUser,
-  IconSettings,
-  IconShield,
-] as const;
+const FAQ_CATEGORY_ICONS: Record<string, typeof IconInfo> = {
+  "수익 · 정산": IconWallet,
+  "캠페인": IconMegaphone,
+  "크리에이터": IconFilm,
+  "멘토 · 멘티": IconBuilding,
+  "광고 · 포인트": IconMegaphone,
+  "계정 · 가입": IconUser,
+  "서비스 · 기술": IconSettings,
+  "정책 · 규정": IconShield,
+};
 
 function FaqNavigator({
   onSelect,
   disabled,
+  audience,
 }: {
   onSelect: (question: string, answer: string) => void;
   disabled: boolean;
+  audience?: FaqAudience;
 }) {
+  const categories = faqCategoriesFor(audience);
   const [step, setStep] = useState<FaqStep>("categories");
   const [catIdx, setCatIdx] = useState<number | null>(null);
   const [subIdx, setSubIdx] = useState<number | null>(null);
 
-  const selectedCat = catIdx !== null ? FAQ_CATEGORIES[catIdx] : null;
+  const selectedCat = catIdx !== null ? categories[catIdx] : null;
   const selectedSub =
     selectedCat && subIdx !== null ? selectedCat.subcategories[subIdx] : null;
 
@@ -76,7 +80,7 @@ function FaqNavigator({
   };
 
   const handleQuestion = (question: string) => {
-    const answer = getFaqAnswer(question) ?? getSupportBotReply(question);
+    const answer = getFaqAnswer(question) ?? getSupportBotReply(question, audience);
     onSelect(question, answer);
   };
 
@@ -109,8 +113,8 @@ function FaqNavigator({
       {/* 항목 목록 */}
       <div className="sc-support-faq-list">
         {step === "categories" &&
-          FAQ_CATEGORIES.map((cat, idx) => {
-            const CategoryIcon = FAQ_CATEGORY_ICONS[idx] ?? IconInfo;
+          categories.map((cat, idx) => {
+            const CategoryIcon = FAQ_CATEGORY_ICONS[cat.category] ?? IconInfo;
             return (
               <button
                 key={cat.category}
@@ -159,7 +163,7 @@ function FaqNavigator({
 
 // ─── 메인 위젯 ────────────────────────────────────────────────────────────────
 
-export function SupportWidget({ isAuthenticated }: { isAuthenticated: boolean }) {
+export function SupportWidget({ isAuthenticated, audience }: { isAuthenticated: boolean; audience?: FaqAudience }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([greeting]);
   const [input, setInput] = useState("");
@@ -280,7 +284,7 @@ export function SupportWidget({ isAuthenticated }: { isAuthenticated: boolean })
 
     if (!isAuthenticated) {
       addUserMessage(value);
-      setTimeout(() => addBotMessage(getSupportBotReply(value)), 300);
+      setTimeout(() => addBotMessage(getSupportBotReply(value, audience)), 300);
       return;
     }
 
@@ -362,7 +366,7 @@ export function SupportWidget({ isAuthenticated }: { isAuthenticated: boolean })
 
           {/* FAQ 탐색기 (토글 가능) */}
           {showFaq ? (
-            <FaqNavigator onSelect={handleFaqSelect} disabled={false} />
+            <FaqNavigator audience={audience} onSelect={handleFaqSelect} disabled={false} />
           ) : (
             <button
               type="button"

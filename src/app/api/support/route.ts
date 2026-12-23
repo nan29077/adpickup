@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb, tx } from "@/lib/db";
 import { getSupportBotReply } from "@/lib/support";
+import { roleHome } from "@/lib/routes";
 import { getSupportAvailability } from "@/lib/support-hours";
 import type { SupportMessage, SupportThread } from "@/lib/schema";
 import { rateLimit } from "@/lib/rate-limit";
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
           recipientId: member.id,
           title: "문의에 답변이 도착했습니다",
           message: content.length > 60 ? `${content.slice(0, 60)}…` : content,
-          link: "/creator",
+          link: roleHome(member.role),
         });
       }
       return message;
@@ -113,7 +114,7 @@ export async function POST(req: NextRequest) {
       id: nanoid(), thread_id: thread.id, sender: "user", sender_id: user.id, content, created_at: now(),
     };
     const botMessage: SupportMessage = {
-      id: nanoid(), thread_id: thread.id, sender: "bot", sender_id: null, content: getSupportBotReply(content), created_at: now(),
+      id: nanoid(), thread_id: thread.id, sender: "bot", sender_id: null, content: getSupportBotReply(content, user.role === "advertiser" ? "agency" : "creator"), created_at: now(),
     };
     db.support_messages.push(message, botMessage);
     thread.status = "waiting";

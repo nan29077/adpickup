@@ -15,7 +15,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const user = await requireAdmin();
   const db = getDb();
   const badges = {
-    "/admin/campaigns": db.campaign_participations.filter(p => ["applied","video_submitted","deploy_submitted","disputed"].includes(p.status)).length,
+    // 승인을 기다리는 광고 + 선발·검수·분쟁 처리를 기다리는 참여
+    "/admin/campaigns": db.ad_campaigns.filter(c => c.status === "admin_review").length + db.campaign_participations.filter(p => ["applied","video_submitted","deploy_submitted","disputed"].includes(p.status)).length,
     "/admin/inquiries": db.support_threads.filter(t => t.status === "waiting").length + (db.guest_inquiries ?? []).filter(i => i.status === "waiting").length,
     "/admin/payouts": db.payout_requests.filter(p => ["approved","requested"].includes(p.status)).length,
     "/admin/notifications": (db.notifications ?? []).filter(n => n.recipient_id === user.id && !n.read_at).length,

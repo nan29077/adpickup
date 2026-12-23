@@ -385,6 +385,25 @@ test("포인트 충전은 대행사만 결제할 수 있고 승인되면 한 번
   assert.equal(db.payments[2].status, "pending");
 });
 
+test("대행사는 입금 전 포인트 충전 주문을 취소하고 다시 충전할 수 있다", async () => {
+  const { db, chargePointsAction, issueDepositAction, confirmPaymentAction, cancelPendingPaymentAction } = fixture();
+  const agency = { id: "agency", role: "advertiser", advertiser_type: "agency", status: "active" };
+  db.profiles[0] = agency;
+  await assert.rejects(chargePointsAction(form({ ...bank, amount: "50000" })), /payment\/id-/);
+  await issueDepositAction(form(order));
+  const { reference } = db.payments[0].deposit;
+  db.profiles[0] = { ...agency, id: "other" };
+  await cancelPendingPaymentAction(form(order));
+  assert.equal(db.payments[0].status, "pending");
+  db.profiles[0] = agency;
+  await assert.rejects(cancelPendingPaymentAction(form(order)), { message: "/agency/points?cancelled=1" });
+  await confirmPaymentAction(form({ ...order, ...bank, reference }));
+  assert.equal(db.payments[0].status, "cancelled");
+  assert.equal(db.point_transactions.length, 0);
+  await assert.rejects(chargePointsAction(form({ ...bank, amount: "50000" })), /payment\/id-/);
+  assert.equal(db.payments.filter((p) => p.status === "pending").length, 1);
+});
+
 test("관리자 포인트 조정은 사유가 필요하고 잔액보다 많이 차감하지 않는다", async () => {
   const { db, adjustPointsAction } = fixture();
   db.profiles.push({ id: "agency", role: "advertiser", advertiser_type: "agency", status: "active", name: "대행사" });

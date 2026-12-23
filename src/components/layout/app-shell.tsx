@@ -132,7 +132,7 @@ export function AppShell({
           <NavIcon name={item.icon} size={21}/>{label}
         </Link>;
       })}
-      {showSupport && <SupportWidget isAuthenticated/>}
+      {showSupport && <SupportWidget isAuthenticated audience={area}/>}
       <button type="button" aria-haspopup="dialog" onClick={openMenu} className={moreActive ? "is-current" : undefined}>
         <Menu size={21}/>전체
       </button>

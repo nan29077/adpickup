@@ -135,7 +135,8 @@ body:has(.ops dialog[open]) { overflow:hidden; }
 .ops-main :is(audio,video) { max-width:100%; }
 .ops-jumps,.ops-lookup { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .ops-jumps a,.ops-lookup button,.ops-lookup a { padding:10px 15px; font-size:14px; border-radius:12px; background:#fff; border:1px solid var(--line); font-weight:600; }
-.ops-lookup input { width:min(100%,320px); flex:0 1 auto; }
+.ops-lookup input { flex:1 1 140px; min-width:0; max-width:320px; }
+.ops-lookup button { flex-shrink:0; white-space:nowrap; }
 .ops-jumps a:hover,.ops-lookup button { color:white; background:var(--purple); }
 .ops-title time { margin-left:auto; margin-right:10px; }
 .ops-add { display:inline-flex; align-items:center; justify-content:center; font-size:14px; font-weight:660; min-height:44px; padding:11px 17px; background:var(--purple); color:white; border-radius:12px; }
@@ -234,7 +235,7 @@ body:has(.ops dialog[open]) { overflow:hidden; }
   .ops-main :is(.space-y-6,.space-y-5)>:not([hidden])~:not([hidden]) { margin-top:16px; }
   .ops-main .grid:has(>.ui-stat) { gap:10px; }
   .ops-main .ops-lookup { width:100%; }
-  .ops-main .ops-lookup input { flex:1; }
+  .ops-main .ops-lookup input { max-width:none; }
   .ops-main .ops-lookup button,.ops-jumps a { min-height:44px; }
   .ops-main .ops-jumps { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .ops-jumps a { text-align:center; padding-inline:5px; }

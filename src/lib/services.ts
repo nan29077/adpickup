@@ -314,4 +314,4 @@ export function createReferralRewardRecord(
   return reward;
 }
 
-// 실행사 수수료는 campaign-workflow.ts 의 applyAgencyCommission(포인트 지갑, type=commission) 한 곳에서만 처리한다.
+// 실행사 수수료는 더 적립하지 않는다. 예전에 적립한 몫의 회수는 campaign-workflow.ts 에서 처리한다.

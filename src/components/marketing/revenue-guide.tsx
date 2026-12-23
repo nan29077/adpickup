@@ -197,6 +197,6 @@ export async function RevenueGuide({slug}: {slug:Activity}) {
       </div>
     </main>
     <footer className="clip-footer"><div className="wrap"><LegalFooter tone="light"/><p>© AdPickup. All rights reserved.</p></div></footer>
-    <SupportWidget isAuthenticated={!!user}/>
+    <SupportWidget isAuthenticated={!!user} audience={user?.role === "advertiser" ? "agency" : user?.role === "creator" ? "creator" : undefined}/>
   </div>;
 }

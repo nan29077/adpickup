@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { Badge, Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
+import { Badge, Card, EmptyState, LinkButton, PageHeader, StatusBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
 import { PLATFORM_LABELS, displayName, type CampaignParticipation } from "@/lib/schema";
 import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
@@ -12,19 +12,22 @@ import { safeHref } from "@/lib/url";
 import { formatDate } from "@/lib/date";
 import { agencyCancelCampaignAction, openDisputeAction, reviewParticipationAction } from "@/lib/actions/campaign-actions";
 import { campaignProgress, consumedCampaignPoints, hasDisputed, hasDownloadedVideo, isCampaignActive, isPastDeadline, participationTypeOf } from "@/lib/campaign-workflow";
+import { kstDate, reviewDays, reviewDueMs, submissionDeadlineMs, workDueMs } from "@/lib/deadlines";
+import { CampaignBrief } from "@/components/campaigns/campaign-brief";
 import { AgencyParticipationChat } from "@/components/campaigns/agency-participation-chat";
 
 const DISPUTABLE = ["video_submitted", "deploy_submitted", "video_rejected", "deploy_rejected", "completed"];
 const WAITING = ["accepted", "video_rejected", "deploy_rejected"];
+const REVIEWABLE = ["video_submitted", "deploy_submitted"];
 const SUBMITTED = ["video_submitted", "deploy_submitted", "video_approved"];
 
-function Review({ p, decision, label, reason, confirm }: { p: CampaignParticipation; decision: "approve" | "reject"; label: string; reason?: string; confirm?: string }) {
+function Review({ p, decision, label, reason, reasonRequired, confirm }: { p: CampaignParticipation; decision: "approve" | "reject"; label: string; reason?: string; reasonRequired?: boolean; confirm?: string }) {
   return (
     <form action={reviewParticipationAction}>
       <input type="hidden" name="participation_id" value={p.id} />
       <input type="hidden" name="expected_status" value={p.status} />
       <input type="hidden" name="decision" value={decision} />
-      {reason && <input type="text" name="reason" maxLength={500} aria-label={reason} placeholder={reason} />}
+      {reason && <input type="text" name="reason" required={reasonRequired} minLength={reasonRequired ? 2 : undefined} maxLength={500} aria-label={reason} placeholder={reason} />}
       <SubmitButton size="sm" variant={decision === "approve" ? "primary" : "outline"} confirmMessage={confirm}>{label}</SubmitButton>
     </form>
   );
@@ -48,6 +51,8 @@ export default async function AgencyCampaignDetailPage({ params: paramsP, search
   const consumed = active ? consumedCampaignPoints(db, campaign) : 0;
   const refunded = db.point_transactions.filter((t) => t.campaign_id === campaign.id && t.advertiser_id === user.id && t.type === "refund").reduce((s, t) => s + t.amount, 0);
   const canCancel = (campaign.status === "admin_review" || active) && prog.completedDeploys + prog.completedVideos + prog.pendingReview === 0;
+  const submitBy = submissionDeadlineMs(campaign);
+  const days = reviewDays(db.settings);
   const messages = db.campaign_direct_messages ?? [];
 
   return (
@@ -61,14 +66,19 @@ export default async function AgencyCampaignDetailPage({ params: paramsP, search
         <div role={tone === "error" ? "alert" : "status"} className={`rounded-xl px-4 py-3 text-sm font-medium ${tone === "error" ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{notice}</div>
       )}
       {campaign.status === "admin_review" && (
-        <div className="rounded-xl bg-[var(--tint)] px-4 py-3 text-sm text-[#55448b]">운영팀이 광고 내용을 확인하고 있습니다. 승인되면 회원 모집이 시작됩니다. 반려되면 포인트를 전액 돌려드려요.</div>
+        <div className="rounded-xl bg-[var(--tint)] px-4 py-3 text-sm text-[#55448b]">운영팀이 광고 내용을 확인하고 있습니다. 승인되면 회원 모집이 시작됩니다. 반려되면 포인트를 전액 돌려드려요.
+          <div className="mt-2"><LinkButton href={`/agency/campaigns/${campaign.id}/edit`} variant="outline" size="sm">내용 수정</LinkButton></div>
+        </div>
       )}
       {campaign.status === "rejected" && (
-        <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">광고가 반려되었습니다.{campaign.admin_memo ? ` 사유: ${campaign.admin_memo}` : ""}</div>
+        <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">광고가 반려되었습니다.{campaign.admin_memo ? ` 사유: ${campaign.admin_memo}` : ""}{refunded > 0 && ` ${formatPoint(refunded)}를 돌려드렸습니다.`}</div>
+      )}
+      {["rejected", "completed", "cancelled", "refunded"].includes(campaign.status) && (
+        <div><LinkButton href={`/agency/campaigns/new?from=${campaign.id}`} variant="outline" size="sm">수정해서 다시 등록</LinkButton></div>
       )}
       {active && isPastDeadline(campaign.end_date) && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          <b>마감됨</b> · 검수 대기 작업을 처리하면 완료된 분량만 정산되고 남은 포인트는 환불됩니다.
+          <b>모집 마감</b> · 선발한 회원의 제출 기한과 검수가 모두 끝나면 완료된 분량만 정산되고 남은 포인트는 환불됩니다.
         </div>
       )}
 
@@ -82,8 +92,12 @@ export default async function AgencyCampaignDetailPage({ params: paramsP, search
           {prog.videoTarget > 0 && <div><dt>영상 제작 완료</dt><dd>{prog.completedVideos} / {prog.videoTarget}건</dd></div>}
           <div><dt>채널</dt><dd>{campaign.platforms.map((p) => PLATFORM_LABELS[p]).join(", ") || "-"}</dd></div>
           <div><dt>모집 기간</dt><dd>{campaign.start_date ? formatDate(campaign.start_date) : "승인 즉시"} ~ {campaign.end_date ? formatDate(campaign.end_date) : "-"}</dd></div>
+          {submitBy !== null && <div><dt>제출 마감일</dt><dd>{formatDate(kstDate(submitBy))}</dd></div>}
         </dl>
-        {campaign.description && <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-gray-700 [overflow-wrap:anywhere]">{campaign.description}</p>}
+        <details className="mt-3 text-sm">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-brand-purple">등록한 내용 전체 보기</summary>
+          <CampaignBrief campaign={campaign} videos={db.campaign_videos ?? []} />
+        </details>
         {campaign.admin_memo && campaign.status !== "rejected" && <p className="mt-3 text-sm text-[var(--muted)]">운영팀 메모: {campaign.admin_memo}</p>}
         {canCancel && (
           <form action={agencyCancelCampaignAction} className="mt-4 border-t border-[var(--line)] pt-4">
@@ -94,11 +108,12 @@ export default async function AgencyCampaignDetailPage({ params: paramsP, search
             </SubmitButton>
           </form>
         )}
-        {active && !canCancel && <p className="mt-4 border-t border-[var(--line)] pt-4 text-sm text-[var(--muted)]">제출되거나 완료된 작업이 있어 전액 취소할 수 없습니다. 마감일에 완료되지 않은 분량이 자동으로 환불됩니다.</p>}
+        {active && !canCancel && <p className="mt-4 border-t border-[var(--line)] pt-4 text-sm text-[var(--muted)]">제출되거나 완료된 작업이 있어 전액 취소할 수 없습니다. 제출 마감일이 지나고 검수가 끝나면 완료되지 않은 분량이 자동으로 환불됩니다.</p>}
       </Card>
 
       <Card>
-        <h2 className="mb-3 font-bold">참여 회원 ({parts.length}명)</h2>
+        <h2 className="font-bold">참여 회원 ({parts.length}명)</h2>
+        <p className="mb-3 mt-1 text-sm text-[var(--muted)]">제출된 작업은 {days}일 안에 검수해 주세요. 기한이 지나면 자동으로 승인되고 회원에게 수익이 지급됩니다.</p>
         {parts.length === 0 ? (
           <EmptyState title="아직 신청한 회원이 없습니다" description={campaign.status === "admin_review" ? "광고가 승인되면 회원이 신청할 수 있습니다." : "회원이 신청하면 알림으로 알려드려요."} />
         ) : (
@@ -119,6 +134,8 @@ export default async function AgencyCampaignDetailPage({ params: paramsP, search
                   {note && <p className="text-sm text-gray-600 [overflow-wrap:anywhere]">{note}</p>}
                   {p.rejection_reason && ["video_rejected", "deploy_rejected", "disputed"].includes(p.status) && <p className="mt-1 text-sm text-red-600">{p.rejection_reason}</p>}
                   {p.status === "disputed" && <p className="mt-1 text-sm text-[var(--muted)]">운영팀이 분쟁 내용을 확인하고 있습니다.</p>}
+                  {active && REVIEWABLE.includes(p.status) && <p className="mt-1 text-sm font-semibold text-amber-800">검수 기한 {formatDate(kstDate(reviewDueMs(p, days)))}</p>}
+                  {active && WAITING.includes(p.status) && workDueMs(campaign, p) !== null && <p className="mt-1 text-sm text-[var(--muted)]">제출 기한 {formatDate(kstDate(workDueMs(campaign, p)!))}</p>}
                   {active && (
                     <div className="agency-review">
                       {p.status === "applied" && <>
@@ -127,7 +144,7 @@ export default async function AgencyCampaignDetailPage({ params: paramsP, search
                       </>}
                       {SUBMITTED.includes(p.status) && <>
                         <Review p={p} decision="approve" label="승인 및 수익 지급" confirm={`${name}님의 작업을 승인할까요?\n승인하면 회원에게 수익이 지급되며 되돌릴 수 없습니다.`} />
-                        {p.status !== "video_approved" && <Review p={p} decision="reject" label="수정 요청" reason="수정 요청 사유" />}
+                        {p.status !== "video_approved" && <Review p={p} decision="reject" label="수정 요청" reason="수정 요청 사유" reasonRequired />}
                       </>}
                       {WAITING.includes(p.status) && (hasDownloadedVideo(db, p.id)
                         ? <span className="text-sm text-[var(--muted)]">배정 영상을 내려받아 작업 중입니다.</span>

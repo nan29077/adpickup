@@ -1,11 +1,10 @@
 import type { Database, Payment } from "../schema";
 import {
   addPointTx,
-  addWalletTx,
   audit,
   createSignupReferralReward,
 } from "../services";
-import { applyAgencyCommission, notifyAdmins } from "../campaign-workflow";
+import { notifyAdmins } from "../campaign-workflow";
 import { applyCreditCharge, CREDIT_WON, formatCredit } from "../credit";
 import { creditChargeAllowed } from "../ai/settings";
 import { notifyUser } from "../services";
@@ -76,16 +75,6 @@ export function applyPaymentEffects(db: Database, payment: Payment): void {
         paymentId: payment.id,
         memo: "포인트 충전",
       });
-      // 수수료 기준이 '대행사 포인트 충전액'일 때만 → 상위 실행사 포인트 지갑에 수수료 적립
-      // (다른 기준일 때는 캠페인 승인/완료 시점에 적립되므로 여기서 적립하면 이중 적립)
-      if (db.settings.advertiser_commission_basis === "agency_charge") {
-        applyAgencyCommission(db, {
-          agencyId: payment.user_id,
-          baseAmount: payment.amount,
-          paymentId: payment.id,
-          memo: `소속 대행사 포인트 충전 수수료 (충전액 ${payment.amount.toLocaleString()}원)`,
-        });
-      }
       break;
     }
 

@@ -1,22 +1,26 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconUpload, IconX, IconFilm, IconPlus } from "@/components/icons";
 import { uploadPrivateFile } from "@/lib/upload-client";
 
-interface PoolItem {
-  key: string;
+interface PoolVideo {
   url: string;
   fileData: string;
   fileName: string;
   fileType: string;
 }
+interface PoolItem extends PoolVideo { key: string; }
 
 interface Props {
   /** 배포 건수 N — 영상은 1~N개까지 등록 가능 */
   maxCount: number;
   /** 안내 문구 */
   hint?: string;
+  /** 미리 채울 영상 (임시 저장한 내용이나 복사한 광고) */
+  initial?: PoolVideo[];
+  /** 영상 목록이 바뀔 때 */
+  onChange?: (videos: PoolVideo[]) => void;
 }
 
 let __seq = 0;
@@ -29,10 +33,8 @@ const newKey = () => `pv_${Date.now()}_${__seq++}`;
  *   pool_video_count
  *   pool_video_{i}_url / _file_data / _file_name / _file_type
  */
-export function CampaignVideoPool({ maxCount, hint }: Props) {
-  const [items, setItems] = useState<PoolItem[]>([
-    { key: newKey(), url: "", fileData: "", fileName: "", fileType: "" },
-  ]);
+export function CampaignVideoPool({ maxCount, hint, initial, onChange }: Props) {
+  const [items, setItems] = useState<PoolItem[]>(() => (initial?.length ? initial : [{ url: "", fileData: "", fileName: "", fileType: "" }]).map((v) => ({ ...v, key: newKey() })));
   const cap = Math.max(1, maxCount || 1);
 
   const update = (key: string, patch: Partial<PoolItem>) =>
@@ -50,6 +52,9 @@ export function CampaignVideoPool({ maxCount, hint }: Props) {
 
   // 유효(URL 또는 파일이 있는) 항목만 직렬화
   const valid = items.filter((it) => it.url.trim() || it.fileData);
+  useEffect(() => {
+    onChange?.(items.filter((it) => it.url.trim() || it.fileData).map(({ url, fileData, fileName, fileType }) => ({ url, fileData, fileName, fileType })));
+  }, [items, onChange]);
 
   return (
     <div className="space-y-3">

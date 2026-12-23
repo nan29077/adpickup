@@ -10,35 +10,37 @@ import { requireRole, getCurrentUser } from "../auth";
 import { genId } from "../crypto";
 import {
   addPointTx,
-  addPointTxOnce,
   addWalletTxOnce,
   audit,
   notifyUser,
 } from "../services";
 import { advertiserRateSnapshot, computeCampaignCost, creatorRateSnapshot } from "../queries";
 import { isAgency, pointBalance } from "../agency";
+import { addDays, DEFAULT_SUBMISSION_DAYS, endOfDateMs, kstDate, MAX_SUBMISSION_DAYS, submissionDeadlineMs } from "../deadlines";
 import {
   cancelCampaign,
   campaignLinkFor,
-  cancelLegacyWalletCommissions,
+  campaignReviewLink,
+  decideCampaign,
+  isCampaignActive,
+  managesCampaign,
   openDispute,
   joinParticipation,
   maybeAutoCompleteCampaign,
   notifyAdmins,
-  onCampaignPublished,
   resolveDispute,
   reviewParticipation,
   settleCampaign,
   submitParticipationWork,
   type ParticipationType,
 } from "../campaign-workflow";
-import { ALL_SOCIAL_PLATFORMS, type AdCampaign, type CampaignType, type SocialPlatform } from "../schema";
+import { ALL_SOCIAL_PLATFORMS, type AdCampaign, type CampaignType, type Database, type SocialPlatform } from "../schema";
 import type { ActionState } from "@/components/form";
 
 const now = () => new Date().toISOString();
 
 
-// === 일거리 등록: 최고관리자는 바로 공개, 대행사는 포인트를 차감하고 승인을 기다린다 ===
+// === 캠페인 등록: 최고관리자는 바로 공개, 대행사는 포인트를 차감하고 승인을 기다린다 ===
 const campaignSchema = z.object({
   title: z.string().trim().min(1, "캠페인 제목을 입력하세요.").max(120, "제목은 120자 이하로 입력하세요."),
   description: z.string().trim().max(5000, "설명은 5,000자 이하로 입력하세요.").default(""),
@@ -56,6 +58,7 @@ const campaignSchema = z.object({
   reference_links: z.string().optional(),
   start_date: z.string().optional(),
   end_date: z.string().optional(),
+  submission_deadline: z.string().optional(),
   uploaded_video_url: z.string().optional(),
   // 파일 첨부
   attachment_file_data: z.string().optional(),
@@ -99,27 +102,8 @@ const campaignSchema = z.object({
   video_duration_tier: z.string().optional(),
 });
 
-export async function createCampaignAction(
-  _prev: ActionState,
-  fd: FormData
-): Promise<ActionState> {
-  const user = await requireRole("admin", "advertiser");
-  const agency = isAgency(user);
-  const platforms = fd.getAll("platforms").map(String) as SocialPlatform[];
-  if (platforms.length === 0 || platforms.some((item) => !ALL_SOCIAL_PLATFORMS.includes(item))) {
-    return { ok: false, message: "플랫폼을 1개 이상 선택하세요." };
-  }
-  // 플랫폼별 배포 건수 읽기
-  const platformDistributions: Partial<Record<SocialPlatform, number>> = {};
-  for (const p of platforms) {
-    const val = fd.get(`platform_distribution_${p}`);
-    if (val !== null && val !== "") {
-      const n = Math.floor(Number(val));
-      platformDistributions[p] = Number.isFinite(n) ? Math.max(0, n) : 0;
-    }
-  }
-
-  const parsed = campaignSchema.safeParse({
+function readCampaignForm(fd: FormData) {
+  return campaignSchema.safeParse({
     title: fd.get("title"),
     description: fd.get("description") ?? "",
     campaign_type: fd.get("campaign_type"),
@@ -130,6 +114,7 @@ export async function createCampaignAction(
     reference_links: fd.get("reference_links") || undefined,
     start_date: fd.get("start_date") || undefined,
     end_date: fd.get("end_date") || undefined,
+    submission_deadline: fd.get("submission_deadline") || undefined,
     uploaded_video_url: fd.get("uploaded_video_url") || undefined,
     attachment_file_data: fd.get("attachment_file_data") || undefined,
     attachment_file_name: fd.get("attachment_file_name") || undefined,
@@ -164,11 +149,78 @@ export async function createCampaignAction(
     brief_facebook_category: fd.get("brief_facebook_category") || undefined,
     video_duration_tier: fd.get("video_duration_tier") || undefined,
   });
-  if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const i of parsed.error.issues) fieldErrors[String(i.path[0])] = i.message;
-    return { ok: false, message: "입력값을 확인하세요.", fieldErrors };
+}
+
+function invalidForm(error: z.ZodError): ActionState {
+  const fieldErrors: Record<string, string> = {};
+  for (const i of error.issues) fieldErrors[String(i.path[0])] = i.message;
+  return { ok: false, message: "입력값을 확인하세요.", fieldErrors };
+}
+
+type CampaignForm = z.infer<typeof campaignSchema>;
+
+/** 외부 주소는 http(s) 만 허용 (javascript: 등 차단) */
+function linkError(d: CampaignForm): ActionState | null {
+  if (d.website_url && !isHttpUrl(d.website_url)) {
+    return { ok: false, message: "공식 웹사이트 URL은 http(s):// 로 시작해야 합니다.", fieldErrors: { website_url: "http(s) 주소를 입력하세요." } };
   }
+  if (d.utm_link && !isHttpUrl(d.utm_link)) {
+    return { ok: false, message: "UTM 링크는 http(s):// 로 시작해야 합니다." };
+  }
+  return null;
+}
+
+/** 모집 기간과 제출 마감일 검사. 비어 있는 제출 마감일은 기본 기간으로 채운다 */
+function dateError(d: CampaignForm): ActionState | null {
+  // 날짜는 YYYY-MM-DD 형식만 허용 (형식 오류 시 마감 처리가 누락된다)
+  for (const [key, value] of [["start_date", d.start_date], ["end_date", d.end_date], ["submission_deadline", d.submission_deadline]] as const) {
+    if (value && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(new Date(`${value}T00:00:00+09:00`).getTime()))) {
+      return { ok: false, message: "날짜 형식이 올바르지 않습니다.", fieldErrors: { [key]: "YYYY-MM-DD 형식으로 입력하세요." } };
+    }
+  }
+  // 자동 마감을 위해 모집 종료일을 필수로 받는다
+  if (!d.end_date) {
+    return { ok: false, message: "모집 종료일을 선택하세요.", fieldErrors: { end_date: "모집 종료일을 선택하세요." } };
+  }
+  if (d.start_date && d.start_date > d.end_date) {
+    return { ok: false, message: "종료일은 시작일 이후여야 합니다." };
+  }
+  d.submission_deadline ??= addDays(d.end_date, DEFAULT_SUBMISSION_DAYS);
+  if (d.submission_deadline < d.end_date || d.submission_deadline > addDays(d.end_date, MAX_SUBMISSION_DAYS)) {
+    const message = `제출 마감일은 모집 종료일부터 ${MAX_SUBMISSION_DAYS}일 안에서 선택하세요.`;
+    return { ok: false, message, fieldErrors: { submission_deadline: message } };
+  }
+  return null;
+}
+
+/** 이미 지난 날짜로 등록해 바로 자동 정산되는 것을 막는다 */
+function pastEndError(d: CampaignForm): ActionState | null {
+  if (d.end_date! >= kstDate(Date.now())) return null;
+  return { ok: false, message: "종료일은 오늘 이후로 선택하세요.", fieldErrors: { end_date: "오늘 이후 날짜를 선택하세요." } };
+}
+
+export async function createCampaignAction(
+  _prev: ActionState,
+  fd: FormData
+): Promise<ActionState> {
+  const user = await requireRole("admin", "advertiser");
+  const agency = isAgency(user);
+  const platforms = fd.getAll("platforms").map(String) as SocialPlatform[];
+  if (platforms.length === 0 || platforms.some((item) => !ALL_SOCIAL_PLATFORMS.includes(item))) {
+    return { ok: false, message: "플랫폼을 1개 이상 선택하세요." };
+  }
+  // 플랫폼별 배포 건수 읽기
+  const platformDistributions: Partial<Record<SocialPlatform, number>> = {};
+  for (const p of platforms) {
+    const val = fd.get(`platform_distribution_${p}`);
+    if (val !== null && val !== "") {
+      const n = Math.floor(Number(val));
+      platformDistributions[p] = Number.isFinite(n) ? Math.max(0, n) : 0;
+    }
+  }
+
+  const parsed = readCampaignForm(fd);
+  if (!parsed.success) return invalidForm(parsed.error);
   const d = parsed.data;
   const ctype = d.campaign_type as CampaignType;
   const postChannel = ctype === "blog_post" ? "blog" : ctype === "instagram_post" ? "instagram" : null;
@@ -184,13 +236,8 @@ export async function createCampaignAction(
     return { ok: false, message: "블로그는 블로그 배포 유형을 선택하세요." };
   }
   const videoRequired = ctype === "create_and_distribute" || ctype === "create_only";
-  // URL 입력값은 http(s) 만 허용 (javascript: 등 차단)
-  if (d.website_url && !isHttpUrl(d.website_url)) {
-    return { ok: false, message: "공식 웹사이트 URL은 http(s):// 로 시작해야 합니다.", fieldErrors: { website_url: "http(s) 주소를 입력하세요." } };
-  }
-  if (d.utm_link && !isHttpUrl(d.utm_link)) {
-    return { ok: false, message: "UTM 링크는 http(s):// 로 시작해야 합니다." };
-  }
+  const badLink = linkError(d);
+  if (badLink) return badLink;
   if (d.uploaded_video_url && !isHttpUrl(d.uploaded_video_url)) {
     return { ok: false, message: "영상 URL은 http(s):// 로 시작해야 합니다." };
   }
@@ -203,25 +250,8 @@ export async function createCampaignAction(
     }
   }
   if (!d.terms_agreed) return { ok: false, message: "캠페인 등록 약관에 동의해야 합니다." };
-  // 날짜는 YYYY-MM-DD 형식만 허용, 종료일은 오늘(한국 시간) 이후여야 한다 (형식 오류 시 마감 처리 누락, 과거 날짜 시 즉시 자동정산 방지)
-  for (const [key, value] of [["start_date", d.start_date], ["end_date", d.end_date]] as const) {
-    if (value && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(new Date(`${value}T00:00:00+09:00`).getTime()))) {
-      return { ok: false, message: "날짜 형식이 올바르지 않습니다.", fieldErrors: { [key]: "YYYY-MM-DD 형식으로 입력하세요." } };
-    }
-  }
-  // 자동 마감을 위해 모집 종료일을 필수로 받는다
-  if (!d.end_date) {
-    return { ok: false, message: "모집 종료일을 선택하세요.", fieldErrors: { end_date: "모집 종료일을 선택하세요." } };
-  }
-  if (d.end_date) {
-    const todayKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
-    if (d.end_date < todayKst) {
-      return { ok: false, message: "종료일은 오늘 이후로 선택하세요.", fieldErrors: { end_date: "오늘 이후 날짜를 선택하세요." } };
-    }
-  }
-  if (d.start_date && d.end_date && new Date(d.start_date).getTime() > new Date(d.end_date).getTime()) {
-    return { ok: false, message: "종료일은 시작일 이후여야 합니다." };
-  }
+  const badDate = dateError(d) ?? pastEndError(d);
+  if (badDate) return badDate;
   if (ctype === "create_only" && d.video_production_count < 1) {
     return { ok: false, message: "영상 제작 건수를 1건 이상 입력하세요." };
   }
@@ -238,7 +268,7 @@ export async function createCampaignAction(
     return { ok: false, message: "플랫폼별 배포 건수 합계가 전체 배포 건수와 같아야 합니다." };
   }
 
-  // 광고주 직접 등록 영상(1~N개) 수집 — distribute_own_video / distribute_existing_video
+  // 직접 등록한 영상(1~N개) 수집 — distribute_own_video / distribute_existing_video
   // 폼에서 pool_video_count + pool_video_{i}_(url|file_data|file_name|file_type) 전송
   type PoolVideoInput = { url: string; file_data: string; file_name: string; file_type: string };
   const poolVideos: PoolVideoInput[] = [];
@@ -333,6 +363,7 @@ export async function createCampaignAction(
       reference_links: d.reference_links ?? null,
       start_date: d.start_date ?? null,
       end_date: d.end_date ?? null,
+      submission_deadline: d.submission_deadline ?? null,
       total_cost: cost,
       point_spent: agency ? cost : 0,
       status: agency ? "admin_review" : "recruiting",
@@ -367,8 +398,8 @@ export async function createCampaignAction(
       creator_requirements: d.creator_requirements ?? null,
       brand_forbidden_words: d.brand_forbidden_words ?? null,
       brand_no_competitor: d.brand_no_competitor ?? false,
-      brand_no_adult: d.brand_no_adult ?? true,
-      brand_no_violence: d.brand_no_violence ?? true,
+      brand_no_adult: d.brand_no_adult ?? false,
+      brand_no_violence: d.brand_no_violence ?? false,
       brand_no_politics: d.brand_no_politics ?? false,
       utm_link: d.utm_link ?? null,
       promo_code: d.promo_code ?? null,
@@ -388,7 +419,7 @@ export async function createCampaignAction(
       });
     }
 
-    // 광고주 직접 등록 영상을 배포 풀(campaign_videos)에 생성 (1인 1영상 배타 분배 대상)
+    // 직접 등록한 영상을 배포 풀(campaign_videos)에 생성 (1인 1영상 배타 분배 대상)
     if (poolVideos.length > 0) {
       if (!db.campaign_videos) db.campaign_videos = [];
       for (const pv of poolVideos) {
@@ -416,84 +447,121 @@ export async function createCampaignAction(
     }
 
     audit(db, { actorId: user.id, action: "create_campaign", targetTable: "ad_campaigns", targetId: campaign.id });
-    outcome = { ok: true, message: agency ? "광고를 등록했습니다." : "일거리가 공개되었습니다." };
+    outcome = { ok: true, message: agency ? "광고를 등록했습니다." : "캠페인이 공개되었습니다." };
   });
 
   if (outcome.ok) {
     revalidatePath("/", "layout");
     if (agency) redirect("/agency/campaigns?notice=" + encodeURIComponent("광고를 등록하고 포인트를 차감했습니다. 승인되면 회원 모집이 시작됩니다."));
-    redirect("/admin/campaigns?tab=active&notice=" + encodeURIComponent("일거리를 공개했습니다."));
+    redirect("/admin/campaigns?tab=active&notice=" + encodeURIComponent("캠페인을 공개했습니다."));
   }
   return outcome;
 }
 
-// === ADMIN: 캠페인 승인(노출)/반려 ====================================
+// === 등록한 광고 내용 수정 ==============================================
+// 금액이 달라지는 유형·채널·건수·영상 길이와 첨부 파일은 바꿀 수 없다.
+// 대행사는 승인 전까지만, 최고관리자는 모집·진행 중에도 고칠 수 있다.
+function editBlock(actor: Parameters<typeof managesCampaign>[0], campaign: AdCampaign | undefined): string | null {
+  if (!campaign || !managesCampaign(actor, campaign)) return "광고를 찾을 수 없습니다.";
+  if (campaign.status === "admin_review") return null;
+  if (actor.role !== "admin") return "승인된 광고는 직접 수정할 수 없습니다. 바꿀 내용이 있으면 문의해 주세요.";
+  return isCampaignActive(campaign) ? null : "종료된 광고는 수정할 수 없습니다.";
+}
+
+export async function updateCampaignAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireRole("admin", "advertiser");
+  const id = String(fd.get("id") || "");
+  const parsed = readCampaignForm(fd);
+  if (!parsed.success) return invalidForm(parsed.error);
+  const d = parsed.data;
+  const invalid = linkError(d) ?? dateError(d);
+  if (invalid) return invalid;
+
+  const result = tx<ActionState>((db) => {
+    const c = db.ad_campaigns.find((x) => x.id === id);
+    const blocked = editBlock(user, c);
+    if (blocked || !c) return { ok: false, message: blocked ?? "광고를 찾을 수 없습니다." };
+    const active = isCampaignActive(c);
+    // 이미 지난 종료일을 그대로 두는 것은 허용하고, 새 날짜는 오늘 이후만 받는다
+    if (!(active && c.end_date && kstDate(endOfDateMs(c.end_date)!) === d.end_date)) {
+      const past = pastEndError(d);
+      if (past) return past;
+    }
+    // 작업 중인 회원의 제출 기한이 줄어들면 안 된다
+    const before = submissionDeadlineMs(c);
+    if (active && before !== null && endOfDateMs(d.submission_deadline)! < before && kstDate(before) !== d.submission_deadline) {
+      return { ok: false, message: `진행 중인 광고의 제출 마감일은 ${kstDate(before)}보다 앞당길 수 없습니다.` };
+    }
+    const old = { title: c.title, end_date: c.end_date, submission_deadline: c.submission_deadline ?? null };
+    Object.assign(c, {
+      title: d.title,
+      description: d.description,
+      target_keywords: d.target_keywords ?? null,
+      reference_links: d.reference_links ?? null,
+      // 모집이 시작된 광고의 시작일은 바꾸지 않는다
+      ...(active ? {} : { start_date: d.start_date ?? null }),
+      end_date: d.end_date!,
+      submission_deadline: d.submission_deadline!,
+      brief_product_name: d.brief_product_name ?? null,
+      brief_product_detail: d.brief_product_detail ?? null,
+      brief_youtube_category: d.brief_youtube_category ?? null,
+      brief_instagram_category: d.brief_instagram_category ?? null,
+      brief_tiktok_category: d.brief_tiktok_category ?? null,
+      brief_facebook_category: d.brief_facebook_category ?? null,
+      brief_tone: d.brief_tone ?? null,
+      brief_style: d.brief_style ?? null,
+      brief_target_audience: d.brief_target_audience ?? null,
+      brief_key_messages: d.brief_key_messages ?? null,
+      brief_avoid: d.brief_avoid ?? null,
+      brief_hashtags: d.brief_hashtags ?? null,
+      brand_name: d.brand_name ?? null,
+      industry: d.industry ?? null,
+      website_url: d.website_url ?? null,
+      creator_min_followers: d.creator_min_followers ?? null,
+      creator_gender: d.creator_gender ?? null,
+      creator_age_group: d.creator_age_group ?? null,
+      creator_requirements: d.creator_requirements ?? null,
+      brand_forbidden_words: d.brand_forbidden_words ?? null,
+      brand_no_competitor: d.brand_no_competitor ?? false,
+      brand_no_adult: d.brand_no_adult ?? false,
+      brand_no_violence: d.brand_no_violence ?? false,
+      brand_no_politics: d.brand_no_politics ?? false,
+      utm_link: d.utm_link ?? null,
+      promo_code: d.promo_code ?? null,
+      kpi_goals: d.kpi_goals ?? null,
+      expired_review_notified_at: null,
+      updated_at: now(),
+    } satisfies Partial<AdCampaign>);
+    notifyCampaignEdited(db, user.id, c);
+    audit(db, { actorId: user.id, action: "update_campaign", targetTable: "ad_campaigns", targetId: c.id, before: old, after: { title: c.title, end_date: c.end_date, submission_deadline: c.submission_deadline } });
+    return { ok: true, message: "변경 내용을 저장했습니다." };
+  });
+  if (!result.ok) return result;
+  revalidatePath("/", "layout");
+  const notice = "notice=" + encodeURIComponent(result.message!);
+  redirect(user.role === "admin" ? `/admin/campaigns?tab=all&${notice}#job-${id}` : `${agencyCampaignPath(id)}?${notice}`);
+}
+
+/** 광고를 등록한 대행사와 진행 중인 회원에게 내용이 바뀌었다고 알린다 */
+function notifyCampaignEdited(db: Database, actorId: string, c: AdCampaign): void {
+  if (c.advertiser_id !== actorId && isAgency(db.profiles.find((p) => p.id === c.advertiser_id))) {
+    notifyUser(db, { recipientId: c.advertiser_id, title: "운영팀이 광고 내용을 수정했습니다", message: c.title, link: campaignLinkFor(db, c.advertiser_id, c.id) });
+  }
+  const working = (db.campaign_participations ?? []).filter((p) => p.campaign_id === c.id && ["applied", "accepted", "video_rejected", "deploy_rejected"].includes(p.status));
+  for (const creatorId of new Set(working.map((p) => p.creator_id))) {
+    notifyUser(db, { recipientId: creatorId, title: "참여 중인 캠페인 내용이 바뀌었습니다", message: `${c.title} · 작업 가이드와 제출 마감일을 다시 확인해 주세요.`, link: "/creator/campaigns" });
+  }
+}
+
+// === ADMIN: 대행사 광고 승인(모집 시작)/반려(전액 환불) ====================
 export async function reviewCampaignAction(fd: FormData): Promise<void> {
   const user = await requireRole("admin");
   const id = String(fd.get("id") || "");
-  const decision = String(fd.get("decision") || ""); // publish | reject
-  const memo = String(fd.get("admin_memo") || "").trim();
+  const decision = String(fd.get("decision") || "");
   if (decision !== "publish" && decision !== "reject") return;
-  tx((db) => {
-    const c = db.ad_campaigns.find((x) => x.id === id);
-    if (!c || c.status !== "admin_review") return;
-    if (decision === "publish") {
-      c.status = "recruiting";
-      c.approved_at = now();
-      c.published_at = now();
-      c.admin_memo = memo || null;
-      // 실행사 수수료 (대행사 광고 주문 차감액 기준)
-      onCampaignPublished(db, c);
-      notifyUser(db, {
-        recipientId: c.advertiser_id,
-        title: "캠페인이 승인되어 모집을 시작했습니다",
-        message: `${c.title}${memo ? ` · 관리자 메모: ${memo}` : ""}`,
-        link: campaignLinkFor(db, c.advertiser_id, c.id),
-        category: "campaign_status",
-      });
-    } else {
-      c.status = "rejected";
-      c.admin_memo = memo || null;
-      // 포인트 환불 (중복 환불 방지). 결제한 포인트가 없으면 0P 환불 기록을 남기지 않는다
-      if (c.point_spent > 0) {
-        addPointTxOnce(db, {
-          advertiserId: c.advertiser_id,
-          type: "refund",
-          amount: c.point_spent,
-          campaignId: c.id,
-          memo: `캠페인 반려 환불: ${c.title}`,
-        });
-      }
-      // 구버전 코드가 등록 시점에 만든 실행사 수수료(수익지갑)를 잔액과 함께 취소
-      cancelLegacyWalletCommissions(db, c.id);
-      notifyUser(db, {
-        recipientId: c.advertiser_id,
-        title: c.point_spent > 0 ? "캠페인이 반려되었습니다 (포인트 환불)" : "캠페인이 반려되었습니다",
-        message: `${c.title}${memo ? ` · 사유: ${memo}` : ""}${c.point_spent > 0 ? ` · ${c.point_spent.toLocaleString()}P 환불` : ""}`,
-        link: campaignLinkFor(db, c.advertiser_id, c.id),
-        category: "campaign_status",
-      });
-    }
-    c.updated_at = now();
-    audit(db, { actorId: user.id, action: `campaign_${decision}`, targetTable: "ad_campaigns", targetId: id });
-  });
-  revalidatePath("/admin/campaigns");
-  revalidatePath("/");
-}
-
-// === CREATOR: (구버전) 캠페인 참여 신청 — 신규 참여는 joinParticipation 흐름만 사용 ===
-// 구버전(campaign_applications) 흐름은 신규 참여(campaign_participations)와 이중 지급 위험이 있어 신규 신청을 막는다.
-export async function applyCampaignAction(_fd: FormData): Promise<void> {
-  await requireRole("creator");
-  revalidatePath("/creator/campaigns");
-}
-
-// === CREATOR: (구버전) 배포 증빙 제출 — 비활성화 ================================
-// 신규 제출은 참여(campaign_participations) 흐름의 작업물 제출만 허용한다.
-// (구버전 제출은 캠페인 상태를 submitted 로 바꿔 신규 참여자 제출을 막고, 이중 지급을 유발했음)
-export async function submitCampaignProofAction(_fd: FormData): Promise<void> {
-  await requireRole("creator");
-  revalidatePath("/creator/campaigns");
+  const result = tx((db) => decideCampaign(db, user, id, decision, String(fd.get("admin_memo") || "")));
+  revalidatePath("/", "layout");
+  redirect(`/admin/campaigns?tab=review&${noticeQuery(result)}${result.ok ? "" : `#job-${id}`}`);
 }
 
 // === ADMIN/ADVERTISER: 증빙 승인 -> CREATOR 수익 정산 =================
@@ -575,25 +643,9 @@ function agencyCampaignPath(id: string): string {
   return `/agency/campaigns/${encodeURIComponent(id)}`;
 }
 
-function campaignReviewLink(id: string): string {
-  return `/admin/campaigns?tab=review#job-${id}`;
-}
-
 function noticeQuery(result: { ok: boolean; message?: string; error?: string }): string {
   const text = result.ok ? result.message ?? "처리되었습니다." : result.error ?? "처리하지 못했습니다.";
   return new URLSearchParams({ notice: text, tone: result.ok ? "ok" : "error" }).toString();
-}
-
-// === ADMIN: 캠페인 승인 (단독 액션) ====================================
-export async function approveCampaignAction(fd: FormData): Promise<void> {
-  fd.set("decision", "publish");
-  await reviewCampaignAction(fd);
-}
-
-// === ADMIN: 캠페인 반려 (단독 액션) ====================================
-export async function rejectCampaignAction(fd: FormData): Promise<void> {
-  fd.set("decision", "reject");
-  await reviewCampaignAction(fd);
 }
 
 // === CREATOR: 참여 신청 (participation_type 포함) =======================

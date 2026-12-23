@@ -15,8 +15,8 @@ const ERRORS: Record<string, string> = {
   amount: "충전 금액은 1,000원 ~ 1억원, 1,000원 단위로 입력해 주세요.",
 };
 
-export default async function AgencyPointsPage({ searchParams: searchParamsP }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParamsP;
+export default async function AgencyPointsPage({ searchParams: searchParamsP }: { searchParams: Promise<{ error?: string; cancelled?: string; method?: string }> }) {
+  const { error, cancelled, method } = await searchParamsP;
   const user = await requireRole("advertiser");
   const db = getDb();
   const balance = pointBalance(db, user.id);
@@ -39,6 +39,10 @@ export default async function AgencyPointsPage({ searchParams: searchParamsP }: 
 
       {error && ERRORS[error] && (
         <Card className="border-red-200 bg-red-50 text-sm text-red-700"><p role="alert">{ERRORS[error]}</p></Card>
+      )}
+
+      {cancelled === "1" && payments.some((p) => p.status === "cancelled" && p.metadata_json.cancel_reason === "user_cancelled") && (
+        <Card className="text-sm"><p role="status">충전 주문을 취소했습니다. 결제 수단과 금액을 다시 선택해 주세요.</p></Card>
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -82,7 +86,7 @@ export default async function AgencyPointsPage({ searchParams: searchParamsP }: 
         </Card>
       )}
 
-      <Card><PointCheckout ready={paymentProviderReady()} /></Card>
+      <Card><PointCheckout key={method} gift={method === "gift_certificate"} ready={paymentProviderReady()} /></Card>
 
       <Card>
         <h2 className="mb-3 text-base font-bold">포인트 내역</h2>

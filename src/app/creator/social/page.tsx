@@ -31,7 +31,7 @@ export default async function CreatorSocialPage() {
       {/* ── 배포용 SNS 계정 ───────────────────────────────────────────── */}
       <Card>
         <h2 className="mb-1 text-base font-bold">배포용 SNS 계정</h2>
-        <p className="mb-3 text-sm text-gray-500">블로그 홈 주소 또는 Instagram · YouTube · TikTok · Facebook 계정을 등록하세요. 채널 인증 후 해당 일거리에 참여할 수 있어요.</p>
+        <p className="mb-3 text-sm text-gray-500">블로그 홈 주소 또는 Instagram · YouTube · TikTok · Facebook 계정을 등록하세요. 채널 인증 후 해당 캠페인에 참여할 수 있어요.</p>
         <p className="mb-3 rounded-lg bg-[var(--canvas)] px-3 py-2 text-[13px] text-[var(--muted)]">관리자가 등록한 채널을 확인해 <b>인증 완료</b> 처리하면 해당 플랫폼의 캠페인에 참여할 수 있어요.</p>
         <SocialAccountForm />
       </Card>

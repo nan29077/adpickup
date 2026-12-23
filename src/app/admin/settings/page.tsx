@@ -8,7 +8,9 @@ import {
   updateDistributionAction,
   updateReferralSystemAction,
   updatePayoutPolicyAction,
+  updateDeadlinePolicyAction,
 } from "@/lib/actions/admin-actions";
+import { reviewDays, reworkDays } from "@/lib/deadlines";
 import { DEFAULT_MIN_PAYOUT } from "@/lib/schema";
 import { IconUsers, IconZap, IconCheckCircle } from "@/components/icons";
 import { requireAdmin } from "@/lib/auth";
@@ -32,7 +34,7 @@ export default async function AdminSettingsPage({ searchParams: searchParamsP }:
       {/* 추천인 제도 + 유료 부업 통합 설정 */}
       <nav className="ops-jumps" aria-label="정책 바로가기">
         <a href="#membership">가입비</a><a href="#creation">영상 제작비</a><a href="#distribution">블로그 · SNS 배포비</a>
-        <a href="#withdrawal">출금</a>
+        <a href="#deadlines">검수 기한</a><a href="#withdrawal">출금</a>
       </nav>
       <Card>
         <div className="mb-5 grid grid-cols-[40px_1fr_auto] items-center gap-2 sm:flex sm:gap-3">
@@ -123,7 +125,7 @@ export default async function AdminSettingsPage({ searchParams: searchParamsP }:
       <Card>
         <h2 id="creation" className="text-lg font-bold text-gray-900">영상 제작 단가</h2>
         <p className="mt-1 mb-4 text-sm text-gray-500">
-          건별 회원 지급액은 일거리 등록 시 확정됩니다. 대행사 단가는 대행사가 광고를 등록할 때 포인트로 차감하는 금액입니다.
+          건별 회원 지급액은 캠페인 등록 시 확정됩니다. 대행사 단가는 대행사가 광고를 등록할 때 포인트로 차감하는 금액입니다.
         </p>
         <form action={updateVideoPricingAction} className="mt-4 space-y-3">
           <div className="hidden sm:grid sm:grid-cols-[120px_1fr_1fr_1fr] gap-3 px-1 text-xs font-semibold text-gray-400">
@@ -168,22 +170,27 @@ export default async function AdminSettingsPage({ searchParams: searchParamsP }:
               </div>
             </div>
           ))}
-          <div className="grid items-end gap-3 sm:grid-cols-4 rounded-xl border border-gray-100 p-3 sm:border-0 sm:p-1">
-            <Label>영상 제작 포함 시 추가 제작비</Label>
-            <Field label="크리에이터 지급액 (원)">
-              <Input type="number" name="extra_creation_creator_payout" defaultValue={s.extra_creation_creator_payout} min={0} />
-            </Field>
-            <Field label="대행사 단가 (원)">
-              <Input type="number" name="extra_creation_advertiser_charge" defaultValue={s.extra_creation_advertiser_charge} min={0} />
-            </Field>
-            <div className="text-sm font-semibold text-green-600 pb-2">
-              {(s.extra_creation_advertiser_charge - s.extra_creation_creator_payout).toLocaleString()}원
-            </div>
-          </div>
           <SubmitButton successMessage="저장되었습니다">저장</SubmitButton>
         </form>
       </Card>
 
+
+      {/* 검수와 제출 기한 */}
+      <Card>
+        <h2 id="deadlines" className="text-lg font-bold text-gray-900">검수 · 제출 기한</h2>
+        <p className="mt-1 mb-4 text-sm text-gray-500">대행사가 기한 안에 검수하지 않으면 미리 알린 뒤 자동으로 승인하고 회원에게 수익을 지급합니다. 직접 등록한 캠페인은 자동 승인하지 않고 운영팀에 알립니다.</p>
+        <form action={updateDeadlinePolicyAction} className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="검수 기한(일)" hint="결과물을 제출한 뒤 검수를 마쳐야 하는 기간입니다. 3일부터 30일까지 정할 수 있습니다.">
+              <Input type="number" name="review_due_days" defaultValue={reviewDays(s)} min={3} max={30} required />
+            </Field>
+            <Field label="최소 제출 기간(일)" hint="선발되거나 수정 요청을 받은 회원에게 최소한 보장하는 기간입니다.">
+              <Input type="number" name="rework_days" defaultValue={reworkDays(s)} min={1} max={30} required />
+            </Field>
+          </div>
+          <SubmitButton successMessage="저장되었습니다">저장</SubmitButton>
+        </form>
+      </Card>
 
       {/* 출금 정책 */}
       <Card>
@@ -195,6 +202,11 @@ export default async function AdminSettingsPage({ searchParams: searchParamsP }:
               <Input type="number" name="min_payout_amount" defaultValue={s.min_payout_amount ?? DEFAULT_MIN_PAYOUT} min={1} />
             </Field>
           </div>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" name="payout_rrn_required" defaultChecked={!!s.payout_rrn_required} className="h-4 w-4 accent-brand-purple" />
+            출금 신청할 때 주민등록번호를 반드시 받기
+          </label>
+          <p className="text-xs text-gray-500">원천징수 신고에 필요한지 세무사에게 확인한 뒤 켜 주세요. 꺼 두면 회원이 선택해서 입력합니다.</p>
           <SubmitButton successMessage="저장되었습니다">저장</SubmitButton>
         </form>
       </Card>

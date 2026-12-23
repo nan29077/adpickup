@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
-import { Card, PageHeader, StatusBadge, EmptyState, Badge, Input, Button } from "@/components/ui";
+import { Card, PageHeader, StatusBadge, EmptyState, Badge, Input } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
 import { formatKRW, formatPoint } from "@/lib/money";
 import { creatorDeployPayout, creatorVideoPayout, nameOf } from "@/lib/queries";
@@ -18,6 +18,9 @@ import { AdminCampaignComments } from "@/components/campaigns/admin-campaign-com
 import { AdminParticipationChat } from "@/components/campaigns/admin-participation-chat";
 import { safeHref } from "@/lib/url";
 import { campaignProgress, consumedCampaignPoints, isCampaignActive, isPastDeadline } from "@/lib/campaign-workflow";
+import { CampaignBrief } from "@/components/campaigns/campaign-brief";
+import { kstDate, reviewDays, reviewDueMs } from "@/lib/deadlines";
+import { formatDate } from "@/lib/date";
 import Link from "next/link";
 import type { AdCampaign, Database } from "@/lib/schema";
 import { activeAgencyOwner } from "@/lib/agency";
@@ -46,7 +49,7 @@ function needsReview(db: Database, c: AdCampaign): boolean {
     (db.campaign_participations ?? []).some((p) => p.campaign_id === c.id && p.status === "applied");
 }
 
-/** 일거리를 등록한 계정 이름 — 탈퇴 등으로 계정이 없으면 "(알 수 없음)" */
+/** 캠페인을 등록한 계정 이름 — 탈퇴 등으로 계정이 없으면 "(알 수 없음)" */
 function ownerName(db: Database, c: AdCampaign): string {
   const owner = db.profiles.find((p) => p.id === c.advertiser_id);
   if (owner) return owner.name;
@@ -100,8 +103,8 @@ export default async function AdminCampaignsPage({
 
   return (
     <div className="space-y-4">
-      <PageHeader title="일거리 관리" description="회원 신청을 확인하고 작업물을 검수하세요. 대행사가 등록한 광고는 승인해야 회원에게 공개됩니다."
-        action={<Link href="/admin/campaigns/new" className="ops-add">＋ 일거리 등록</Link>} />
+      <PageHeader title="캠페인 관리" description="회원 신청을 확인하고 작업물을 검수하세요. 대행사가 등록한 광고는 승인해야 회원에게 공개됩니다."
+        action={<Link href="/admin/campaigns/new" className="ops-add">＋ 캠페인 등록</Link>} />
       {notice && (
         <div className={`rounded-xl px-4 py-3 text-sm font-medium ${noticeIsError ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>
           {notice}
@@ -144,7 +147,7 @@ export default async function AdminCampaignsPage({
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-bold text-gray-900">{c.title}</h3>
                     <StatusBadge status={c.status} />
-                    {isCampaignActive(c) && isPastDeadline(c.end_date) && <Badge tone="yellow">마감됨</Badge>}
+                    {isCampaignActive(c) && isPastDeadline(c.end_date) && <Badge tone="yellow">모집 마감</Badge>}
                     {agency && <Badge tone="blue">대행사 · {agency.name}</Badge>}
                     {!agency && unreadMemberMessages(db, c.id) > 0 && <Badge tone="purple">새 메시지 {unreadMemberMessages(db, c.id)}</Badge>}
                   </div>
@@ -170,18 +173,41 @@ export default async function AdminCampaignsPage({
                 </div>
               </div>
 
-              {c.status === "admin_review" && (
-                <form action={reviewCampaignAction} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl bg-gray-50 p-3">
-                  <input type="hidden" name="id" value={c.id} />
-                  <Input name="admin_memo" aria-label="관리자 메모" placeholder={c.point_spent > 0 ? "메모 또는 반려 사유 (대행사에게 전달)" : "관리자 메모 (선택)"} className="max-w-xs" />
-                  {c.point_spent > 0 && <p className="w-full text-xs text-gray-500">반려하면 차감한 {formatPoint(c.point_spent)}를 대행사에게 전액 환불합니다.</p>}
-                  <Button name="decision" value="publish">
-                    승인 및 노출
-                  </Button>
-                  <Button name="decision" value="reject" variant="danger">
-                    반려
-                  </Button>
-                </form>
+              {c.status === "admin_review" ? (
+                <div className="mt-3 space-y-3">
+                  <CampaignBrief campaign={c} videos={db.campaign_videos ?? []} />
+                  {isPastDeadline(c.end_date) && (
+                    <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">모집 종료일이 지나 승인할 수 없습니다. 내용 수정에서 날짜를 바꾸거나, 사유를 적어 반려해 주세요.</p>
+                  )}
+                  <div className="grid gap-3 rounded-xl border border-gray-200 p-3 sm:grid-cols-2">
+                    <form action={reviewCampaignAction} className="flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="id" value={c.id} />
+                      <input type="hidden" name="decision" value="publish" />
+                      <Input name="admin_memo" aria-label="대행사에게 전할 메모" placeholder="대행사에게 전할 메모 (선택)" maxLength={500} />
+                      <SubmitButton disabled={isPastDeadline(c.end_date)}>승인하고 모집 시작</SubmitButton>
+                      <Link href={`/admin/campaigns/${c.id}/edit`} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand-purple underline">내용 수정</Link>
+                    </form>
+                    <form action={reviewCampaignAction} className="flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="id" value={c.id} />
+                      <input type="hidden" name="decision" value="reject" />
+                      <Input name="admin_memo" aria-label="반려 사유" placeholder="반려 사유 (대행사에게 전달)" required minLength={2} maxLength={500} />
+                      <SubmitButton variant="danger" confirmLabel="반려하기"
+                        confirmMessage={`“${c.title}” 광고를 반려할까요?\n${c.point_spent > 0 ? `차감한 ${formatPoint(c.point_spent)}를 대행사에게 전액 환불하며, ` : ""}되돌릴 수 없습니다.`}>반려</SubmitButton>
+                      {c.point_spent > 0 && <p className="text-xs text-gray-500">반려하면 {formatPoint(c.point_spent)}를 전액 환불합니다.</p>}
+                    </form>
+                  </div>
+                </div>
+              ) : (
+                <details className="mt-2 text-sm">
+                  <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-brand-purple">등록 내용 보기</summary>
+                  <CampaignBrief campaign={c} videos={db.campaign_videos ?? []} />
+                </details>
+              )}
+              {(isCampaignActive(c) || (CLOSED.includes(c.status) && c.advertiser_id === user.id)) && (
+                <div className="flex flex-wrap gap-4 text-sm">
+                  {isCampaignActive(c) && <Link href={`/admin/campaigns/${c.id}/edit`} className="inline-flex min-h-11 items-center font-semibold text-brand-purple underline">내용 수정</Link>}
+                  {CLOSED.includes(c.status) && c.advertiser_id === user.id && <Link href={`/admin/campaigns/new?from=${c.id}`} className="inline-flex min-h-11 items-center font-semibold text-brand-purple underline">복사해서 새로 등록</Link>}
+                </div>
               )}
 
               {apps.length > 0 && (
@@ -256,7 +282,7 @@ export default async function AdminCampaignsPage({
                                 <input type="hidden" name="participation_id" value={pt.id} />
                                 <input type="hidden" name="expected_status" value={pt.status} />
                                 <input type="hidden" name="decision" value="reject" />
-                                <SubmitButton size="sm" variant="outline">반려</SubmitButton>
+                                <SubmitButton size="sm" variant="outline">미선발</SubmitButton>
                               </form>
                             </div>
                           )}
@@ -297,12 +323,15 @@ export default async function AdminCampaignsPage({
                               <SubmitButton size="sm">승인 및 수익 지급</SubmitButton>
                             </form>
                             <form className="flex flex-wrap gap-2" action={reviewParticipationAction}>
-                              <input type="text" name="reason" maxLength={500} aria-label="수정 요청 사유" placeholder="수정 요청 사유" />
+                              <input type="text" name="reason" required minLength={2} maxLength={500} aria-label="수정 요청 사유" placeholder="수정 요청 사유" />
                               <input type="hidden" name="participation_id" value={pt.id} />
                               <input type="hidden" name="expected_status" value={pt.status} />
                               <input type="hidden" name="decision" value="reject" />
-                              <SubmitButton size="sm" variant="outline">반려</SubmitButton>
+                              <SubmitButton size="sm" variant="outline">수정 요청</SubmitButton>
                             </form>
+                            <span className="w-full text-xs text-gray-500">
+                              검수 기한 {formatDate(kstDate(reviewDueMs(pt, reviewDays(db.settings))))}{agency ? " · 지나면 자동으로 승인됩니다" : ""}
+                            </span>
                           </div>
                         )}
                         {pt.status === "video_approved" && (
@@ -316,7 +345,7 @@ export default async function AdminCampaignsPage({
                           </div>
                         )}
                         {pt.rejection_reason && (pt.status === "deploy_rejected" || pt.status === "video_rejected") && (
-                          <p className="mt-1 text-xs text-red-600">반려 사유: {pt.rejection_reason}</p>
+                          <p className="mt-1 text-xs text-red-600">수정 요청 사유: {pt.rejection_reason}</p>
                         )}
                         <AdminParticipationChat
                           participationId={pt.id}

@@ -7,6 +7,7 @@
 
 import { activeAgencyOwner, isAgency } from "./agency";
 import { cancelledByReviewer } from "./participation-rules";
+import { autoApproveMs, endOfDateMs, ensureWorkTime, reviewDays, reviewRemindMs, reworkDays, workDueMs, submissionDeadlineMs } from "./deadlines";
 import { genId } from "./crypto";
 import { formatDate } from "./date";
 import { campaignEligibility, deployablePlatforms, participationCapacity, platformCapacity, platformTargets } from "./campaign-eligibility";
@@ -73,11 +74,8 @@ export function canCreatorViewCampaign(db: Database, creatorId: string, campaign
  * (기존: new Date("YYYY-MM-DD") = UTC 자정 → 한국 시간 오전 9시에 조기 마감되던 문제)
  */
 export function isPastDeadline(endDate: string | null | undefined, at: number = Date.now()): boolean {
-  if (!endDate) return false;
-  const value = /^\d{4}-\d{2}-\d{2}$/.test(endDate) ? `${endDate}T23:59:59.999+09:00` : endDate;
-  const t = Date.parse(value);
-  if (Number.isNaN(t)) return false;
-  return t < at;
+  const t = endOfDateMs(endDate);
+  return t !== null && t < at;
 }
 
 /** 모집 시작일(한국 시간 0시) 전인가. 시작일이 없으면 바로 모집한다 */
@@ -291,6 +289,8 @@ export function joinParticipation(
   participation.rejection_reason = undefined;
   participation.dispute_previous_status = undefined;
   participation.cancelled_by = undefined;
+  participation.work_due_at = null;
+  if (isDeployPool) ensureWorkTime(campaign, participation, reworkDays(db.settings));
   if (existing) {
     participation.video_url = undefined;
     participation.video_note = undefined;
@@ -301,7 +301,7 @@ export function joinParticipation(
   }
 
   notifyCampaignOwner(db, campaign, {
-    title: isDeployPool ? "새 배포 참여자가 배정되었습니다" : "새 캠페인 참여 신청",
+    title: isDeployPool ? "새 배포 참여자가 배정되었습니다" : "새 광고 참여 신청",
     message: `${campaign.title} · ${type === "deploy" ? `배포${deployPlatform ? `(${PLATFORM_LABELS[deployPlatform as keyof typeof PLATFORM_LABELS] ?? deployPlatform})` : ""}` : "영상 제작"} · ${displayName(user)}`,
     category: "participation",
   });
@@ -316,6 +316,13 @@ export function joinParticipation(
 
 // --- 작업물 제출 ------------------------------------------------------------------
 
+/** 검수 기한을 지금부터 다시 센다 */
+function startReviewClock(participation: CampaignParticipation): void {
+  participation.submitted_at = now();
+  participation.review_reminded_at = null;
+  participation.review_escalated_at = null;
+}
+
 export function submitParticipationWork(
   db: Database,
   user: Profile,
@@ -328,7 +335,8 @@ export function submitParticipationWork(
   const campaign = db.ad_campaigns.find((c) => c.id === participation.campaign_id);
   if (!campaign) return fail(404, "캠페인을 찾을 수 없습니다.");
   if (!isCampaignActive(campaign)) return fail(409, "진행 중인 캠페인만 제출할 수 있습니다.");
-  if (isPastDeadline(campaign.end_date)) return fail(409, "제출 기한이 종료되었습니다.");
+  const due = workDueMs(campaign, participation);
+  if (due !== null && due < Date.now()) return fail(409, "제출 기한이 종료되었습니다.");
 
   const type = participationTypeOf(participation);
   const allowed = type === "video_production" ? ["accepted", "video_rejected"] : ["accepted", "deploy_rejected"];
@@ -382,6 +390,7 @@ export function submitParticipationWork(
   const note = input.note?.trim() || undefined;
   participation.rejection_reason = undefined;
   participation.updated_at = now();
+  startReviewClock(participation);
   if (type === "video_production") {
     participation.status = "video_submitted";
     participation.video_url = url;
@@ -392,7 +401,7 @@ export function submitParticipationWork(
     participation.deploy_note = note;
   }
   notifyCampaignOwner(db, campaign, {
-    title: "캠페인 작업물이 제출되었습니다",
+    title: "광고 작업물이 제출되었습니다",
     message: `${campaign.title} · ${type === "deploy" ? "배포" : "영상 제작"} · ${displayName(user)}`,
     category: "submission",
   });
@@ -401,6 +410,14 @@ export function submitParticipationWork(
 }
 
 // --- 선발/검수 ---------------------------------------------------------------------
+
+/** 제출되어 검수를 기다리는 상태 */
+const SUBMITTED_STATUSES = ["video_submitted", "video_approved", "deploy_submitted"];
+
+function workDueNote(campaign: AdCampaign, participation: CampaignParticipation): string {
+  const due = workDueMs(campaign, participation);
+  return due === null ? "" : ` · ${formatDate(due)}까지 다시 제출`;
+}
 
 function payParticipationReward(db: Database, campaign: AdCampaign, p: CampaignParticipation, memoPrefix: string): void {
   const isVideo = participationTypeOf(p) === "video_production";
@@ -425,10 +442,11 @@ function payParticipationReward(db: Database, campaign: AdCampaign, p: CampaignP
  * - video_submitted/video_approved → completed(지급) | video_rejected
  * - deploy_submitted → completed(지급) | deploy_rejected
  * - accepted/video_rejected/deploy_rejected → cancelled (reject = 선발 취소)
+ * actor 가 null 이면 검수 기한이 지나 시스템이 자동 승인하는 경우다.
  */
 export function reviewParticipation(
   db: Database,
-  actor: Profile,
+  actor: Profile | null,
   participation: CampaignParticipation,
   decision: "approve" | "reject",
   reason?: string
@@ -436,17 +454,23 @@ export function reviewParticipation(
   if (decision !== "approve" && decision !== "reject") return fail(400, "decision은 approve 또는 reject여야 합니다.");
   const campaign = db.ad_campaigns.find((c) => c.id === participation.campaign_id);
   if (!campaign) return fail(404, "캠페인을 찾을 수 없습니다.");
-  if (!managesCampaign(actor, campaign)) {
+  if (actor && !managesCampaign(actor, campaign)) {
     return fail(403, "본인 캠페인만 승인할 수 있습니다.");
   }
   const type = participationTypeOf(participation);
   const trimmedReason = reason?.trim() || "";
+  const submitted = SUBMITTED_STATUSES.includes(participation.status);
+  if (!actor && (!submitted || decision !== "approve")) return fail(403, "자동으로 처리할 수 없는 작업입니다.");
+  if (submitted && decision === "reject" && trimmedReason.length < 2) {
+    return fail(400, "회원이 무엇을 고쳐야 하는지 수정 요청 사유를 입력해 주세요.");
+  }
 
   if (participation.status === "applied") {
     if (decision === "approve") {
       if (!isCampaignActive(campaign)) return fail(409, "진행 중인 캠페인이 아닙니다.");
-      // 마감 후 선발하면 다음 자동 정산에서 곧바로 종료되므로 막는다
-      if (isPastDeadline(campaign.end_date)) return fail(409, "캠페인 마감일이 지나 선발할 수 없습니다.");
+      // 모집이 끝난 뒤에도 제출 마감 전이면 이미 신청한 회원을 선발할 수 있다
+      const closes = submissionDeadlineMs(campaign);
+      if (closes !== null && closes < Date.now()) return fail(409, "제출 마감일이 지나 선발할 수 없습니다.");
       const cap = participationCapacity(db, campaign, type);
       // 자신(applied)도 active 에 포함되므로, 선발 확정(accepted/진행) 인원 기준으로 다시 계산
       const committed = (db.campaign_participations ?? []).filter(
@@ -458,6 +482,7 @@ export function reviewParticipation(
       ).length;
       if (cap.limit > 0 && committed >= cap.limit) return fail(409, "모집 인원이 이미 모두 선발되었습니다.");
       participation.status = "accepted";
+      ensureWorkTime(campaign, participation, reworkDays(db.settings));
     } else {
       participation.status = "application_rejected";
       participation.rejection_reason = trimmedReason || "선발되지 않았습니다.";
@@ -471,7 +496,8 @@ export function reviewParticipation(
       payParticipationReward(db, campaign, participation, "");
     } else {
       participation.status = "video_rejected";
-      participation.rejection_reason = trimmedReason || "반려 처리되었습니다.";
+      participation.rejection_reason = trimmedReason;
+      ensureWorkTime(campaign, participation, reworkDays(db.settings));
     }
   } else if (participation.status === "deploy_submitted") {
     if (decision === "approve") {
@@ -484,12 +510,13 @@ export function reviewParticipation(
       payParticipationReward(db, campaign, participation, "");
     } else {
       participation.status = "deploy_rejected";
-      participation.rejection_reason = trimmedReason || "배포가 반려되었습니다.";
+      participation.rejection_reason = trimmedReason;
+      ensureWorkTime(campaign, participation, reworkDays(db.settings));
     }
   } else if (["accepted", "video_rejected", "deploy_rejected"].includes(participation.status) && decision === "reject") {
     // 선발 취소: 선발 후 작업하지 않는(또는 반려 뒤 재제출하지 않는) 크리에이터를 내보내 자리를 비운다
     // 배정 영상을 이미 내려받은(배포 작업을 시작했을 수 있는) 크리에이터는 운영자가 일방적으로 내보낼 수 없다 → 관리자 판단
-    if (actor.role !== "admin" && hasDownloadedVideo(db, participation.id)) {
+    if (actor?.role !== "admin" && hasDownloadedVideo(db, participation.id)) {
       return fail(409, "크리에이터가 배정 영상을 이미 내려받아 선발을 취소할 수 없습니다. 작업이 진행되지 않으면 관리자에게 요청해 주세요.");
     }
     participation.status = "cancelled";
@@ -505,21 +532,26 @@ export function reviewParticipation(
   const approved = decision === "approve";
   notifyUser(db, {
     recipientId: participation.creator_id,
-    title: approved ? "캠페인 참여/작업이 승인되었습니다" : "캠페인 참여/작업이 반려되었습니다",
-    message: `${campaign.title} · ${kind} · ${statusLabel(participation.status)}${participation.rejection_reason ? ` · ${participation.rejection_reason}` : ""}`,
+    title: approved ? "캠페인 참여/작업이 승인되었습니다" : submitted ? "캠페인 작업에 수정 요청이 왔습니다" : "캠페인 참여/작업이 반려되었습니다",
+    message: `${campaign.title} · ${kind} · ${statusLabel(participation.status)}${participation.rejection_reason ? ` · ${participation.rejection_reason}` : ""}${submitted && !approved ? workDueNote(campaign, participation) : ""}`,
     link: "/creator/campaigns",
   });
-  if (actor.role === "admin") {
+  if (!actor) {
     notifyCampaignOwner(db, campaign, {
-      title: approved ? "관리자가 캠페인 작업을 승인했습니다" : "관리자가 캠페인 작업을 반려했습니다",
+      title: "검수 기한이 지나 작업이 자동 승인되었습니다",
+      message: `${campaign.title} · ${kind} · 회원에게 수익이 지급되었습니다.`,
+    });
+  } else if (actor.role === "admin") {
+    notifyCampaignOwner(db, campaign, {
+      title: approved ? "관리자가 광고 작업을 승인했습니다" : "관리자가 광고 작업을 반려했습니다",
       message: `${campaign.title} · ${kind} · ${statusLabel(participation.status)}`,
       category: "submission",
     });
   }
-  audit(db, { actorId: actor.id, action: `participation_${decision}_${participation.status}`, targetTable: "campaign_participations", targetId: participation.id });
+  audit(db, { actorId: actor?.id ?? null, action: `participation_${decision}_${participation.status}`, targetTable: "campaign_participations", targetId: participation.id });
 
-  if (participation.status === "completed") maybeAutoCompleteCampaign(db, campaign, actor.id);
-  return { ok: true, status: 200, body: participation, message: approved ? "승인되었습니다." : "반려되었습니다." };
+  if (participation.status === "completed") maybeAutoCompleteCampaign(db, campaign, actor?.id ?? null);
+  return { ok: true, status: 200, body: participation, message: approved ? "승인되었습니다." : submitted ? "수정 요청을 보냈습니다." : participation.status === "cancelled" ? "선발을 취소했습니다." : "반려되었습니다." };
 }
 
 // --- 분쟁 신청 / 처리 ----------------------------------------------------------------
@@ -595,6 +627,9 @@ export function resolveDispute(
 
   if (decision === "restore") {
     participation.status = participation.dispute_previous_status ?? "accepted";
+    // 조정하는 동안 지난 기한 때문에 회원이나 대행사가 불이익을 받지 않게 한다
+    if (SUBMITTED_STATUSES.includes(participation.status)) startReviewClock(participation);
+    else ensureWorkTime(campaign, participation, reworkDays(db.settings));
   } else if (decision === "cancel") {
     const paidReward = db.wallet_transactions.some(
       (t) => t.related_table === "campaign_participations" && t.related_id === participation.id && t.status !== "cancelled"
@@ -623,49 +658,14 @@ export function resolveDispute(
     message: `${campaign.title} · ${label}`,
     link: "/creator/campaigns",
   });
-  notifyCampaignOwner(db, campaign, { title: "캠페인 분쟁 처리가 완료되었습니다", message: `${campaign.title} · ${label}` });
+  notifyCampaignOwner(db, campaign, { title: "광고 분쟁 처리가 완료되었습니다", message: `${campaign.title} · ${label}` });
   audit(db, { actorId: admin.id, action: `resolve_participation_dispute_${decision}`, targetTable: "campaign_participations", targetId: participation.id, after: { memo } });
   if (participation.status === "completed") maybeAutoCompleteCampaign(db, campaign, admin.id);
   return { ok: true, status: 200, body: participation, message: "분쟁 처리가 완료되었습니다." };
 }
 
-// --- 실행사(대행사 상위) 수수료 -------------------------------------------------------
-
-/** 대행사의 상위 실행사 id (프로필 연결 우선, 없으면 추천 관계) */
-export function parentAdvertiserOf(db: Database, agencyId: string): string | null {
-  const agency = db.profiles.find((p) => p.id === agencyId);
-  if (!agency || agency.role !== "advertiser") return null;
-  if (agency.parent_advertiser_id) return agency.parent_advertiser_id;
-  const relation = db.referral_relations.find(
-    (r) => r.referee_id === agencyId && r.referral_type === "advertiser_hierarchy"
-  );
-  return relation?.referrer_id ?? null;
-}
-
-/**
- * 실행사 수수료를 실행사 "포인트 지갑"에 적립(+) 또는 회수(-)한다.
- * (운영자 계정은 출금 기능이 없으므로 광고 집행에 바로 쓸 수 있는 포인트로 지급)
- */
-export function applyAgencyCommission(
-  db: Database,
-  params: { agencyId: string; baseAmount: number; campaignId?: string; paymentId?: string; memo: string; reverse?: boolean }
-): number {
-  const parentId = parentAdvertiserOf(db, params.agencyId);
-  if (!parentId) return 0;
-  const rate = db.settings.advertiser_commission_rate;
-  if (!(rate > 0) || !(params.baseAmount > 0)) return 0;
-  const commission = Math.floor((params.baseAmount * rate) / 100);
-  if (commission <= 0) return 0;
-  addPointTx(db, {
-    advertiserId: parentId,
-    type: "commission",
-    amount: params.reverse ? -commission : commission,
-    campaignId: params.campaignId,
-    paymentId: params.paymentId,
-    memo: params.memo,
-  });
-  return commission;
-}
+// --- 종료된 실행사 수수료 -------------------------------------------------------------
+// 새 수수료는 만들지 않는다. 예전에 적립한 수수료를 취소·환불 때 되돌리는 코드만 남긴다.
 
 /** 구버전 코드가 만든 수익지갑(pending) 실행사 수수료를 잔액과 함께 취소 */
 export function cancelLegacyWalletCommissions(db: Database, campaignId: string): void {
@@ -681,19 +681,6 @@ export function cancelLegacyWalletCommissions(db: Database, campaignId: string):
     t.status = "cancelled";
     t.updated_at = now();
   }
-}
-
-function hasLegacyWalletCommission(db: Database, campaignId: string): boolean {
-  return db.wallet_transactions.some(
-    (t) => t.related_id === campaignId && t.type === "advertiser_commission" && t.status !== "cancelled"
-  );
-}
-
-/** 이 캠페인에 대해 실행사에 적립된(포인트) 수수료 순액 */
-function netPointCommission(db: Database, campaignId: string): number {
-  return db.point_transactions
-    .filter((t) => t.type === "commission" && t.campaign_id === campaignId)
-    .reduce((s, t) => s + t.amount, 0);
 }
 
 /**
@@ -749,18 +736,6 @@ function reverseCampaignCommissions(db: Database, campaign: AdCampaign, ratio: n
     t.memo = `${t.memo ?? ""} (미집행분 환불로 ${cut.toLocaleString()}원 차감)`.trim();
     t.updated_at = now();
   }
-}
-
-/** 관리자 승인(노출) 시점: '대행사 광고 주문 차감액 기준'이면 수수료 적립 */
-export function onCampaignPublished(db: Database, campaign: AdCampaign): void {
-  if (db.settings.advertiser_commission_basis !== "agency_spend") return;
-  if (hasLegacyWalletCommission(db, campaign.id) || netPointCommission(db, campaign.id) !== 0) return;
-  applyAgencyCommission(db, {
-    agencyId: campaign.advertiser_id,
-    baseAmount: campaign.point_spent,
-    campaignId: campaign.id,
-    memo: `소속 대행사 광고 주문 수수료 (${campaign.title})`,
-  });
 }
 
 // --- 캠페인 취소 / 정산 --------------------------------------------------------------
@@ -890,16 +865,16 @@ export function cancelCampaign(db: Database, actor: Profile, campaignId: string)
       type: "refund",
       amount: campaign.point_spent,
       campaignId: campaign.id,
-      memo: `캠페인 취소 환불: ${campaign.title}`,
+      memo: `광고 취소 환불: ${campaign.title}`,
     });
   }
   // 실행사 수수료 전액 회수 (포인트 적립분은 받은 계정에서, 구버전 수익지갑 적립분은 취소)
   reverseCampaignCommissions(db, campaign, 1, `캠페인 취소로 수수료 회수 (${campaign.title})`);
 
   if (actor.role === "admin") {
-    notifyCampaignOwner(db, campaign, { title: "관리자가 캠페인을 취소했습니다", message: `${campaign.title}${campaign.point_spent > 0 ? " · 포인트 전액 환불" : ""}`, category: "campaign_status" });
+    notifyCampaignOwner(db, campaign, { title: "관리자가 광고를 취소했습니다", message: `${campaign.title}${campaign.point_spent > 0 ? " · 포인트 전액 환불" : ""}`, category: "campaign_status" });
   } else if (wasPublished) {
-    notifyAdmins(db, { title: "대행사가 캠페인을 취소했습니다", message: campaign.title, link: "/admin/campaigns" });
+    notifyAdmins(db, { title: "대행사가 광고를 취소했습니다", message: campaign.title, link: "/admin/campaigns" });
   }
   audit(db, { actorId: actor.id, action: "cancel_and_refund_campaign", targetTable: "ad_campaigns", targetId: campaign.id });
   return { ok: true, status: 200, body: campaign, message: campaign.point_spent > 0 ? "캠페인이 취소되고 포인트가 환불되었습니다." : "캠페인이 취소되었습니다." };
@@ -937,28 +912,17 @@ export function settleCampaign(
       type: "refund",
       amount: refund,
       campaignId: campaign.id,
-      memo: `캠페인 정산 미집행분 환불: ${campaign.title}`,
+      memo: `광고 정산 미집행분 환불: ${campaign.title}`,
     });
   }
 
-  // 실행사 수수료: 기준별 처리
-  // - 이미 적립된 수수료(주문 차감액 기준·구버전)가 있으면 기준이 바뀌었어도 환불분 비율만큼 회수한다
-  const basis = db.settings.advertiser_commission_basis;
-  const alreadyCommissioned = hasLegacyWalletCommission(db, campaign.id) || netPointCommission(db, campaign.id) !== 0;
-  if (basis === "campaign_completed" && !alreadyCommissioned) {
-    applyAgencyCommission(db, {
-      agencyId: campaign.advertiser_id,
-      baseAmount: consumed,
-      campaignId: campaign.id,
-      memo: `소속 대행사 캠페인 완료 수수료 (${campaign.title})`,
-    });
-  } else if (alreadyCommissioned && refund > 0 && campaign.point_spent > 0) {
-    // 주문 차감액 기준으로 이미 적립된 수수료(포인트·구버전 수익지갑) 중 환불분 비율만큼 회수
+  // 예전에 적립한 실행사 수수료(포인트·수익지갑)가 있으면 환불분 비율만큼 회수한다
+  if (refund > 0 && campaign.point_spent > 0) {
     reverseCampaignCommissions(db, campaign, refund / campaign.point_spent, `캠페인 미집행분 환불에 따른 수수료 회수 (${campaign.title})`);
   }
 
   notifyCampaignOwner(db, campaign, {
-    title: "캠페인이 완료되었습니다",
+    title: "광고가 완료되었습니다",
     message: `${campaign.title}${opts.reason ? ` · ${opts.reason}` : ""}${campaign.point_spent > 0 ? ` · 집행 ${consumed.toLocaleString()}P` : ""}${refund > 0 ? ` · 미집행분 ${refund.toLocaleString()}P 환불` : ""}`,
     category: "campaign_status",
   });
@@ -984,12 +948,22 @@ export function maybeAutoCompleteCampaign(db: Database, campaign: AdCampaign, ac
 }
 
 /**
- * 마감일이 지난 진행 중 캠페인을 자동 정산한다 (완료분만 소진, 미집행분 환불, 남은 참여 종료, 알림).
+ * 모집이 끝난 진행 중 캠페인을 자동 정산한다 (완료분만 소진, 미집행분 환불, 남은 참여 종료, 알림).
+ * - 제출 기한이 남은 회원이 있으면 기한이 지나거나 작업이 모두 끝날 때까지 기다린다.
  * - 검토 대기(제출됨·분쟁) 건이 있는 캠페인은 건너뛰고, 관리자에게 "마감 후 검토 대기" 알림을 1회 보낸다.
  * - 서버 시작 시와 주기적으로(instrumentation) 호출된다. 반드시 tx() 안에서 호출할 것.
  * @returns 정산된 캠페인 수
  */
-/** 마감일이 지났는데 아직 진행 상태인 캠페인 id 목록 */
+/** 모집이 끝난 뒤에도 아직 제출 기한이 남은 참여(신청 대기 포함)가 있는가 */
+export function hasOpenWork(db: Database, campaign: AdCampaign, at: number = Date.now()): boolean {
+  return (db.campaign_participations ?? []).some((p) => {
+    if (p.campaign_id !== campaign.id || !OPEN_PARTICIPATION_STATUSES.includes(p.status)) return false;
+    const due = p.status === "applied" ? submissionDeadlineMs(campaign) : workDueMs(campaign, p);
+    return due === null || due >= at;
+  });
+}
+
+/** 모집 종료일이 지났는데 아직 진행 상태인 캠페인 id 목록 */
 export function expiredActiveCampaignIds(db: Database, at: number = Date.now()): string[] {
   return db.ad_campaigns.filter((c) => isCampaignActive(c) && isPastDeadline(c.end_date, at)).map((c) => c.id);
 }
@@ -1004,20 +978,139 @@ export function sweepExpiredCampaigns(db: Database, at: number = Date.now(), onl
       if (!campaign.expired_review_notified_at) {
         campaign.expired_review_notified_at = now();
         notifyAdmins(db, {
-          title: "마감된 캠페인에 검토 대기 건이 있습니다",
+          title: "마감된 광고에 검토 대기 건이 있습니다",
           message: `${campaign.title} · 검토 대기 ${prog.pendingReview}건을 처리하면 자동으로 종료됩니다.`,
           link: "/admin/campaigns",
         });
         notifyCampaignOwner(db, campaign, {
-          title: "마감된 캠페인의 제출물을 검토해 주세요",
+          title: "마감된 광고의 제출물을 검토해 주세요",
           message: `${campaign.title} · 검토 대기 ${prog.pendingReview}건. 검토가 끝나면 자동으로 종료됩니다.`,
           category: "submission",
         });
       }
       continue;
     }
-    const result = settleCampaign(db, null, campaign.id, { auto: true, reason: "마감일 경과로 자동 정산" });
+    if (hasOpenWork(db, campaign, at)) continue;
+    const result = settleCampaign(db, null, campaign.id, { auto: true, reason: "마감 후 자동 정산" });
     if (result.ok) settled += 1;
   }
   return settled;
+}
+
+// --- 검수 기한 ----------------------------------------------------------------------
+
+/** 검수를 기다리는 작업이 있는 진행 중 캠페인 id 목록 */
+export function reviewPendingCampaignIds(db: Database): string[] {
+  const waiting = new Set((db.campaign_participations ?? []).filter((p) => SUBMITTED_STATUSES.includes(p.status)).map((p) => p.campaign_id));
+  return db.ad_campaigns.filter((c) => waiting.has(c.id) && isCampaignActive(c)).map((c) => c.id);
+}
+
+/**
+ * 검수 기한을 지키게 한다. 회원 수익이 끝없이 묶이지 않도록 하기 위한 절차다.
+ * - 기한이 다가오면 대행사(운영팀 광고는 관리자)에게 한 번 알린다.
+ * - 대행사 광고는 알린 뒤에도 기한이 지나면 자동 승인하고 수익을 지급한다.
+ * - 운영팀 광고이거나 자동 승인할 수 없으면 관리자에게 한 번 넘긴다.
+ * 반드시 tx() 안에서 호출할 것.
+ * @returns 자동 승인된 작업 수
+ */
+export function sweepOverdueReviews(db: Database, campaignId: string, at: number = Date.now()): number {
+  const campaign = db.ad_campaigns.find((c) => c.id === campaignId);
+  if (!campaign) return 0;
+  const days = reviewDays(db.settings);
+  let approved = 0;
+  for (const p of db.campaign_participations ?? []) {
+    if (p.campaign_id !== campaign.id || !SUBMITTED_STATUSES.includes(p.status) || !isCampaignActive(campaign)) continue;
+    if (!p.review_reminded_at) {
+      if (at < reviewRemindMs(p, days)) continue;
+      p.review_reminded_at = new Date(at).toISOString();
+      const agency = activeAgencyOwner(db, campaign);
+      const until = formatDate(autoApproveMs(p, days)!);
+      notifyCampaignOwner(db, campaign, {
+        title: "검수를 기다리는 작업이 있습니다",
+        message: `${campaign.title} · ${agency ? `${until}까지 검수하지 않으면 자동으로 승인되고 회원에게 수익이 지급됩니다.` : `${until}까지 검수해 주세요.`}`,
+      });
+      continue;
+    }
+    const due = autoApproveMs(p, days);
+    if (due === null || at < due || p.review_escalated_at) continue;
+    if (activeAgencyOwner(db, campaign) && reviewParticipation(db, null, p, "approve").ok) {
+      approved += 1;
+      continue;
+    }
+    p.review_escalated_at = new Date(at).toISOString();
+    notifyAdmins(db, {
+      title: "검수 기한이 지난 작업이 있습니다",
+      message: `${campaign.title} · 회원 수익이 묶여 있습니다. 직접 검수해 주세요.`,
+      link: campaignReviewLink(campaign.id),
+    });
+  }
+  return approved;
+}
+
+// --- 등록 승인 ----------------------------------------------------------------------
+
+export function campaignReviewLink(id: string): string {
+  return `/admin/campaigns?tab=review#job-${id}`;
+}
+
+/** 대행사가 등록한 광고를 관리자가 승인(모집 시작)하거나 반려(전액 환불)한다 */
+export function decideCampaign(
+  db: Database,
+  admin: Profile,
+  campaignId: string,
+  decision: "publish" | "reject",
+  memo: string
+): WorkflowResult<AdCampaign> {
+  const campaign = db.ad_campaigns.find((c) => c.id === campaignId);
+  if (!campaign) return fail(404, "광고를 찾을 수 없습니다.");
+  if (campaign.status !== "admin_review") return fail(409, "이미 처리된 광고입니다.");
+  const text = memo.trim();
+  const link = campaignLinkFor(db, campaign.advertiser_id, campaign.id);
+  if (decision === "publish") {
+    if (isPastDeadline(campaign.end_date)) {
+      return fail(409, "모집 종료일이 지나 승인할 수 없습니다. 내용 수정에서 날짜를 바꾸거나 사유를 적어 반려해 주세요.");
+    }
+    campaign.status = "recruiting";
+    campaign.approved_at = now();
+    campaign.published_at = now();
+    campaign.admin_memo = text || null;
+    notifyUser(db, {
+      recipientId: campaign.advertiser_id,
+      title: "광고가 승인되어 모집을 시작했습니다",
+      message: `${campaign.title}${text ? ` · 관리자 메모: ${text}` : ""}`,
+      link,
+      category: "campaign_status",
+    });
+  } else {
+    if (text.length < 2) return fail(400, "대행사가 고칠 수 있도록 반려 사유를 입력해 주세요.");
+    campaign.status = "rejected";
+    campaign.admin_memo = text;
+    // 포인트 환불 (중복 환불 방지). 결제한 포인트가 없으면 0P 환불 기록을 남기지 않는다
+    if (campaign.point_spent > 0) {
+      addPointTxOnce(db, {
+        advertiserId: campaign.advertiser_id,
+        type: "refund",
+        amount: campaign.point_spent,
+        campaignId: campaign.id,
+        memo: `광고 반려 환불: ${campaign.title}`,
+      });
+    }
+    // 구버전 코드가 등록 시점에 만든 실행사 수수료(수익지갑)를 잔액과 함께 취소
+    cancelLegacyWalletCommissions(db, campaign.id);
+    notifyUser(db, {
+      recipientId: campaign.advertiser_id,
+      title: campaign.point_spent > 0 ? "광고가 반려되었습니다 (포인트 환불)" : "광고가 반려되었습니다",
+      message: `${campaign.title} · 사유: ${text}${campaign.point_spent > 0 ? ` · ${campaign.point_spent.toLocaleString()}P 환불` : ""}`,
+      link,
+      category: "campaign_status",
+    });
+  }
+  campaign.updated_at = now();
+  audit(db, { actorId: admin.id, action: `campaign_${decision}`, targetTable: "ad_campaigns", targetId: campaign.id });
+  return {
+    ok: true,
+    status: 200,
+    body: campaign,
+    message: decision === "publish" ? "광고를 승인했습니다. 회원 모집이 시작됩니다." : campaign.point_spent > 0 ? "광고를 반려하고 포인트를 환불했습니다." : "광고를 반려했습니다.",
+  };
 }

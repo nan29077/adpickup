@@ -1,6 +1,6 @@
 // 서버 시작 시 띄우는 백그라운드 작업 (Node 런타임 전용 — src/instrumentation.ts 에서만 불러온다)
 // - AI 숏츠 작업 엔진 (AI_ENGINE=off 로 끌 수 있음 — 별도 서버에서만 처리하고 싶을 때)
-// - 마감일이 지난 캠페인 자동 정산 (시작 10초 후 + 30분마다, CAMPAIGN_SWEEP=off 로 끌 수 있음)
+// - 검수 기한 알림과 자동 승인, 마감된 캠페인 자동 정산 (시작 10초 후 + 30분마다, CAMPAIGN_SWEEP=off 로 끌 수 있음)
 // - AI 합성 임시 폴더 정리 (시작 시 1회)
 // - DB 하루 1회 백업(sellerclip-data 내 backups, 14일 보관) · 연결되지 않은 업로드 파일 정리 · 카페24 토큰 유지 (시작 1분 후 + 6시간마다, MAINTENANCE=off 로 끌 수 있음)
 import { startAiEngine } from "./ai/engine";
@@ -8,7 +8,7 @@ import { keepCafe24TokenAlive } from "./cafe24-sync";
 import { cleanupStaleAiTemp } from "./ai/compose";
 import { backupDbSnapshot, getDb, tx } from "./db";
 import { cleanupOrphanUploads } from "./maintenance";
-import { expiredActiveCampaignIds, sweepExpiredCampaigns } from "./campaign-workflow";
+import { expiredActiveCampaignIds, reviewPendingCampaignIds, sweepExpiredCampaigns, sweepOverdueReviews } from "./campaign-workflow";
 
 const SWEEP_INTERVAL_MS = 30 * 60 * 1000;
 
@@ -54,7 +54,24 @@ export async function startBackground(): Promise<void> {
 
   if (process.env.CAMPAIGN_SWEEP === "off") return;
   // 캠페인 1건씩 별도 트랜잭션으로 처리: 한 건이 실패해도 나머지 정산은 저장된다
+  const runReviewSweep = () => {
+    let approved = 0;
+    for (const id of reviewPendingCampaignIds(getDb())) {
+      try {
+        approved += tx((db) => sweepOverdueReviews(db, id));
+      } catch (err) {
+        console.error(`[review-sweep] 캠페인 ${id} 검수 기한 처리 실패`, err);
+      }
+    }
+    if (approved > 0) console.log(`[review-sweep] 검수 기한이 지난 작업 ${approved}건 자동 승인`);
+  };
   const runSweep = () => {
+    // 검수 기한 처리를 먼저 해야 승인된 작업까지 같은 회차에 정산된다
+    try {
+      runReviewSweep();
+    } catch (err) {
+      console.error("[review-sweep] 목록 조회 실패", err);
+    }
     let ids: string[] = [];
     try {
       ids = expiredActiveCampaignIds(getDb());

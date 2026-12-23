@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { tx } from "../db";
-import { requireUser } from "../auth";
+import { requireRole, requireUser } from "../auth";
+import { readAgencyBusiness } from "../business";
 import { hashPassword, verifyPassword } from "../crypto";
 import { clearSession, setSession } from "../session";
 import { audit } from "../services";
@@ -40,6 +41,25 @@ export async function updateNicknameAction(
     ok: true,
     message: nickname ? "닉네임이 저장되었습니다." : "닉네임이 해제되어 실제 이름으로 표시됩니다.",
   };
+}
+
+// --- 대행사 사업자 정보 --------------------------------------------------
+export async function updateAgencyBusinessAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireRole("advertiser");
+  const parsed = readAgencyBusiness(fd);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] = issue.message;
+    return { ok: false, message: "입력값을 확인하세요.", fieldErrors };
+  }
+  tx((db) => {
+    const p = db.profiles.find((x) => x.id === user.id);
+    if (!p) return;
+    Object.assign(p, parsed.data, { updated_at: now() });
+    audit(db, { actorId: user.id, action: "update_agency_business", targetTable: "profiles", targetId: user.id });
+  });
+  revalidatePath("/agency", "layout");
+  return { ok: true, message: "사업자 정보를 저장했습니다." };
 }
 
 export async function updateCreatorEligibilityAction(

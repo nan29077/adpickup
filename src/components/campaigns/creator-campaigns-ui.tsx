@@ -6,18 +6,15 @@ import { Button, EmptyState, LinkButton } from "@/components/ui";
 import { ModalShell } from "@/components/modal-shell";
 import { blocksReapply } from "@/lib/participation-rules";
 import { useState, useTransition } from "react";
-import type { AdCampaign, CampaignParticipation, CampaignComment, CampaignDirectMessage, CampaignSubmission, SubmissionComment } from "@/lib/schema";
+import type { AdCampaign, CampaignParticipation, CampaignDirectMessage, CampaignSubmission } from "@/lib/schema";
 import { formatKRW } from "@/lib/money";
 import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
 import { PLATFORM_LABELS } from "@/lib/schema";
 import { DirectMessageThread } from "@/components/campaigns/direct-message-thread";
-import { addCommentAction } from "@/lib/actions/submission-actions";
 import {
   IconMessageSquare as MessageSquare,
   IconX as X,
   IconCheck as Check,
-  IconClipboardList as ClipboardList,
-  IconTarget as Target,
   IconPartyPopper as PartyPopper,
   IconCheckCircle as CheckCircle2,
   IconXCircle as XCircle,
@@ -36,17 +33,16 @@ interface Props {
   initialWork?: string;
   campaigns: CreatorCampaign[];
   myParticipations: CampaignParticipation[];
-  initialComments: Record<string, CampaignComment[]>;
   initialDirectMessages: Record<string, CampaignDirectMessage[]>;
   userId: string;
   userName: string;
   mySubmissions?: CampaignSubmission[];
-  initialSubmissionComments?: Record<string, SubmissionComment[]>;
-  profileMap?: Record<string, string>;
   /** 캠페인별 건당 예상 수익 (정책설정의 크리에이터 지급액 기준) */
   expectedRewards?: Record<string, { deploy: number; video: number }>;
   /** 캠페인별 배포 영상 풀 정보 (순차 게이트 + 분배/소진) */
-  distributionInfo?: Record<string, { pool: boolean; unlocked: boolean; remaining: number; total: number; deployFull?: boolean; videoFull?: boolean; capacity?: Record<ParticipationType, { limit: number; active: number }>; expired?: boolean; opensOn?: string | null }>;
+  distributionInfo?: Record<string, { pool: boolean; unlocked: boolean; remaining: number; total: number; deployFull?: boolean; videoFull?: boolean; capacity?: Record<ParticipationType, { limit: number; active: number }>; expired?: boolean; opensOn?: string | null; submitBy?: string | null }>;
+  /** 내 참여별 제출 기한 (늦게 선발됐거나 수정 요청을 받으면 캠페인 마감일보다 늦을 수 있다) */
+  workDue?: Record<string, { date: string; over: boolean }>;
   /** 내 배포 참여에 분배된 영상 (participation_id -> 영상) */
   myAssignedVideos?: Record<string, { id: string; url: string | null; file_data: string | null; file_name: string | null; status: string }>;
   favoriteCampaignIds?: string[];
@@ -90,10 +86,10 @@ function statusLabel(status: CampaignParticipation["status"]): string {
     accepted: "선발 완료",
     video_submitted: "영상 제출됨 (검토 중)",
     video_approved: "영상 승인됨",
-    video_rejected: "영상 반려",
+    video_rejected: "영상 수정 요청",
     deploy_submitted: "배포 승인 요청 중",
     deploy_approved: "배포 승인됨",
-    deploy_rejected: "배포 반려",
+    deploy_rejected: "게시물 수정 요청",
     revision_requested: "수정 요청",
     disputed: "분쟁 처리 중",
     cancelled: "참여 취소",
@@ -111,7 +107,7 @@ function statusGuidance(status: CampaignParticipation["status"]): string {
     case "video_approved":
     case "deploy_approved": return "승인 완료! 수익이 지급됩니다";
     case "video_rejected":
-    case "deploy_rejected": return "반려됨 — 재제출 가능합니다";
+    case "deploy_rejected": return "수정할 내용을 확인하고 기한 안에 다시 제출해 주세요";
     case "revision_requested": return "수정 요청 내용을 확인하고 다시 제출해주세요";
     case "disputed": return "관리자가 분쟁 내용을 검토 중입니다";
     case "cancelled": return "취소된 참여입니다";
@@ -152,7 +148,7 @@ function SubmissionStatusBadge({ status }: { status: CampaignSubmission["status"
   if (status === "rejected") {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">
-        <XCircle size={11} strokeWidth={2} /> 반려됨
+        <XCircle size={11} strokeWidth={2} /> 수정 요청
       </span>
     );
   }
@@ -160,60 +156,6 @@ function SubmissionStatusBadge({ status }: { status: CampaignSubmission["status"
     <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-semibold text-violet-700">
       <Clock size={11} strokeWidth={2} /> 검토 중
     </span>
-  );
-}
-
-// ─── 제출물 댓글 폼 ────────────────────────────────────────────────────────
-
-function SubmissionCommentForm({
-  submissionId,
-  onAddComment,
-}: {
-  submissionId: string;
-  onAddComment: (submissionId: string, comment: SubmissionComment) => void;
-}) {
-  const [text, setText] = useState("");
-  const [isPending, startTransition] = useTransition();
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!text.trim()) return;
-    const fd = new FormData();
-    fd.append("submission_id", submissionId);
-    fd.append("content", text);
-    startTransition(async () => {
-      const result = await addCommentAction(undefined as never, fd);
-      if (result.ok) {
-        onAddComment(submissionId, {
-          id: `local_${Date.now()}`,
-          submission_id: submissionId,
-          author_id: "__me__",
-          content: text,
-          created_at: new Date().toISOString(),
-        } as SubmissionComment);
-        setText("");
-      }
-    });
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="flex gap-2 mt-2">
-      <input
-        type="text"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="운영자에게 답글 달기..."
-        className="flex-1 rounded-xl border border-violet-200 bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-violet-400"
-        disabled={isPending}
-      />
-      <button
-        type="submit"
-        disabled={isPending || !text.trim()}
-        className="flex items-center gap-1 rounded-xl bg-brand-purple px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-600 disabled:opacity-50"
-      >
-        <Send size={11} /> 전송
-      </button>
-    </form>
   );
 }
 
@@ -288,17 +230,15 @@ function Stepper({ currentStep, rejected }: { currentStep: number; rejected?: bo
 export function CreatorCampaignsUI({
   campaigns,
   myParticipations,
-  initialComments,
   initialDirectMessages,
   userId,
   userName,
   mySubmissions = [],
-  initialSubmissionComments = {},
-  profileMap = {},
   initialWork,
   initialTab,
   expectedRewards = {},
   distributionInfo = {},
+  workDue = {},
   myAssignedVideos = {},
   favoriteCampaignIds = [],
   canJoin = true,
@@ -313,7 +253,6 @@ export function CreatorCampaignsUI({
   const [selectedEntry, setSelectedEntry] = useState<{ campaignId: string; participationType: ParticipationType } | null>(null);
   const [participations, setParticipations] = useState(myParticipations);
   const [directMessages, setDirectMessages] = useState(initialDirectMessages);
-  const [submissionComments, setSubmissionComments] = useState(initialSubmissionComments);
   const [videoUrl, setVideoUrl] = useState("");
   const [videoNote, setVideoNote] = useState("");
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -430,13 +369,6 @@ export function CreatorCampaignsUI({
             (p.participation_type == null && selectedEntry.participationType === "deploy"))
       )
     : undefined;
-
-  function handleAddSubmissionComment(submissionId: string, comment: SubmissionComment) {
-    setSubmissionComments((prev) => ({
-      ...prev,
-      [submissionId]: [...(prev[submissionId] ?? []), comment],
-    }));
-  }
 
   // ─── 액션 ──────────────────────────────────────────────────────────────
 
@@ -560,6 +492,8 @@ export function CreatorCampaignsUI({
           <span>{CAMPAIGN_TYPE_LABELS[c.campaign_type]}</span>
           <span>{c.platforms.map((p) => PLATFORM_LABELS[p]).join(", ")}</span>
           <span>{video ? `영상 제작 ${c.video_production_count}건` : `배포 ${c.distribution_count}건`}</span>
+          {c.end_date && <span>모집 ~{formatDate(c.end_date)}</span>}
+          {distributionInfo[c.id]?.submitBy && <span>제출 ~{distributionInfo[c.id].submitBy}</span>}
         </div>
         {limit > 0 && (
           <div className="creator-capacity">
@@ -602,7 +536,7 @@ export function CreatorCampaignsUI({
               {participationTypeBadge(ptype)}
               {isRejected && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">
-                  <XCircle size={11} strokeWidth={2} /> 반려됨
+                  <XCircle size={11} strokeWidth={2} /> 수정 요청
                 </span>
               )}
               {unreadDMs > 0 && (
@@ -628,6 +562,11 @@ export function CreatorCampaignsUI({
           건당 예상 수익 <strong className="text-base text-brand-purple">{formatKRW(rewardFor(c.id, ptype))}</strong>
         </div>
         <Stepper currentStep={step} rejected={isRejected} />
+        {workDue[pId] && ["accepted", "video_rejected", "deploy_rejected"].includes(participation.status) && (
+          <p className={`mt-2 text-sm font-semibold ${workDue[pId].over ? "text-red-700" : "text-amber-800"}`}>
+            {workDue[pId].over ? `제출 기한 지남 (${workDue[pId].date})` : `제출 기한 ${workDue[pId].date}`}
+          </p>
+        )}
         {statusGuidance(participation.status) && (
           <div className={[
             "mt-2 rounded-lg px-3 py-1.5 text-xs font-medium",
@@ -656,9 +595,10 @@ export function CreatorCampaignsUI({
       participation.status === "video_rejected" || participation.status === "deploy_rejected"
     );
     const myDMs = participation ? (directMessages[participation.id] ?? []) : [];
+    const due = participation ? workDue[participation.id] : undefined;
+    const workOpen = participation && ["accepted", "video_rejected", "deploy_rejected"].includes(participation.status);
 
     const mySubmission = mySubmissions.find((s) => s.campaign_id === c.id);
-    const submissionCmts = mySubmission ? (submissionComments[mySubmission.id] ?? []) : [];
 
     let kpiGoals: string[] = [];
     try { if (c.kpi_goals) kpiGoals = JSON.parse(c.kpi_goals); } catch { /* ignore */ }
@@ -733,7 +673,7 @@ export function CreatorCampaignsUI({
             {/* 운영자 등록 캠페인 상세 — 영상 제작·배포에 필요한 모든 정보 */}
             <div className="rounded-xl border border-gray-200">
               <div className="border-b border-gray-100 px-4 py-2.5 text-sm font-bold text-gray-800">
-                운영자 캠페인 상세 정보
+                캠페인 상세 정보
               </div>
               <div className="space-y-4 px-4 py-3 text-sm">
                 <div className="space-y-1.5">
@@ -751,6 +691,7 @@ export function CreatorCampaignsUI({
                   <DetailRow label="영상제작 건수" value={(c.video_production_count ?? 0) > 0 ? `${c.video_production_count}건` : undefined} />
                   <DetailRow label="모집 시작일" value={c.start_date ? formatDate(c.start_date) : undefined} />
                   <DetailRow label="모집 종료일" value={c.end_date ? formatDate(c.end_date) : undefined} />
+                  <DetailRow label="제출 마감일" value={distributionInfo[c.id]?.submitBy ?? undefined} />
                   <DetailRow label="타겟 키워드" value={c.target_keywords} />
                   <DetailRow
                     label="참고 링크"
@@ -850,6 +791,11 @@ export function CreatorCampaignsUI({
                   {statusLabel(participation.status)}
                 </div>
                 <Stepper currentStep={step} rejected={!!isRejected} />
+                {due && workOpen && (
+                  <div role={due.over ? "alert" : undefined} className={["mt-2 rounded-lg px-3 py-2 text-sm font-semibold", due.over ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"].join(" ")}>
+                    {due.over ? `제출 기한(${due.date})이 지나 더 이상 제출할 수 없습니다.` : `${due.date} 밤 12시까지 제출해 주세요.`}
+                  </div>
+                )}
                 {statusGuidance(participation.status) && (
                   <div className={[
                     "mt-2 rounded-lg px-3 py-1.5 text-xs font-medium",
@@ -860,7 +806,7 @@ export function CreatorCampaignsUI({
                 )}
                 {participation.rejection_reason && (
                   <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3">
-                    <div className="text-xs font-semibold text-red-700 mb-1">반려 사유</div>
+                    <div className="text-xs font-semibold text-red-700 mb-1">{isRejected ? "수정 요청 사유" : "사유"}</div>
                     <p className="text-sm text-red-700">{participation.rejection_reason}</p>
                   </div>
                 )}
@@ -874,7 +820,7 @@ export function CreatorCampaignsUI({
               </div>
             )}
 
-            {participation && ptype === "video_production" && (participation.status === "accepted" || participation.status === "video_rejected") && (
+            {participation && ptype === "video_production" && !due?.over && (participation.status === "accepted" || participation.status === "video_rejected") && (
               <div className="rounded-xl border border-violet-200 bg-violet-50 p-4 space-y-3">
                 <div className="text-sm font-semibold text-violet-800">영상 제출하기</div>
                 <input
@@ -943,7 +889,6 @@ export function CreatorCampaignsUI({
                     </span>
                   )}
                 </div>
-                {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
                 <video src={safeHref(videoSrc)} controls className="w-full max-h-72 rounded-lg bg-black" />
                 <div className="flex flex-wrap gap-2">
                   <a
@@ -976,7 +921,7 @@ export function CreatorCampaignsUI({
               );
             })()}
 
-            {participation && (
+            {participation && !due?.over && (
               participation.status === "video_approved" ||
               participation.status === "deploy_rejected" ||
               (ptype === "deploy" && participation.status === "accepted")
@@ -995,7 +940,7 @@ export function CreatorCampaignsUI({
                 </div>
                 {participation.status === "deploy_rejected" && participation.rejection_reason && (
                   <div className="rounded-lg bg-white border border-red-200 px-3 py-2 text-xs text-red-700">
-                    <span className="font-semibold">반려 사유:</span> {participation.rejection_reason}
+                    <span className="font-semibold">수정 요청 사유:</span> {participation.rejection_reason}
                   </div>
                 )}
                 <input
@@ -1051,7 +996,7 @@ export function CreatorCampaignsUI({
               </div>
             )}
 
-            {canJoin && !participation && ["recruiting", "published", "in_progress", "active"].includes(c.status) && (distributionInfo[c.id]?.opensOn ? (
+            {canJoin && !participation && !distributionInfo[c.id]?.expired && ["recruiting", "published", "in_progress", "active"].includes(c.status) && (distributionInfo[c.id]?.opensOn ? (
               <p className="rounded-xl bg-violet-50 py-3 text-center text-sm font-semibold text-violet-800">{distributionInfo[c.id].opensOn}부터 신청할 수 있습니다.</p>
             ) : (
               <button
@@ -1120,7 +1065,7 @@ export function CreatorCampaignsUI({
         ))}
       </div>
 
-      {tab !== "my" && <div className="creator-filters" role="group" aria-label="일거리 선택">
+      {tab !== "my" && <div className="creator-filters" role="group" aria-label="캠페인 선택">
         {workOptions.map(name => <button key={name} type="button" aria-pressed={work === name} onClick={() => setWork(name)}>{name}</button>)}
       </div>}
       {/* 모달 */}
@@ -1131,7 +1076,7 @@ export function CreatorCampaignsUI({
         visibleEntries.length === 0 ? (
           <EmptyState
             title={tab === "favorites" ? "찜한 캠페인이 없어요" : "참여 가능한 캠페인이 없어요"}
-            description={work !== "전체" ? "다른 일거리도 살펴보세요." : tab === "favorites" ? "모집 중인 캠페인의 하트를 누르면 여기에 표시돼요." : "새 캠페인이 열리면 알림으로 알려드려요."}
+            description={work !== "전체" ? "다른 캠페인도 살펴보세요." : tab === "favorites" ? "모집 중인 캠페인의 하트를 누르면 여기에 표시돼요." : "새 캠페인이 열리면 알림으로 알려드려요."}
             action={work !== "전체"
               ? <Button onClick={() => setWork("전체")}>전체 보기</Button>
               : tab === "favorites" ? <Button onClick={() => setTab("available")}>캠페인 둘러보기</Button>

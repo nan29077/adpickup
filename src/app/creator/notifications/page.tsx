@@ -13,7 +13,7 @@ export default async function CreatorNotificationsPage() {
     .filter((item) => item.recipient_id === user.id)
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
   return <div className="space-y-5">
-    <PageHeader title="알림" description="캠페인 승인, 반려, 작업 요청과 메시지를 확인합니다." />
+    <PageHeader title="알림" description="캠페인 선발, 승인, 수정 요청과 메시지를 확인합니다." />
     {notifications.some((item) => !item.read_at) && <form action={markAllNotificationsReadAction}><Button variant="outline">모두 읽음</Button></form>}
     {notifications.length === 0 ? <EmptyState title="알림이 없습니다" /> : <div className="space-y-3">{notifications.map((item) =>
       <Card key={item.id} className={!item.read_at ? "border-brand-purple" : ""}>

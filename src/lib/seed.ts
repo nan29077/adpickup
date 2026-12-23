@@ -5,7 +5,6 @@ import type {
   CampaignComment,
   CampaignDelivery,
   CampaignParticipation,
-  CampaignSubmission,
   Category,
   CustomVideoRequest,
   Database,
@@ -18,7 +17,6 @@ import type {
   ProductOrder,
   Profile,
   SocialAccount,
-  SubmissionComment,
   Wallet,
   WalletTransaction,
 } from "./schema";
@@ -294,6 +292,12 @@ export function seedDemoOrders(products: Product[], creatorId: string, creatorNa
   });
 }
 
+/** 카테고리 메뉴에 Facebook이 없던 예전 DB에 채워 넣을 기본 항목. 여러 번 읽어도 같도록 id를 고정한다 */
+export function facebookCategories(): Category[] {
+  return ["브랜드 스토리", "제품 홍보 / 리뷰", "이벤트 / 프로모션", "교육 / 정보", "엔터테인먼트", "라이프스타일", "뉴스 / 트렌드", "비즈니스"]
+    .map((name, i) => ({ id: `category-facebook-${i}`, platform: "facebook", name, slug: `facebook-${i}`, parent_id: null, sort_order: i, is_active: true }));
+}
+
 function seedCategories(): Category[] {
   const data: Record<Platform, string[]> = {
     youtube: ["유머", "뷰티", "맛집", "여행", "제품리뷰", "생활꿀팁", "반려동물", "교육", "게임", "패션"],
@@ -314,7 +318,7 @@ function seedCategories(): Category[] {
       });
     });
   });
-  return cats;
+  return [...cats, ...facebookCategories()];
 }
 
 // ── 날짜 헬퍼 ──────────────────────────────────────────────────────────────

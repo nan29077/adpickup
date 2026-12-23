@@ -5,7 +5,7 @@ import { canPay } from "@/lib/payment/access";
 import { getDb } from "@/lib/db";
 import { LinkButton } from "@/components/ui";
 import { AccountPage } from "@/components/marketing/account-page";
-import { activeDeposit, approvedSelection, canCancelPendingPayment, isGiftKind, isGiftMode, isPaymentMethod, paymentMethodLabel } from "@/lib/payment/methods";
+import { activeDeposit, approvedSelection, canCancelPendingPayment, isGiftKind, isGiftMode, isPaymentMethod, paymentMethodLabel, paymentStartPath } from "@/lib/payment/methods";
 import { AuthEntry } from "@/components/marketing/auth-entry";
 import { confirmPaymentAction } from "@/lib/actions/payment-actions";
 import { SubmitButton } from "@/components/form";
@@ -66,7 +66,7 @@ export default async function CheckoutPage({
     const initialChoice = isPaymentMethod(method) && method === "gift_certificate" && isGiftMode(gift_mode) && isGiftKind(gift_kind)
       ? { method, giftMode: gift_mode, giftKind: gift_kind } as const : undefined;
     return (
-      <AuthEntry mode="payment">
+      <AuthEntry mode={payment.payment_type === "point_charge" ? "points" : "payment"}>
         <AccountPage title={`${orderName} 결제`}>
           {payment.payment_type === "credit_charge" && (
             <div className="mt-4 text-sm text-[var(--muted)]">
@@ -83,7 +83,7 @@ export default async function CheckoutPage({
             </p>
           )}
           <MockCheckout key={payment.deposit?.reference ?? payment.id} deposit={deposit}
-            canCancel={paymentProviderReady() && user.role === "creator" && user.status === "active" && canCancelPendingPayment(payment)}
+            canCancel={paymentProviderReady() && canPay(user, payment.payment_type) && canCancelPendingPayment(payment)}
             depositExpired={!!payment.deposit && !deposit} initialChoice={initialChoice}
             paymentId={payment.id} amount={payment.amount} orderName={orderName} ready={ready}
             blockedReason={charge?.reason} />
@@ -103,7 +103,7 @@ export default async function CheckoutPage({
   const failed = payment.status === "failed";
   const paid = payment.status === "paid";
   const restart = payment.status === "cancelled" && metadata.cancel_reason === "user_cancelled";
-  const restartPath = payment.payment_type === "signup_fee" ? "/payment/activate" : "/creator/credit";
+  const restartPath = paymentStartPath(payment.payment_type) ?? next;
   const symbol = paid ? <CircleCheck size={48}/> : payment.status === "refunded"
     ? <ReceiptText size={48}/> : <CircleX size={48} className={failed ? "text-red-600" : "text-[var(--muted)]"}/>;
 

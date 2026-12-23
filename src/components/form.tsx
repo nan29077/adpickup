@@ -119,6 +119,9 @@ export function SubmitButton({
     if (!confirmMessage) return;
     if (confirmedRef.current) { confirmedRef.current = false; return; }
     e.preventDefault();
+    // 빠뜨린 필수 입력이 있으면 확인 창보다 먼저 알려 준다
+    const form = e.currentTarget.form;
+    if (form && !form.noValidate && !form.reportValidity()) return;
     setAsking(true);
   };
   const proceed = () => {

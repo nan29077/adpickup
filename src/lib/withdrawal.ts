@@ -38,7 +38,7 @@ export function checkWithdrawal(db: Database, userId: string, minPayout: number)
   const work = (count: number, text: string) => { if (count > 0) blockers.push({ kind: "work", text }); };
 
   const participations = (db.campaign_participations ?? []).filter((p) => p.creator_id === userId && ACTIVE_PARTICIPATION.has(p.status)).length;
-  work(participations, `진행 중인 일거리가 ${participations}건 있습니다. 완료하거나 취소한 뒤 탈퇴할 수 있습니다.`);
+  work(participations, `진행 중인 캠페인이 ${participations}건 있습니다. 완료하거나 취소한 뒤 탈퇴할 수 있습니다.`);
 
   const requests = db.custom_video_requests.filter((r) =>
     ACTIVE_REQUEST.has(r.status) && (r.assigned_creator_id === userId || r.buyer_id === userId)
@@ -96,6 +96,9 @@ export function anonymizeMember(db: Database, user: Profile, at: string): Privat
   user.nickname = null;
   user.email = `withdrawn-${id}@${WITHDRAWN_EMAIL_DOMAIN}`;
   user.phone = null;
+  user.business_number = null;
+  user.contact_name = null;
+  user.tax_email = null;
   user.password_hash = ""; // 어떤 비밀번호와도 맞지 않는다
   user.email_verified_at = null;
   user.creator_gender = null;
@@ -145,7 +148,7 @@ export function anonymizeMember(db: Database, user: Profile, at: string): Privat
     o.shorts_link_id = null;
   }
   for (const r of db.custom_video_requests) if (r.buyer_id === id && r.requester_name) r.requester_name = WITHDRAWN_NAME;
-  // 다른 회원·관리자에게 보낸 알림 문구의 "홍길동님", "일거리 제목 · 홍길동", "홍길동 · 금액"
+  // 다른 회원·관리자에게 보낸 알림 문구의 "홍길동님", "캠페인 제목 · 홍길동", "홍길동 · 금액"
   for (const n of db.notifications) {
     for (const name of names) {
       n.message = n.message.split(`${name}님`).join(`${WITHDRAWN_NAME}님`);

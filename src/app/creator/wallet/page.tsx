@@ -39,7 +39,7 @@ export default async function CreatorWalletPage() {
       <Card>
         <h2 className="mb-3 text-base font-bold">출금 신청</h2>
         {isProMember(db, user) ? (
-          <PayoutForm available={w.available_balance} minPayout={db.settings.min_payout_amount ?? DEFAULT_MIN_PAYOUT} incomeTaxRate={incomeTaxRateOn(new Date())} />
+          <PayoutForm available={w.available_balance} minPayout={db.settings.min_payout_amount ?? DEFAULT_MIN_PAYOUT} incomeTaxRate={incomeTaxRateOn(new Date())} rrnRequired={!!db.settings.payout_rrn_required} />
         ) : (
           <ProOnlyNotice feature="출금 신청" signupFee={db.settings.fees.creator.signup_fee_amount} compact />
         )}

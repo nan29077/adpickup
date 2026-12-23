@@ -37,7 +37,7 @@ export default async function CreatorPointsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="캠페인 수익"
+        title="캠페인 수익 내역"
         description="캠페인별 수익을 확인하고 지갑에서 출금을 신청하세요."
         action={<LinkButton href="/creator/wallet"><Wallet size={17} />수익 / 출금</LinkButton>}
       />

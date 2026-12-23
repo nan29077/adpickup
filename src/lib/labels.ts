@@ -49,10 +49,10 @@ const M: Record<string, LabelDef> = {
   application_rejected: { label: "미선발", tone: "gray" },
   video_submitted: { label: "영상 제출됨", tone: "purple" },
   video_approved: { label: "영상 승인", tone: "green" },
-  video_rejected: { label: "영상 반려", tone: "red" },
+  video_rejected: { label: "영상 수정 요청", tone: "red" },
   deploy_submitted: { label: "배포 제출됨", tone: "purple" },
   deploy_approved: { label: "배포 승인", tone: "green" },
-  deploy_rejected: { label: "배포 반려", tone: "red" },
+  deploy_rejected: { label: "게시물 수정 요청", tone: "red" },
   disputed: { label: "분쟁 중", tone: "red" },
 
   // wallet tx status

@@ -16,7 +16,7 @@ interface Props {
   observing?: boolean;
 }
 
-/** 관리자 일거리 관리 화면에서 참여 회원과 주고받는 1:1 대화 (펼쳤을 때만 불러오고 읽음 처리한다) */
+/** 관리자 캠페인 관리 화면에서 참여 회원과 주고받는 1:1 대화 (펼쳤을 때만 불러오고 읽음 처리한다) */
 export function AdminParticipationChat({ participationId, campaignId, creatorId, creatorName, adminId, adminName, initialMessages, observing = false }: Props) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState(initialMessages);

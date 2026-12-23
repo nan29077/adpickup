@@ -25,7 +25,7 @@ export const MAX_UPLOAD_SIZE = 25 * 1024 * 1024;
 const BODY_OVERHEAD = 1024 * 1024;
 const USER_UPLOAD_QUOTA = 2 * 1024 * 1024 * 1024; // 회원당 직접 업로드 총량 2GB
 const USER_UPLOADS_PER_HOUR = 30;
-// 최고관리자는 일거리마다 배포 영상을 최대 50개까지 직접 올리므로 한도를 넉넉히 둔다
+// 최고관리자는 캠페인마다 배포 영상을 최대 50개까지 직접 올리므로 한도를 넉넉히 둔다
 const ADMIN_UPLOAD_QUOTA = 50 * 1024 * 1024 * 1024;
 const ADMIN_UPLOADS_PER_HOUR = 300;
 

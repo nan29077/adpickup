@@ -3,21 +3,24 @@
 import { useFormActionState } from "@/components/form";
 import { Card, Field, Input } from "@/components/ui";
 import { SubmitButton, FormMessage, initialActionState } from "@/components/form";
-import { updateNicknameAction, changePasswordAction } from "@/lib/actions/settings-actions";
+import { updateAgencyBusinessAction, updateNicknameAction, changePasswordAction } from "@/lib/actions/settings-actions";
+import { BusinessFields, type BusinessValues } from "@/components/agency/business-fields";
 import { NotificationPrefsForm } from "@/components/settings/notification-prefs-form";
 import { WithdrawalCard } from "@/components/creator-settings-forms";
 import type { WithdrawalCheck } from "@/lib/withdrawal";
 import type { NotificationCategory } from "@/lib/schema";
 
-export function AgencySettingsForms({ name, email, nickname, joinedAt, prefs, withdrawal }: {
+export function AgencySettingsForms({ name, email, nickname, joinedAt, business, prefs, withdrawal }: {
   name: string;
   email: string;
   nickname: string;
   joinedAt: string;
+  business: BusinessValues;
   prefs: Partial<Record<NotificationCategory, boolean>>;
   withdrawal: WithdrawalCheck;
 }) {
   const [nickState, nickAction] = useFormActionState(updateNicknameAction, initialActionState);
+  const [bizState, bizAction] = useFormActionState(updateAgencyBusinessAction, initialActionState);
   const [pwState, pwAction] = useFormActionState(changePasswordAction, initialActionState);
   return (
     <div className="space-y-6">
@@ -29,6 +32,15 @@ export function AgencySettingsForms({ name, email, nickname, joinedAt, prefs, wi
             <Input name="nickname" defaultValue={nickname} maxLength={20} placeholder={name} />
           </Field>
           <div className="flex flex-wrap items-center gap-3"><SubmitButton>저장</SubmitButton><FormMessage state={nickState} /></div>
+        </form>
+      </Card>
+
+      <Card>
+        <h2 id="business" className="scroll-mt-24 text-lg font-bold text-gray-900">사업자 정보</h2>
+        <p className="mb-4 mt-1 text-sm text-gray-500">정산 확인과 세금계산서 발행에 사용합니다. 회원에게는 공개되지 않습니다.</p>
+        <form action={bizAction} className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2"><BusinessFields state={bizState} values={business} /></div>
+          <div className="flex flex-wrap items-center gap-3"><SubmitButton>저장</SubmitButton><FormMessage state={bizState} /></div>
         </form>
       </Card>
 
@@ -65,7 +77,7 @@ export function AgencySettingsForms({ name, email, nickname, joinedAt, prefs, wi
           ))}
         </dl>
       </Card>
-      <WithdrawalCard check={withdrawal} removed="업체명, 이메일과 연락처" />
+      <WithdrawalCard check={withdrawal} removed="업체명, 이메일, 사업자 정보와 연락처" />
     </div>
   );
 }

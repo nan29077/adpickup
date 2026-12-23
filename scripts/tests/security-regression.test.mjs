@@ -6,6 +6,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import ts from "typescript";
 import "./payment-preview.mjs";
+import "./campaign-deadlines.mjs";
 
 const root = process.cwd();
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
@@ -59,7 +60,7 @@ test("개발 결제의 상품권 PIN과 가상계좌는 주문별 테스트 값�
   assert.match(read("src/lib/payment/provider.ts"), /NODE_ENV === "development" && provider === "mock"/);
 });
 
-test("일거리는 최고관리자가 바로 공개하고 대행사는 포인트를 차감한 뒤 승인을 받는다", () => {
+test("캠페인은 최고관리자가 바로 공개하고 대행사는 포인트를 차감한 뒤 승인을 받는다", () => {
   assert.match(read("src/app/admin/campaigns/new/page.tsx"), /await requireAdmin\(\)/);
   assert.match(read("src/app/agency/campaigns/new/page.tsx"), /await requireRole\("advertiser"\)/);
   const source = read("src/lib/actions/campaign-actions.ts");
@@ -148,7 +149,6 @@ test("uploads stop reading the body past the size limit and forms only accept ow
   assert.match(upload, /readBodyLimited\(req, MAX_UPLOAD_SIZE \+ BODY_OVERHEAD\)/);
   assert.match(read("src/app/api/creator/requests/upload/route.ts"), /handlePrivateUpload\(req, \["creator"\]\)/);
   assert.match(read("src/lib/actions/campaign-actions.ts"), /ownedPrivateFileUrl\(/);
-  assert.match(read("src/lib/actions/submission-actions.ts"), /ownedPrivateFileUrl\(/);
 });
 
 test("assigned distribution creators can download their pool video", () => {
@@ -205,7 +205,6 @@ test("production first run never creates demo accounts", () => {
 
 test("custom request delivery cannot attach someone else's private file", () => {
   assert.match(read("src/app/api/creator/requests/[id]/submit/route.ts"), /isOwnPrivateFileOrExternal\(db, videoUrl, user\.id\)/);
-  assert.match(read("src/lib/actions/request-actions.ts"), /isOwnPrivateFileOrExternal\(db, videoUrl, user\.id\)/);
 });
 
 test("session tokens carry a version and server-side expiry", () => {
@@ -341,7 +340,7 @@ test("creator signup requires a pro-member (or company) referral code and starts
 
 test("paid-only creator features check pro membership on the server", () => {
   assert.match(read("src/lib/campaign-workflow.ts"), /proOnlyError\(db, user\)/);
-  for (const file of ["src/lib/actions/request-actions.ts", "src/lib/actions/commerce-actions.ts", "src/lib/actions/payout-actions.ts", "src/lib/actions/submission-actions.ts", "src/lib/uploads.ts", "src/app/api/creator/requests/[id]/submit/route.ts"]) {
+  for (const file of ["src/lib/actions/request-actions.ts", "src/lib/actions/commerce-actions.ts", "src/lib/actions/payout-actions.ts", "src/lib/uploads.ts", "src/app/api/creator/requests/[id]/submit/route.ts"]) {
     assert.match(read(file), /proOnlyError\(/, file);
   }
   assert.match(read("src/lib/ai/settings.ts"), /if \(!isProMember\(db, user\)\) return \{ open: false, reason: PRO_ONLY_MESSAGE \}/);
@@ -446,9 +445,9 @@ test("signup requires the verification cookie of the browser that verified the e
   assert.match(signup, /EMAIL_VERIFIED_TTL_MS/);
 });
 
-test("general members cannot post campaign comments or register requests", () => {
+test("general members cannot post campaign comments or apply to requests", () => {
   assert.match(read("src/app/api/campaigns/[id]/comments/route.ts"), /proOnlyError/);
-  assert.match(read("src/lib/actions/request-actions.ts"), /export async function createRequestAction[\s\S]{0,200}proOnlyError/);
+  assert.match(read("src/lib/actions/request-actions.ts"), /export async function applyRequestAction[\s\S]{0,700}proOnlyError/);
 });
 
 test("comments and DMs store nicknames instead of real names", () => {
@@ -498,7 +497,7 @@ test("settlement uses the advertiser price snapshot captured at creation", () =>
 
 test("advertisers cannot cancel after a creator downloaded the assigned video, and member disputes are once per role", () => {
   const wf = read("src/lib/campaign-workflow.ts");
-  assert.match(wf, /actor\.role !== "admin" && hasDownloadedVideo\(db, participation\.id\)/);
+  assert.match(wf, /actor\?\.role !== "admin" && hasDownloadedVideo\(db, participation\.id\)/);
   assert.match(wf, /OPEN_PARTICIPATION_STATUSES\.includes\(p\.status\) && hasDownloadedVideo\(db, p\.id\)/);
   assert.match(wf, /if \(hasDisputed\(db, participation, role\)\)/);
   assert.match(wf, /user\.role === "creator" && participation\.status === "completed"/);
@@ -516,7 +515,8 @@ test("policy amounts are validated instead of silently clamped", () => {
   const admin = read("src/lib/actions/admin-actions.ts");
   assert.match(admin, /function readAmount\(/);
   assert.match(admin, /v < 0 \|\| v < min \|\| v > max/);
-  assert.match(admin, /readAmount\(fd, "commission_rate", "실행사 수수료율\(%\)", errors, 100\)/);
+  assert.match(admin, /readAmount\(fd, "review_due_days", "검수 기한\(일\)", errors, 30, 3\)/);
+  assert.match(admin, /readAmount\(fd, "rework_days", "최소 제출 기간\(일\)", errors, 30, 1\)/);
 });
 
 test("payout minimum, admin publication without point charges and IP-unknown rate limits", () => {
@@ -611,7 +611,7 @@ test("daily DB backups and orphan upload cleanup run in the background (AI resul
 test("UI fixes: grids shrink on mobile, payout label, rejected campaign without points makes no 0P refund", () => {
   assert.match(read("src/app/admin/console.css"), /repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(read("src/app/creator/page.tsx"), /payoutStatusLabel\(p\.status\)\.label/);
-  assert.match(read("src/lib/actions/campaign-actions.ts"), /if \(c\.point_spent > 0\) \{\s*addPointTxOnce/);
+  assert.match(read("src/lib/campaign-workflow.ts"), /if \(campaign\.point_spent > 0\) \{\s*addPointTxOnce/);
   assert.match(read("src/components/site/site-content.tsx"), /const isMainBanner = index === 0/);
   assert.match(read("src/lib/payment/effects.ts"), /if \(!blocked && user\.role === "creator" && mentor/);
 });
@@ -622,7 +622,7 @@ test("React 19 form auto-reset is cancelled app-wide so server validation errors
   assert.doesNotMatch(read("src/app/globals.css"), /\.sc-app-shell \.grid\.lg\\:grid-cols-2 \{ grid-template-columns: 1fr; \}/);
 });
 
-test("관리자는 일거리 관리 화면에서 회원의 1:1 메시지를 읽고 답할 수 있다", () => {
+test("관리자는 캠페인 관리 화면에서 회원의 1:1 메시지를 읽고 답할 수 있다", () => {
   const page = read("src/app/admin/campaigns/page.tsx");
   assert.match(page, /<AdminParticipationChat/);
   assert.match(page, /unreadMemberMessages\(db, c\.id\) > 0/);
@@ -633,7 +633,7 @@ test("관리자는 일거리 관리 화면에서 회원의 1:1 메시지를 읽�
   assert.match(api, /campaign && admins\.includes\(campaign\.advertiser_id\)/);
 });
 
-test("일거리 카드의 모집 인원은 서버 정원 계산을 그대로 쓴다", () => {
+test("캠페인 카드의 모집 인원은 서버 정원 계산을 그대로 쓴다", () => {
   assert.match(read("src/app/creator/campaigns/page.tsx"), /capacity: \{\s*deploy: \{ limit: deployCap\.limit, active: deployCap\.active \}/);
   assert.doesNotMatch(read("src/components/campaigns/creator-campaigns-ui.tsx"), /participation_limit|participationCounts/);
 });
@@ -649,7 +649,7 @@ test("SNS 채널 등록은 잘못된 입력과 중복 채널을 안내하고 없
   const social = read("src/lib/actions/social-actions.ts");
   assert.match(social, /이미 등록한 채널입니다/);
   assert.match(social, /channelKey\(s\.channel_url\) === key/);
-  for (const file of ["src/lib/campaign-workflow.ts", "src/app/api/support/route.ts", "src/lib/actions/notification-actions.ts", "src/lib/actions/settings-actions.ts", "src/lib/actions/submission-actions.ts"]) {
+  for (const file of ["src/lib/campaign-workflow.ts", "src/app/api/support/route.ts", "src/lib/actions/notification-actions.ts", "src/lib/actions/settings-actions.ts"]) {
     assert.doesNotMatch(read(file), /["'`]\/advertiser/, file);
   }
 });
@@ -810,7 +810,9 @@ test("대행사만 로그인할 수 있고 예전 실행사 계정과 다른 대
   assert.match(auth, /parent_advertiser_id: null,/);
   const wf = read("src/lib/campaign-workflow.ts");
   assert.match(wf, /actor\.role === "admin" \|\| \(isAgency\(actor\) && campaign\.advertiser_id === actor\.id\)/);
-  assert.equal((wf.match(/if \(!managesCampaign\(actor, campaign\)\)/g) ?? []).length, 2);
+  assert.equal((wf.match(/if \((?:actor && )?!managesCampaign\(actor, campaign\)\)/g) ?? []).length, 2);
+  // 담당자 없이 처리하는 자동 승인은 제출된 작업의 승인만 가능하다
+  assert.match(wf, /if \(!actor && \(!submitted \|\| decision !== "approve"\)\) return fail\(403/);
   for (const file of ["page.tsx", "campaigns/page.tsx", "campaigns/[id]/page.tsx", "campaigns/new/page.tsx", "points/page.tsx", "settings/page.tsx", "notifications/page.tsx", "layout.tsx"]) {
     assert.match(read("src/app/agency/" + file), /await requireRole\("advertiser"\)/, file);
   }

@@ -1,4 +1,4 @@
-/* 일거리·광고 등록 단계 표시 (관리자와 대행사 등록 화면 공용) */
+/* 캠페인·광고 등록 단계 표시 (관리자와 대행사 등록 화면 공용) */
 .ops-steps { display:flex; margin:0 0 22px; }
 .ops-steps li { flex:1; min-width:0; text-align:center; font-weight:560; line-height:1.35; font-size:14px; color:var(--muted); position:relative; }
 .ops-steps li+li::before { content:""; position:absolute; width:100%; height:2px; right:50%; top:15px; background:var(--line); }

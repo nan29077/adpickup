@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import {
   activeDeposit, approvedSelection, canCancelPendingPayment, checkoutPath, isPaymentMethod,
-  paymentApprovalLocked, paymentSelection, previewVoucher,
+  paymentApprovalLocked, paymentSelection, paymentStartPath, previewVoucher,
 } from "../payment/methods";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -26,15 +26,14 @@ export async function cancelPendingPaymentAction(fd: FormData): Promise<void> {
   if (typeof id !== "string" || !id || fd.getAll("payment_id").length !== 1) return;
   if (method !== null && (!isPaymentMethod(method) || fd.getAll("method").length !== 1)) return;
   const user = await getCurrentUser();
-  if (user?.role !== "creator" || user.status !== "active") return;
+  if (user?.status !== "active") return;
 
   const restart = tx((db) => {
     const owner = db.profiles.find((p) => p.id === user.id);
-    if (owner?.role !== "creator" || owner.status !== "active") return;
     const payment = db.payments.find((p) => p.id === id && p.user_id === user.id);
-    if (!payment || payment.provider !== "mock" ||
-        (payment.payment_type !== "signup_fee" && payment.payment_type !== "credit_charge")) return;
-    const path = payment.payment_type === "signup_fee" ? "/payment/activate" : "/creator/credit";
+    if (!owner || !payment || payment.provider !== "mock" || !canPay(owner, payment.payment_type)) return;
+    const path = paymentStartPath(payment.payment_type);
+    if (!path) return;
     if (payment.status === "cancelled" && payment.metadata_json.cancel_reason === "user_cancelled") return path;
     // 가상계좌 정보는 이력에만 보존한다. 취소된 주문은 activeDeposit과 승인 처리에서 모두 제외된다.
     if (!canCancelPendingPayment(payment)) return;

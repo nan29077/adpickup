@@ -51,7 +51,7 @@ export function CampaignGallery({ items, role, initialWork }: { items: CampaignC
         {expanded ? "접기" : "전체보기"} {expanded ? <ChevronDown size={18} style={{ transform:"rotate(180deg)" }}/> : <ChevronRight size={18}/>}
       </button>}
     </div>
-    <div className="work-filters" role="group" aria-label="일거리 유형">
+    <div className="work-filters" role="group" aria-label="캠페인 유형">
       {[...workFilters.values()].map(name =>
         <button key={name} type="button" aria-pressed={name===work} onClick={()=>{setWork(name);setCategory("전체");setExpanded(false);}}>{name}</button>)}
     </div>

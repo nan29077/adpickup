@@ -17,6 +17,7 @@ import { clientIp, formatWait, hitCount, isKnownIp, rateLimit, rateLimitIp, reco
 import { canBeMentor } from "../membership";
 import { notifyUser } from "../services";
 import { legalEffectiveDate } from "../legal";
+import { readAgencyBusiness } from "../business";
 
 // 운영 환경에서 공개된 예시 비밀번호로는 로그인할 수 없다 (데모 계정 악용 방지)
 const PUBLIC_DEMO_PASSWORDS = new Set(["Admin1234!", "Test1234!"]);
@@ -69,6 +70,14 @@ export async function signupAction(
       fieldErrors[String(issue.path[0])] = issue.message;
     }
     return { ok: false, message: "입력값을 확인하세요.", fieldErrors };
+  }
+
+  // 대행사는 정산과 세금계산서 발행에 필요한 사업자 정보를 함께 받는다
+  const business = parsed.data.role === "agency" ? readAgencyBusiness(formData) : null;
+  if (business && !business.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of business.error.issues) fieldErrors[String(issue.path[0])] = issue.message;
+    return { ok: false, message: "사업자 정보를 확인하세요.", fieldErrors };
   }
 
   // 필수 동의: 이용약관 · 개인정보 수집·이용 · 만 14세 이상
@@ -149,6 +158,7 @@ export async function signupAction(
       email_verified_at: emailVerification.verified_at,
       name: data.name,
       phone: null,
+      ...(business?.data ?? {}),
       role,
       advertiser_type: isCreator ? null : "agency",
       parent_advertiser_id: null,

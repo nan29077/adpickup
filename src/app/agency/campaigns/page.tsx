@@ -6,7 +6,11 @@ import { formatPoint } from "@/lib/money";
 import { formatDate } from "@/lib/date";
 import { PLATFORM_LABELS } from "@/lib/schema";
 import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
+import { kstDate, submissionDeadlineMs } from "@/lib/deadlines";
 import { campaignProgress, isCampaignActive, isPastDeadline } from "@/lib/campaign-workflow";
+
+/** 다시 등록할 수 있게 내용을 복사해 주는 상태 */
+const REUSABLE = ["rejected", "completed", "cancelled", "refunded"];
 
 export default async function AgencyCampaignsPage({ searchParams: searchParamsP }: { searchParams: Promise<{ notice?: string }> }) {
   const { notice } = await searchParamsP;
@@ -34,7 +38,7 @@ export default async function AgencyCampaignsPage({ searchParams: searchParamsP 
                 <div className="flex flex-wrap items-center gap-2">
                   <h2><Link href={`/agency/campaigns/${c.id}`} className="hover:text-brand-purple">{c.title}</Link></h2>
                   <StatusBadge status={c.status} />
-                  {isCampaignActive(c) && isPastDeadline(c.end_date) && <Badge tone="yellow">마감됨</Badge>}
+                  {isCampaignActive(c) && isPastDeadline(c.end_date) && <Badge tone="yellow">모집 마감</Badge>}
                   {isCampaignActive(c) && applied > 0 && <Badge tone="blue">선발 대기 {applied}</Badge>}
                   {isCampaignActive(c) && prog.pendingReview > 0 && <Badge tone="purple">검수 대기 {prog.pendingReview}</Badge>}
                   {unread > 0 && <Badge tone="purple">새 메시지 {unread}</Badge>}
@@ -42,7 +46,7 @@ export default async function AgencyCampaignsPage({ searchParams: searchParamsP 
                 <p>
                   {c.brand_name ? `${c.brand_name} · ` : ""}{CAMPAIGN_TYPE_LABELS[c.campaign_type]}
                   {c.platforms.length > 0 && ` · ${c.platforms.map((p) => PLATFORM_LABELS[p]).join(", ")}`}
-                  {c.end_date && ` · 마감 ${formatDate(c.end_date)}`}
+                  {c.end_date && ` · 모집 ~${formatDate(c.end_date)} · 제출 ~${formatDate(kstDate(submissionDeadlineMs(c)!))}`}
                 </p>
               </div>
               <div className="agency-ad-cost">
@@ -58,7 +62,11 @@ export default async function AgencyCampaignsPage({ searchParams: searchParamsP 
             </dl>
             {c.status === "admin_review" && <p className="text-sm text-[var(--muted)]">운영팀이 내용을 확인하고 있습니다. 승인되면 회원 모집이 시작되고 알림으로 알려드려요.</p>}
             {c.status === "rejected" && c.admin_memo && <p className="text-sm text-red-600">반려 사유: {c.admin_memo}</p>}
-            <div><LinkButton href={`/agency/campaigns/${c.id}`} variant="outline" size="sm">참여 현황 보기</LinkButton></div>
+            <div className="flex flex-wrap gap-2">
+              <LinkButton href={`/agency/campaigns/${c.id}`} variant="outline" size="sm">{c.status === "admin_review" || c.status === "rejected" ? "자세히 보기" : "참여 현황 보기"}</LinkButton>
+              {c.status === "admin_review" && <LinkButton href={`/agency/campaigns/${c.id}/edit`} variant="outline" size="sm">내용 수정</LinkButton>}
+              {REUSABLE.includes(c.status) && <LinkButton href={`/agency/campaigns/new?from=${c.id}`} variant="outline" size="sm">수정해서 다시 등록</LinkButton>}
+            </div>
           </Card>
         );
       })}

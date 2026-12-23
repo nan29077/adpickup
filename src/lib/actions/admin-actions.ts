@@ -13,7 +13,7 @@ import { storage } from "../storage";
 import { anonymizeMember, checkWithdrawal } from "../withdrawal";
 import { calcWithholding, withholdingAtRate } from "../withholding";
 import { isProMember } from "../membership";
-import type { CommissionBasis, Platform, PrivateFile, Role, UserStatus } from "../schema";
+import type { Category, PrivateFile, Role, UserStatus } from "../schema";
 
 const now = () => new Date().toISOString();
 const num = (fd: FormData, k: string) => {
@@ -97,7 +97,7 @@ export async function updateVideoPricingAction(fd: FormData): Promise<void> {
     const next = db.settings.video_pricing_tiers.map((t) => {
       const amount = fd.has(`tier_${t.key}`) ? readAmount(fd, `tier_${t.key}`, `${t.label} 크리에이터 제작 단가`, errors) : t.amount;
       const charge = fd.has(`tier_${t.key}_charge`) ? readAmount(fd, `tier_${t.key}_charge`, `${t.label} 대행사 단가`, errors) : t.advertiser_charge ?? 0;
-      if (t.max_seconds !== null && charge < amount) warnings.push(`${t.label}: 대행사 단가이 크리에이터 제작 단가보다 낮습니다`);
+      if (t.max_seconds !== null && charge < amount) warnings.push(`${t.label}: 대행사 단가가 크리에이터 제작 단가보다 낮습니다`);
       return { ...t, amount, advertiser_charge: charge };
     });
     if (errors.length) return;
@@ -119,40 +119,16 @@ export async function updateDistributionAction(fd: FormData): Promise<void> {
     const rates = db.settings.distribution_rates.map((r) => {
       const creator_payout = fd.has(`${r.platform}_payout`) ? readAmount(fd, `${r.platform}_payout`, `${r.label} 크리에이터 지급액`, errors) : r.creator_payout;
       const advertiser_charge = fd.has(`${r.platform}_charge`) ? readAmount(fd, `${r.platform}_charge`, `${r.label} 대행사 단가`, errors) : r.advertiser_charge;
-      if (advertiser_charge < creator_payout) warnings.push(`${r.label}: 대행사 단가이 크리에이터 지급액보다 낮습니다`);
+      if (advertiser_charge < creator_payout) warnings.push(`${r.label}: 대행사 단가가 크리에이터 지급액보다 낮습니다`);
       return { ...r, creator_payout, advertiser_charge };
     });
-    const extraPayout = fd.has("extra_creation_creator_payout") ? readAmount(fd, "extra_creation_creator_payout", "추가 제작비 크리에이터 지급액", errors) : db.settings.extra_creation_creator_payout;
-    const extraCharge = fd.has("extra_creation_advertiser_charge") ? readAmount(fd, "extra_creation_advertiser_charge", "추가 제작비 대행사 단가", errors) : db.settings.extra_creation_advertiser_charge;
     if (errors.length) return;
     db.settings.distribution_rates = rates;
-    db.settings.extra_creation_creator_payout = extraPayout;
-    db.settings.extra_creation_advertiser_charge = extraCharge;
     db.settings.updated_at = now();
     audit(db, { actorId: admin.id, action: "update_distribution", targetTable: "settings" });
   });
   revalidatePath("/admin/settings");
   settingsNotice(errors, warnings);
-  settingsSaved();
-}
-
-// === 4.6 광고주 수직 수수료 ===========================================
-export async function updateAdvertiserCommissionAction(fd: FormData): Promise<void> {
-  const admin = await requireAdmin();
-  const errors: string[] = [];
-  const rate = readAmount(fd, "commission_rate", "실행사 수수료율(%)", errors, 100); // 수수료율 0~100% 정수
-  settingsNotice(errors);
-  tx((db) => {
-    db.settings.advertiser_commission_rate = rate;
-    // 허용된 기준값만 저장 (그 밖의 값은 기존 설정 유지)
-    const basis = String(fd.get("commission_basis") || "");
-    if (["agency_charge", "agency_spend", "campaign_completed"].includes(basis)) {
-      db.settings.advertiser_commission_basis = basis as CommissionBasis;
-    }
-    db.settings.updated_at = now();
-    audit(db, { actorId: admin.id, action: "update_advertiser_commission", targetTable: "settings" });
-  });
-  revalidatePath("/admin/settings");
   settingsSaved();
 }
 
@@ -165,20 +141,42 @@ export async function updatePayoutPolicyAction(fd: FormData): Promise<void> {
   settingsNotice(errors);
   tx((db) => {
     db.settings.min_payout_amount = min;
+    db.settings.payout_rrn_required = bool(fd, "payout_rrn_required");
     db.settings.updated_at = now();
-    audit(db, { actorId: admin.id, action: "update_payout_policy", targetTable: "settings", after: { min_payout_amount: min } });
+    audit(db, { actorId: admin.id, action: "update_payout_policy", targetTable: "settings", after: { min_payout_amount: min, payout_rrn_required: db.settings.payout_rrn_required } });
   });
   revalidatePath("/admin/settings");
+  settingsSaved();
+}
+
+// === 작업 기한 정책 ====================================================
+export async function updateDeadlinePolicyAction(fd: FormData): Promise<void> {
+  const admin = await requireAdmin();
+  const errors: string[] = [];
+  const review = readAmount(fd, "review_due_days", "검수 기한(일)", errors, 30, 3);
+  const rework = readAmount(fd, "rework_days", "최소 제출 기간(일)", errors, 30, 1);
+  if (!errors.length && (review < 3 || rework < 1)) errors.push("검수 기한은 3일, 최소 제출 기간은 1일 이상 입력하세요.");
+  settingsNotice(errors);
+  tx((db) => {
+    db.settings.review_due_days = review;
+    db.settings.rework_days = rework;
+    db.settings.updated_at = now();
+    audit(db, { actorId: admin.id, action: "update_deadline_policy", targetTable: "settings", after: { review_due_days: review, rework_days: rework } });
+  });
+  revalidatePath("/", "layout");
   settingsSaved();
 }
 
 // === 카테고리 관리 ====================================================
 export async function addCategoryAction(fd: FormData): Promise<void> {
   const admin = await requireAdmin();
-  const platform = String(fd.get("platform") || "youtube") as Platform;
-  const name = String(fd.get("name") || "").trim();
-  if (!name) return;
+  const platform = String(fd.get("platform") || "youtube") as Category["platform"];
+  const name = String(fd.get("name") || "").trim().slice(0, 30);
+  if (!name || !["youtube", "instagram", "tiktok", "facebook"].includes(platform)) return;
   tx((db) => {
+    // 같은 이름이 있으면 새로 만들지 않고 다시 켠다
+    const existing = db.categories.find((c) => c.platform === platform && c.name === name);
+    if (existing) { existing.is_active = true; return; }
     db.categories.push({
       id: genId(),
       platform,

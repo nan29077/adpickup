@@ -114,7 +114,7 @@ export default async function MemberDetailPage({
             </div>
             <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm text-gray-500">
               <span className="flex items-center gap-1.5"><IconMail size={13} />{member.email}</span>
-              {member.phone && <span>{member.phone}</span>}
+              {member.phone && !isAgency(member) && <span>{member.phone}</span>}
               <span className="flex items-center gap-1.5"><IconCalendar size={13} />가입 {formatDate(member.created_at)}</span>
               {referrer && (
                 <span className="flex items-center gap-1.5">
@@ -126,6 +126,13 @@ export default async function MemberDetailPage({
                 <span className="flex items-center gap-1.5"><IconUsers size={13} />멘티: {referrals.length}명 (결제 완료 {mentees.filter((x) => x.paid && !x.waived).length}{mentees.some((x) => x.waived) ? ` · 면제 ${mentees.filter((x) => x.waived).length}` : ""} · 결제 전 {mentees.filter((x) => !x.paid).length})</span>
               )}
             </div>
+            {isAgency(member) && (
+              <dl className="mt-3 grid gap-x-6 gap-y-1 rounded-xl bg-gray-50 p-3 text-sm sm:grid-cols-2">
+                {[["사업자등록번호", member.business_number], ["담당자", member.contact_name], ["연락처", member.phone], ["세금계산서 이메일", member.tax_email]].map(([label, value]) => (
+                  <div key={label} className="flex gap-2"><dt className="shrink-0 text-gray-500">{label}</dt><dd className="min-w-0 break-all text-gray-900">{value || "미등록"}</dd></div>
+                ))}
+              </dl>
+            )}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {member.role === "creator" && <span className="rounded-lg bg-gray-100 px-2 py-0.5 font-mono text-xs text-gray-500">
                 추천코드 {member.referral_code}

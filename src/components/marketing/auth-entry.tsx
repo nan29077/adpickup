@@ -28,6 +28,12 @@ const features = {
     description: "가입비는 프로회원으로 전환할 때 한 번 결제해요. AI 숏츠 크레딧은 AI 제작 기능을 이용할 때 별도로 충전하는 금액이에요.",
     href: "/#membership", link: "가입·결제 안내",
   },
+  points: {
+    image: "banner-creative-team.jpg",
+    heading: <>포인트는<br />언제 차감되나요?</>,
+    description: "충전한 포인트는 광고를 등록할 때 광고 금액만큼 차감돼요. 광고가 반려되거나 완료되지 않은 분량이 있으면 포인트로 돌려드려요.",
+    href: "/refund", link: "포인트 환불 기준",
+  },
 };
 
 export function AuthEntry({ mode, children }: { mode: keyof typeof features; children: ReactNode }) {

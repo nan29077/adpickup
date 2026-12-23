@@ -1,18 +1,18 @@
 import { getDb } from "@/lib/db";
 import { Card, PageHeader, Field, Input, Select, Badge } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
-import { PLATFORM_LABELS, type Platform } from "@/lib/schema";
+import { PLATFORM_LABELS, type Category } from "@/lib/schema";
 import { addCategoryAction, toggleCategoryAction } from "@/lib/actions/admin-actions";
 import { requireAdmin } from "@/lib/auth";
 
 export default async function AdminCategoriesPage() {
   await requireAdmin();
   const db = getDb();
-  const platforms: Platform[] = ["youtube", "instagram", "tiktok"];
+  const platforms: Category["platform"][] = ["youtube", "instagram", "tiktok", "facebook"];
 
   return (
     <div className="space-y-6">
-      <PageHeader title="카테고리 관리" description="플랫폼별 카테고리를 추가/비활성화합니다." />
+      <PageHeader title="카테고리 관리" description="광고와 캠페인을 등록할 때 고르는 채널별 카테고리입니다. 끄면 새로 등록할 때 보이지 않습니다." />
 
       <Card>
         <h2 className="text-base font-bold">카테고리 추가</h2>

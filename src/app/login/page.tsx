@@ -13,7 +13,7 @@ const accounts = process.env.NODE_ENV === "development" ? [
   { label: "프로 크리에이터", hint: "캠페인 참여와 수익 관리", action: testLoginCreator, Icon: Film },
   { label: "일반 크리에이터", hint: "가입 직후와 프로 전환", action: testLoginStarter, Icon: UserRound },
   { label: "대행사", hint: "포인트 충전과 광고 등록", action: testLoginAgency, Icon: Building2 },
-  { label: "최고관리자", hint: "일거리 등록, 선발, 검수와 정산", action: testLoginAdmin, Icon: ShieldCheck },
+  { label: "최고관리자", hint: "캠페인 등록, 선발, 검수와 정산", action: testLoginAdmin, Icon: ShieldCheck },
 ] : [];
 
 function CampaignInput() {

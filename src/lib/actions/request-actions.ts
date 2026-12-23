@@ -6,91 +6,15 @@ import { z } from "zod";
 import { getDb, tx } from "../db";
 import { requireAdmin, requireRole, getCurrentUser } from "../auth";
 import { genId } from "../crypto";
-import { addWalletTxOnce, audit, createPayment, notifyUser } from "../services";
+import { addWalletTxOnce, audit, notifyUser } from "../services";
 import { isHttpUrl } from "../url";
-import { isOwnPrivateFileOrExternal, isPastDeadline, notifyAdmins } from "../campaign-workflow";
+import { isPastDeadline, notifyAdmins } from "../campaign-workflow";
 import { displayName } from "../schema";
-import type { CustomVideoRequest, Platform } from "../schema";
+import type { CustomVideoRequest } from "../schema";
 import type { ActionState } from "@/components/form";
 import { isProMember, proOnlyError } from "../membership";
 
 const now = () => new Date().toISOString();
-
-// === BUYER: 제작 의뢰 등록 (5.3) -> 결제 ==============================
-const reqSchema = z.object({
-  title: z.string().trim().min(1, "제목을 입력하세요.").max(120, "제목은 120자 이하로 입력하세요."),
-  requirements: z.string().trim().min(1, "상세 요구사항을 입력하세요.").max(5000, "상세 요구사항은 5,000자 이하로 입력하세요."),
-  reference_links: z.string().optional(),
-  platform: z.enum(["youtube", "instagram", "tiktok"]),
-  category_id: z.string().optional(),
-  duration_seconds: z.coerce.number().int().min(1),
-  budget: z.coerce.number().int().min(1, "예산을 입력하세요.").max(100_000_000, "예산은 1억 원 이하로 입력하세요."),
-  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "날짜 형식이 올바르지 않습니다.").refine((v) => !Number.isNaN(Date.parse(v)) && !isPastDeadline(v), "마감일은 오늘 이후로 선택하세요.").optional(),
-  designated_creator_id: z.string().optional(),
-  is_public: z.string().optional(),
-});
-
-export async function createRequestAction(
-  _prev: ActionState,
-  fd: FormData
-): Promise<ActionState> {
-  const user = await requireRole("creator");
-  const proBlock = proOnlyError(getDb(), user);
-  if (proBlock) return { ok: false, message: proBlock };
-  const parsed = reqSchema.safeParse({
-    title: fd.get("title"),
-    requirements: fd.get("requirements"),
-    reference_links: fd.get("reference_links") || undefined,
-    platform: fd.get("platform"),
-    category_id: fd.get("category_id") || undefined,
-    duration_seconds: fd.get("duration_seconds"),
-    budget: fd.get("budget"),
-    due_date: fd.get("due_date") || undefined,
-    designated_creator_id: fd.get("designated_creator_id") || undefined,
-    is_public: fd.get("is_public") || undefined,
-  });
-  if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const i of parsed.error.issues) fieldErrors[String(i.path[0])] = i.message;
-    return { ok: false, message: "입력값을 확인하세요.", fieldErrors };
-  }
-  const d = parsed.data;
-
-  let pid = "";
-  tx((db) => {
-    const req: CustomVideoRequest = {
-      id: genId(),
-      buyer_id: user.id,
-      assigned_creator_id: null,
-      title: d.title,
-      requirements: d.requirements,
-      reference_links: d.reference_links ?? null,
-      platform: d.platform as Platform,
-      category_id: d.category_id ?? null,
-      duration_seconds: d.duration_seconds,
-      budget: d.budget,
-      due_date: d.due_date ?? null,
-      attachment_urls: [],
-      is_public: d.is_public ? true : !d.designated_creator_id,
-      designated_creator_id: d.designated_creator_id ?? null,
-      status: "payment_pending",
-      payment_id: null,
-      created_at: now(),
-      updated_at: now(),
-    };
-    db.custom_video_requests.push(req);
-    const payment = createPayment(db, {
-      userId: user.id,
-      paymentType: "custom_video_order",
-      amount: d.budget,
-      metadata: { request_id: req.id },
-    });
-    pid = payment.id;
-    audit(db, { actorId: user.id, action: "create_request", targetTable: "custom_video_requests", targetId: req.id });
-  });
-
-  redirect(`/payment/${pid}?next=/creator/requests`);
-}
 
 // === ADMIN: 제작 의뢰 등록 (결제 없이 바로 모집 시작) ====================
 // 금액(budget)은 회원에게 지급할 제작비 상한이다. 결제 건이 없으므로 취소·승인 시 환불이 생기지 않는다.
@@ -301,40 +225,6 @@ export async function cancelRequestAction(fd: FormData): Promise<void> {
   if (user.role === "admin") {
     redirect(`/admin/requests?${new URLSearchParams(done ? { notice: "의뢰를 취소했습니다." } : { notice: "현재 상태에서는 처리할 수 없습니다. 다른 관리자가 먼저 처리했을 수 있으니 화면을 확인해 주세요.", tone: "error" })}`);
   }
-}
-
-// === CREATOR: 결과물 제출 =============================================
-export async function deliverRequestAction(fd: FormData): Promise<void> {
-  const user = await requireRole("creator");
-  const requestId = String(fd.get("request_id") || "");
-  const videoUrl = String(fd.get("video_url") || "");
-  const message = String(fd.get("message") || "");
-  if (!videoUrl) return;
-  if (!isHttpUrl(videoUrl) && !/^\/api\/files\/[0-9a-f-]{36}$/.test(videoUrl)) return;
-  tx((db) => {
-    if (proOnlyError(db, user)) return;
-    const req = db.custom_video_requests.find((r) => r.id === requestId);
-    if (!req || req.assigned_creator_id !== user.id) return;
-    if (!["in_progress", "revision_requested"].includes(req.status)) return;
-    // 남의 비공개 파일을 결과물로 지정해 열람 권한을 얻는 것을 막는다
-    if (!isOwnPrivateFileOrExternal(db, videoUrl, user.id)) return;
-    db.custom_video_deliveries.push({
-      id: genId(),
-      request_id: requestId,
-      creator_id: user.id,
-      video_url: videoUrl,
-      message: message || null,
-      status: "submitted",
-      created_at: now(),
-      updated_at: now(),
-    });
-    req.submitted_video_url = videoUrl; // API 제출 경로와 같은 필드를 갱신
-    req.status = "submitted";
-    req.updated_at = now();
-    notifyAdmins(db, { title: "제작 의뢰 결과물이 제출되었습니다", message: req.title, link: "/admin/requests" });
-  });
-  revalidatePath(`/creator/requests`);
-  revalidatePath(`/admin/requests`);
 }
 
 // === BUYER/ADMIN: 결과물 검수 (승인/수정요청) =========================
