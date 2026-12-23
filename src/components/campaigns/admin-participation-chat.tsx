@@ -27,13 +27,13 @@ export function AdminParticipationChat({ participationId, campaignId, creatorId,
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:border-brand-purple hover:text-brand-purple"
+        className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-[13px] font-semibold text-gray-700 hover:border-brand-purple hover:text-brand-purple sm:min-h-9"
       >
         {creatorName}님과 대화{messages.length > 0 ? ` ${messages.length}` : ""}
         {unread > 0 && <span className="rounded-full bg-brand-purple px-1.5 text-[11px] font-bold text-white">새 메시지 {unread}</span>}
       </button>
       {open && (
-        <div id={panelId} className="mt-2 max-w-xl rounded-xl border border-gray-100 bg-white p-3">
+        <div id={panelId} className="mt-2 min-w-0 max-w-xl rounded-xl border border-[var(--line)] bg-white p-3">
           <DirectMessageThread
             participationId={participationId}
             campaignId={campaignId}

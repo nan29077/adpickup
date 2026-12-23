@@ -2,12 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, Heart, Instagram, Pause, Play, Bookmark, Megaphone } from "lucide-react";
 
 const slides = [
   { title: "나의 콘텐츠가", accent: "수익이 되는 순간", line1: "블로그와 Instagram 배포부터 숏폼 제작까지,", line2: "내 채널과 잘 맞는 브랜드를 만나보세요.", button: "캠페인 둘러보기", href: "#campaigns" },
-  { title: "일상 속 아이디어를", accent: "한 편의 숏폼으로", line1: "처음 만드는 영상도 차근차근.", line2: "기획부터 제작까지 셀러클립의 활용법을 알아보세요.", button: "제작 가이드 보기", href: "/revenue/ai-video" },
+  { title: "일상 속 아이디어를", accent: "한 편의 숏폼으로", line1: "처음 만드는 영상도 차근차근.", line2: "기획부터 제작까지 애드픽업의 활용법을 알아보세요.", button: "제작 가이드 보기", href: "/revenue/ai-video" },
   { title: "블로그 글 한 편,", accent: "피드 속 사진 한 장", line1: "내가 평소에 쓰던 방식으로 시작하세요.", line2: "사진과 글로 참여하는 배포 일거리를 만나보세요.", button: "블로그 배포 보기", href: "/revenue/blog" },
 ];
 
@@ -25,6 +25,7 @@ export function ClipHero({ images, dashboard }: { images: string[]; dashboard: s
   const [page,setPage] = useState(0);
   const [playing,setPlaying] = useState<boolean | null>(null);
   const [focused,setFocused] = useState(false);
+  const swipe = useRef<{x:number; y:number} | null>(null);
   useEffect(() => {
     if (playing === null) {
       const timer = window.setTimeout(() => setPlaying(!window.matchMedia("(prefers-reduced-motion: reduce)").matches), 0);
@@ -41,7 +42,25 @@ export function ClipHero({ images, dashboard }: { images: string[]; dashboard: s
     setPage((page + change + slides.length) % slides.length);
   };
   const slide = slides[page];
-  return <section className={`clip-hero slide-${page}`} aria-label="셀러클립 소개 배너" aria-roledescription="캐러셀">
+  return <section
+    className={`clip-hero slide-${page}`}
+    aria-label="애드픽업 소개 배너"
+    aria-roledescription="캐러셀"
+    onTouchStart={event => {
+      const start = event.touches[0];
+      swipe.current = event.touches.length === 1 && !(event.target as Element).closest("button,a")
+        ? { x:start.clientX, y:start.clientY } : null;
+    }}
+    onTouchCancel={() => { swipe.current = null; }}
+    onTouchEnd={event => {
+      const start = swipe.current;
+      swipe.current = null;
+      if (!start) return;
+      const end = event.changedTouches[0];
+      const dx = end.clientX - start.x;
+      if (Math.abs(dx) >= 50 && Math.abs(dx) > 2 * Math.abs(end.clientY - start.y)) go(dx < 0 ? 1 : -1);
+    }}
+  >
     <div className="wrap hero-grid">
       <div className="hero-copy" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
         <div className="hero-text" key={page} aria-live={playing ? "off" : "polite"}>

@@ -72,22 +72,24 @@ export default async function AdminRequestsPage({ searchParams: searchParamsP }:
           const maxC = r.max_creators;
           const curS = r.current_submissions ?? 0;
           const applications = db.custom_video_applications.filter((a) => a.request_id === r.id);
+          const references = Array.from(new Set([r.reference_url, ...(r.reference_links ?? "").split(/\s+/)]
+            .map(safeHref).filter((url) => url !== "#")));
           const cancellable = ["payment_pending", "open", "assigned", "in_progress", "submitted", "revision_requested"].includes(r.status);
 
           return (
-            <div key={r.id} className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+            <div key={r.id} className="rounded-2xl border border-[var(--line)] bg-white p-4 sm:p-5">
               {/* Header */}
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex-1 min-w-0">
+                <div className="grow basis-48 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 mb-1">
                     <span className={["inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold", statusColor].join(" ")}>
                       {statusLabel}
                     </span>
-                    <span className="text-xs text-gray-400">{PLATFORM_LABELS[r.platform]}</span>
+                    <span className="text-xs text-gray-400">{PLATFORM_LABELS[r.platform]} · {r.duration_seconds}초</span>
                     {deadline && <DeadlineCountdown deadline={deadline} />}
                   </div>
                   <h3 className="font-bold text-gray-900">{r.title}</h3>
-                  <p className="mt-0.5 text-sm text-gray-500 line-clamp-2">{r.requirements}</p>
+                  <p className="mt-1 max-h-48 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-gray-500">{r.requirements}</p>
                 </div>
                 <div className="text-right shrink-0">
                   <div className="text-sm text-gray-500">제작비</div>
@@ -100,7 +102,7 @@ export default async function AdminRequestsPage({ searchParams: searchParamsP }:
                 <div className="flex gap-1.5">
                   <span className="text-gray-500">의뢰자</span>
                   <span className="font-medium text-gray-800">
-                    {r.requester_company ?? (db.profiles.some((p) => p.id === r.buyer_id && p.role === "admin") ? "셀러클립" : nameOf(db, r.buyer_id))}
+                    {r.requester_company ?? (db.profiles.some((p) => p.id === r.buyer_id && p.role === "admin") ? "애드픽업" : nameOf(db, r.buyer_id))}
                     {r.requester_name && ` (${r.requester_name})`}
                   </span>
                 </div>
@@ -120,11 +122,11 @@ export default async function AdminRequestsPage({ searchParams: searchParamsP }:
                     <span className="font-medium text-gray-800">{curS}/{maxC}명</span>
                   </div>
                 )}
-                {r.reference_url && (
-                  <a href={safeHref(r.reference_url)} target="_blank" rel="noreferrer" className="text-blue-600 underline text-sm">
-                    참고 자료
+                {references.map((url, index) => (
+                  <a key={url} href={url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-purple underline">
+                    참고 자료{references.length > 1 ? ` ${index + 1}` : ""}
                   </a>
-                )}
+                ))}
               </div>
 
               {/* Progress bar */}
@@ -132,7 +134,7 @@ export default async function AdminRequestsPage({ searchParams: searchParamsP }:
                 <div className="mt-3">
                   <div className="w-full rounded-full bg-gray-100 h-1.5 overflow-hidden">
                     <div
-                      className="h-1.5 rounded-full bg-gradient-to-r from-blue-400 to-blue-500 transition-all"
+                      className="h-1.5 rounded-full bg-brand-purple transition-all"
                       style={{ width: `${Math.min(100, Math.round((curS / maxC) * 100))}%` }}
                     />
                   </div>
@@ -175,8 +177,8 @@ export default async function AdminRequestsPage({ searchParams: searchParamsP }:
                   <div className="space-y-2">
                     {deliveries.map((d) => (
                       <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-100 bg-gray-50 px-4 py-3">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-0.5">
+                        <div className="grow basis-48 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 mb-0.5">
                             <span className="text-sm font-medium text-gray-800">{nameOf(db, d.creator_id)}</span>
                             <span className={["inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold", STATUS_COLORS[d.status] ?? "bg-gray-100 text-gray-600"].join(" ")}>
                               {STATUS_LABELS[d.status] ?? d.status}
@@ -190,13 +192,13 @@ export default async function AdminRequestsPage({ searchParams: searchParamsP }:
                           {d.message && <p className="text-xs text-gray-500 mt-0.5">{d.message}</p>}
                         </div>
                         {d.status === "submitted" && (
-                          <div className="flex w-full flex-wrap items-center gap-2">
+                          <div className="ops-review-actions flex w-full flex-wrap items-center gap-2">
                             <form action={reviewDeliveryAction}>
                               <input type="hidden" name="delivery_id" value={d.id} />
                               <input type="hidden" name="decision" value="approve" />
                               <SubmitButton size="sm" confirmMessage="결과물을 승인하고 제작비를 적립할까요?">승인</SubmitButton>
                             </form>
-                            <form action={reviewDeliveryAction} className="flex min-w-0 flex-1 items-center gap-2">
+                            <form action={reviewDeliveryAction} className="flex min-w-0 grow basis-64 items-center gap-2">
                               <input type="hidden" name="delivery_id" value={d.id} />
                               <input type="hidden" name="decision" value="revision" />
                               <input name="note" required maxLength={1000} aria-label="수정 요청 내용" placeholder="수정할 내용 (작업자에게 전달)" className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm" />
@@ -210,10 +212,10 @@ export default async function AdminRequestsPage({ searchParams: searchParamsP }:
                 </div>
               )}
               {cancellable && (
-                <form action={cancelRequestAction} className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+                <form action={cancelRequestAction} className="ops-compact-form mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
                   <input type="hidden" name="request_id" value={r.id} />
                   <label htmlFor={`cancel-reason-${r.id}`} className="sr-only">취소 사유</label>
-                  <input id={`cancel-reason-${r.id}`} name="reason" aria-label="취소 사유" placeholder="취소 사유 (신청자와 작업자에게 전달)" className="min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm" />
+                  <input id={`cancel-reason-${r.id}`} name="reason" aria-label="취소 사유" placeholder="취소 사유 (신청자와 작업자에게 전달)" className="min-w-0 grow basis-48 rounded-lg border border-gray-200 px-3 py-2 text-sm" />
                   <SubmitButton size="sm" variant="outline" confirmMessage={r.payment_id ? `의뢰를 취소하고 결제액 ${r.budget.toLocaleString("ko-KR")}원을 환불 처리할까요?` : "의뢰를 취소할까요?"}>
                     {r.payment_id ? "의뢰 취소·환불" : "의뢰 취소"}
                   </SubmitButton>

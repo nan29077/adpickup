@@ -9,7 +9,7 @@ import fs from "fs";
 import path from "path";
 import { DATA_DIR } from "../runtime-path.mjs";
 import type { Database } from "../schema";
-import { seedDatabase, createProductionDatabase, seedProductCategories, seedDemoProducts, seedDemoOrders, defaultCafe24Settings } from "../seed";
+import { DEFAULT_BANNER_TITLE, seedDatabase, createProductionDatabase, seedProductCategories, seedDemoProducts, seedDemoOrders, defaultCafe24Settings } from "../seed";
 import { syncAllCampaignVideos } from "../distribution";
 import { profileAvatarForSeed } from "../profile-avatars";
 
@@ -213,6 +213,7 @@ function migrateSiteCopy(db: Database): void {
   if (!st) return;
   const banners = (st.site_banners ?? []) as Array<Record<string, unknown>>;
   for (const b of banners) {
+    if (b.id === "banner-1" && b.title === "셀러클립과 함께하는 첫 숏폼 캠페인") b.title = DEFAULT_BANNER_TITLE;
     if (b.subtitle === "숏폼 영상 제작부터 배포, 판매까지 한 곳에서") b.subtitle = "캠페인 배포·영상 제작·쇼츠 커머스·추천 수당까지 한 곳에서";
     if (b.cta_label === "무료로 시작하기") b.cta_label = "추천 코드로 가입하기";
     if (b.cta_href === "/register") b.cta_href = "/signup";

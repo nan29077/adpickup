@@ -1,5 +1,8 @@
 "use client";
 
+import Image from "next/image";
+import { Heart } from "lucide-react";
+import { Button, EmptyState, LinkButton } from "@/components/ui";
 import { ModalShell } from "@/components/modal-shell";
 import { blocksReapply } from "@/lib/participation-rules";
 import { useState, useTransition } from "react";
@@ -26,9 +29,12 @@ import { formatDate } from "@/lib/date";
 
 // ─── 타입 ──────────────────────────────────────────────────────────────────
 
+type CreatorCampaign = AdCampaign & { cover: string };
+
 interface Props {
+  initialTab: Tab;
   initialWork?: string;
-  campaigns: AdCampaign[];
+  campaigns: CreatorCampaign[];
   myParticipations: CampaignParticipation[];
   initialComments: Record<string, CampaignComment[]>;
   initialDirectMessages: Record<string, CampaignDirectMessage[]>;
@@ -53,7 +59,7 @@ type ParticipationType = "deploy" | "video_production";
 
 /** available 탭에서 사용하는 가상 엔트리 */
 interface AvailableEntry {
-  campaign: AdCampaign;
+  campaign: CreatorCampaign;
   participationType: ParticipationType;
 }
 
@@ -151,7 +157,7 @@ function SubmissionStatusBadge({ status }: { status: CampaignSubmission["status"
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-semibold text-brand-purple">
+    <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-semibold text-violet-700">
       <Clock size={11} strokeWidth={2} /> 검토 중
     </span>
   );
@@ -203,7 +209,7 @@ function SubmissionCommentForm({
       <button
         type="submit"
         disabled={isPending || !text.trim()}
-        className="flex items-center gap-1 rounded-xl bg-brand-purple px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
+        className="flex items-center gap-1 rounded-xl bg-brand-purple px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-600 disabled:opacity-50"
       >
         <Send size={11} /> 전송
       </button>
@@ -237,28 +243,28 @@ function DetailRow({ label, value }: { label: string; value?: React.ReactNode })
 
 function Stepper({ currentStep, rejected }: { currentStep: number; rejected?: boolean }) {
   return (
-    <div className="flex items-center gap-0 w-full mt-3">
+    <div className="mt-4 grid w-full grid-cols-4">
       {STEPS.map((label, i) => {
         const done = i < currentStep;
         const active = i === currentStep;
         const isLast = i === STEPS.length - 1;
         const stepRejected = rejected && active;
         return (
-          <div key={label} className="flex items-center flex-1">
-            <div className="flex flex-col items-center flex-1">
+          <div key={label} className="relative" aria-current={active ? "step" : undefined}>
+            <div className="flex flex-col items-center">
               <div
                 className={[
                   "h-7 w-7 rounded-full border-2 flex items-center justify-center text-xs font-bold",
-                  done ? "bg-brand-purple border-brand-purple text-white" :
+                  done ? "bg-brand-purple border-violet-500 text-white" :
                   stepRejected ? "bg-red-500 border-red-500 text-white" :
-                  active ? "bg-white border-brand-purple text-brand-purple" :
+                  active ? "bg-white border-violet-500 text-brand-purple" :
                   "bg-white border-gray-300 text-gray-400",
                 ].join(" ")}
               >
                 {done ? <Check size={13} strokeWidth={2.5} /> : i + 1}
               </div>
               <span className={[
-                "mt-1 text-[10px] text-center leading-tight",
+                "mt-1.5 text-xs text-center leading-tight",
                 done ? "text-brand-purple font-semibold" :
                 stepRejected ? "text-red-600 font-semibold" :
                 active ? "text-brand-purple font-semibold" :
@@ -268,7 +274,7 @@ function Stepper({ currentStep, rejected }: { currentStep: number; rejected?: bo
               </span>
             </div>
             {!isLast && (
-              <div className={["h-0.5 flex-1 mt-[-14px]", done ? "bg-brand-purple" : "bg-gray-200"].join(" ")} />
+              <div className={["absolute left-[calc(50%+18px)] top-[13px] h-0.5 w-[calc(100%-36px)]", done ? "bg-violet-400" : "bg-gray-200"].join(" ")} />
             )}
           </div>
         );
@@ -290,6 +296,7 @@ export function CreatorCampaignsUI({
   initialSubmissionComments = {},
   profileMap = {},
   initialWork,
+  initialTab,
   expectedRewards = {},
   distributionInfo = {},
   myAssignedVideos = {},
@@ -302,7 +309,7 @@ export function CreatorCampaignsUI({
     if (!r) return 0;
     return ptype === "video_production" ? r.video : r.deploy;
   };
-  const [tab, setTab] = useState<Tab>("available");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [selectedEntry, setSelectedEntry] = useState<{ campaignId: string; participationType: ParticipationType } | null>(null);
   const [participations, setParticipations] = useState(myParticipations);
   const [directMessages, setDirectMessages] = useState(initialDirectMessages);
@@ -366,7 +373,7 @@ export function CreatorCampaignsUI({
 
   // ─── 가상 available 엔트리 계산 ─────────────────────────────────────────
 
-  const [work, setWork] = useState(initialWork === "short" ? "숏폼 배포" : initialWork === "blog" ? "블로그 배포" : initialWork === "instagram" ? "Instagram 배포" : "전체");
+  const [work, setWork] = useState(initialWork === "video" ? "영상 제작" : initialWork === "short" ? "숏폼 배포" : initialWork === "blog" ? "블로그 배포" : initialWork === "instagram" ? "Instagram 배포" : "전체");
   const availableEntries: AvailableEntry[] = [];
   for (const c of campaigns) {
     if (!["recruiting", "published", "in_progress", "active", "submitted"].includes(c.status)) continue;
@@ -400,7 +407,7 @@ export function CreatorCampaignsUI({
 
   const myParticipationItems = participations
     .map((p) => ({ participation: p, campaign: campaigns.find((c) => c.id === p.campaign_id) }))
-    .filter((item): item is { participation: CampaignParticipation; campaign: AdCampaign } => item.campaign != null);
+    .filter((item): item is { participation: CampaignParticipation; campaign: CreatorCampaign } => item.campaign != null);
 
   const workOptions = ["전체", "블로그 배포", "Instagram 배포", "영상 제작", "숏폼 배포"];
   const visibleEntries = availableEntries.filter(({campaign, participationType}) => {
@@ -516,105 +523,68 @@ export function CreatorCampaignsUI({
 
   // ─── 캠페인 카드 (available 탭) ──────────────────────────────────────────
 
-  function AvailableCampaignCard({ entry }: { entry: AvailableEntry }) {
-    const { campaign: c, participationType } = entry;
+  function renderAvailableCampaign({ campaign: c, participationType }: AvailableEntry) {
     const { limit = 0, active: currentCount = 0 } = distributionInfo[c.id]?.capacity?.[participationType] ?? {};
     const isFull = limit > 0 && currentCount >= limit;
     const opensOn = distributionInfo[c.id]?.opensOn;
 
+    const saved = favorites.has(c.id);
+    const video = participationType === "video_production";
     return (
-      <div
-        className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm cursor-pointer hover:shadow-md transition-shadow"
-        onClick={() => openEntry(c.id, participationType)}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-1">
+      <article className="creator-campaign" key={`${c.id}-${participationType}`}>
+        <div className="creator-campaign-copy">
+          <Image src={c.cover} width={96} height={116} unoptimized alt="" />
+          <div>
+            <div className="flex flex-wrap items-center gap-1.5 pr-8">
               {participationTypeBadge(participationType)}
-              {opensOn && (
-                <span className="inline-flex items-center rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-bold text-violet-800">시작 예정</span>
-              )}
-              {isFull && (
-                <span className="inline-flex items-center rounded-full bg-gray-700 px-2.5 py-0.5 text-xs font-bold text-white">
-                  참여마감
-                </span>
-              )}
+              {opensOn && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">시작 예정</span>}
             </div>
-            <h3 className="font-bold text-gray-900 truncate">{c.title}</h3>
-            <p className="mt-0.5 text-sm text-gray-500 line-clamp-2">{c.description}</p>
-            <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-400">
-              <span>{CAMPAIGN_TYPE_LABELS[c.campaign_type]}</span>
-              <span>·</span>
-              <span>{c.platforms.map((p) => PLATFORM_LABELS[p]).join(", ")}</span>
-              {participationType === "deploy" && c.distribution_count > 0 && (
-                <><span>·</span><span>배포 {c.distribution_count}건</span></>
-              )}
-              {participationType === "video_production" && (c.video_production_count ?? 0) > 0 && (
-                <><span>·</span><span>영상제작 {c.video_production_count}건</span></>
-              )}
-            </div>
-            {limit > 0 && (
-              <div className="mt-3">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-semibold text-gray-600">모집 인원 <span className="text-brand-purple">{limit}명</span></span>
-                  <span className="text-xs text-gray-500">현재 <span className="font-semibold text-gray-800">{currentCount}</span>명 참여</span>
-                </div>
-                <div className="w-full rounded-full bg-gray-100 h-2.5 overflow-hidden">
-                  <div
-                    className={[
-                      "h-2.5 rounded-full transition-all",
-                      isFull ? "bg-gray-500" : "bg-gradient-to-r from-brand-purple to-brand-pink",
-                    ].join(" ")}
-                    style={{ width: `${Math.min(100, Math.round((currentCount / limit) * 100))}%` }}
-                  />
-                </div>
-                <div className="mt-0.5 text-right text-[10px] text-gray-400">
-                  {isFull ? "마감" : `${limit - currentCount}명 남음`}
-                </div>
-              </div>
-            )}
+            <h3>
+              <button type="button" aria-haspopup="dialog" onClick={() => openEntry(c.id, participationType)}>
+                {c.title}
+              </button>
+            </h3>
+            <p>{c.description}</p>
           </div>
           <button
             type="button"
-            aria-label={favorites.has(c.id) ? "찜 해제" : "찜하기"}
-            onClick={(event) => { event.stopPropagation(); void toggleFavorite(c.id); }}
-            className={`shrink-0 rounded-full border px-3 py-1 text-sm font-bold ${favorites.has(c.id) ? "border-violet-300 bg-violet-50 text-brand-purple" : "border-gray-200 text-gray-400"}`}
+            className="creator-save"
+            aria-label={saved ? "찜 해제" : "찜하기"}
+            aria-pressed={saved}
+            onClick={() => void toggleFavorite(c.id)}
           >
-            {favorites.has(c.id) ? "★ 찜" : "☆ 찜"}
+            <Heart size={20} fill={saved ? "currentColor" : "none"} />
           </button>
-          <div className="text-right shrink-0">
-            <div className="text-xs text-gray-400">건당 예상 수익</div>
-            <div className="text-sm font-bold text-brand-purple">
-              {formatKRW(rewardFor(c.id, participationType))}
-            </div>
-          </div>
         </div>
-        <div className="mt-3 flex justify-end">
-          {isFull ? (
-            <span className="rounded-xl bg-gray-200 px-4 py-1.5 text-sm font-semibold text-gray-500 cursor-not-allowed">
-              참여마감
-            </span>
-          ) : opensOn ? (
-            <span className="rounded-xl bg-violet-50 px-4 py-1.5 text-sm font-semibold text-violet-800">{opensOn}부터 신청</span>
-          ) : !canJoin ? (
-            <span className="rounded-xl bg-gray-100 px-4 py-1.5 text-xs font-semibold text-gray-500">프로회원 전용</span>
+        <div className="creator-campaign-info">
+          <span>{CAMPAIGN_TYPE_LABELS[c.campaign_type]}</span>
+          <span>{c.platforms.map((p) => PLATFORM_LABELS[p]).join(", ")}</span>
+          <span>{video ? `영상 제작 ${c.video_production_count}건` : `배포 ${c.distribution_count}건`}</span>
+        </div>
+        {limit > 0 && (
+          <div className="creator-capacity">
+            <span>참여 {currentCount} / {limit}명</span>
+            <span>{isFull ? "마감" : `${limit - currentCount}명 남음`}</span>
+            <progress max={Math.max(limit, 1)} value={currentCount} aria-label="참여 인원" />
+          </div>
+        )}
+        <div className="creator-campaign-bottom">
+          <div>건당 예상 수익<strong>{formatKRW(rewardFor(c.id, participationType))}</strong></div>
+          {isFull || opensOn || !canJoin ? (
+            <span>{isFull ? "참여 마감" : opensOn ? `${opensOn}부터 신청` : "프로회원 전용"}</span>
           ) : (
-            <button
-              onClick={(e) => { e.stopPropagation(); handleJoin(c.id, participationType); }}
-              disabled={isPending}
-              className="rounded-xl bg-gradient-to-r from-brand-purple to-brand-pink px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-            >
+            <Button type="button" onClick={() => handleJoin(c.id, participationType)} disabled={isPending}>
               {participationTypeLabel(participationType)} 신청
-            </button>
+            </Button>
           )}
         </div>
-      </div>
+      </article>
     );
   }
 
   // ─── 내 참여 카드 (my 탭) ────────────────────────────────────────────────
 
-  function MyParticipationCard({ participation, campaign: c }: { participation: CampaignParticipation; campaign: AdCampaign }) {
+  function renderParticipation({ participation, campaign: c }: { participation: CampaignParticipation; campaign: CreatorCampaign }) {
     const ptype = participation.participation_type ?? "deploy";
     const step = participationStep(participation.status);
     const isRejected = participation.status === "video_rejected" || participation.status === "deploy_rejected";
@@ -624,11 +594,9 @@ export function CreatorCampaignsUI({
     const unreadDMs = myDMs.filter((m) => !m.read && m.from_role !== "creator").length;
 
     return (
-      <div
-        className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm cursor-pointer hover:shadow-md transition-shadow"
-        onClick={() => openEntry(c.id, ptype)}
-      >
-        <div className="flex items-start justify-between gap-3">
+      <div className="creator-campaign" key={participation.id}>
+        <div className="creator-campaign-copy">
+          <Image src={c.cover} width={96} height={116} unoptimized alt="" />
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-1">
               {participationTypeBadge(ptype)}
@@ -643,7 +611,11 @@ export function CreatorCampaignsUI({
                 </span>
               )}
             </div>
-            <h3 className="font-bold text-gray-900 truncate">{c.title}</h3>
+            <h3>
+              <button type="button" aria-haspopup="dialog" onClick={() => openEntry(c.id, ptype)}>
+                {c.title}
+              </button>
+            </h3>
             <p className="mt-0.5 text-sm text-gray-500 line-clamp-2">{c.description}</p>
             <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-400">
               <span>{CAMPAIGN_TYPE_LABELS[c.campaign_type]}</span>
@@ -651,18 +623,15 @@ export function CreatorCampaignsUI({
               <span>{ptype === "deploy" && participation.platform ? `내 배포: ${PLATFORM_LABELS[participation.platform] ?? participation.platform}` : c.platforms.map((p) => PLATFORM_LABELS[p]).join(", ")}</span>
             </div>
           </div>
-          <div className="text-right shrink-0">
-            <div className="text-xs text-gray-400">건당 예상 수익</div>
-            <div className="text-sm font-bold text-brand-purple">
-              {formatKRW(rewardFor(c.id, ptype))}
-            </div>
-          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-1 text-sm text-gray-500">
+          건당 예상 수익 <strong className="text-base text-brand-purple">{formatKRW(rewardFor(c.id, ptype))}</strong>
         </div>
         <Stepper currentStep={step} rejected={isRejected} />
         {statusGuidance(participation.status) && (
           <div className={[
             "mt-2 rounded-lg px-3 py-1.5 text-xs font-medium",
-            isRejected ? "bg-red-50 text-red-700" : "bg-violet-50 text-brand-purple",
+            isRejected ? "bg-red-50 text-red-700" : "bg-violet-50 text-violet-700",
           ].join(" ")}>
             {statusGuidance(participation.status)}
           </div>
@@ -673,7 +642,11 @@ export function CreatorCampaignsUI({
 
   // ─── 상세 모달 ───────────────────────────────────────────────────────────
 
-  function Modal() {
+  const feedback = toast && (
+    <div role="status" className="creator-campaign-feedback">{toast}</div>
+  );
+
+  function renderModal() {
     if (!selectedCampaign || !selectedEntry) return null;
     const c = selectedCampaign;
     const participation = selectedParticipation;
@@ -700,10 +673,12 @@ export function CreatorCampaignsUI({
       <ModalShell
         onClose={() => setSelectedEntry(null)}
         label={c.title}
-        panelClassName="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl"
+        before={feedback}
+        panelClassName="creator-campaign-detail relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl"
       >
           <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-gray-100 bg-white px-6 py-4">
-            <div>
+            <Image src={c.cover} width={56} height={68} unoptimized alt="" className="h-16 w-12 rounded-lg object-cover" />
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 mb-1">
                 {participationTypeBadge(ptype)}
               </div>
@@ -713,7 +688,7 @@ export function CreatorCampaignsUI({
               type="button"
               aria-label="닫기"
               onClick={() => setSelectedEntry(null)}
-              className="shrink-0 rounded-xl p-1.5 text-gray-400 hover:bg-gray-100"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-gray-600 hover:bg-gray-100"
             >
               <X size={18} strokeWidth={2} />
             </button>
@@ -738,7 +713,7 @@ export function CreatorCampaignsUI({
               {ptype === "deploy" && participation?.platform && (
                 <div className="flex justify-between">
                   <span className="text-gray-500">내 배포 플랫폼</span>
-                  <span className="font-semibold text-brand-purple">{PLATFORM_LABELS[participation.platform] ?? participation.platform}</span>
+                  <span className="font-semibold text-violet-700">{PLATFORM_LABELS[participation.platform] ?? participation.platform}</span>
                 </div>
               )}
               {ptype === "deploy" && c.distribution_count > 0 && (
@@ -870,7 +845,7 @@ export function CreatorCampaignsUI({
                 <div className="text-sm font-semibold text-gray-700 mb-1">내 진행 상황</div>
                 <div className={[
                   "rounded-xl border px-4 py-2 text-sm font-medium",
-                  isRejected ? "border-red-200 bg-red-50 text-red-700" : "border-violet-200 bg-violet-50 text-brand-purple",
+                  isRejected ? "border-red-200 bg-red-50 text-red-700" : "border-violet-200 bg-violet-50 text-violet-700",
                 ].join(" ")}>
                   {statusLabel(participation.status)}
                 </div>
@@ -878,7 +853,7 @@ export function CreatorCampaignsUI({
                 {statusGuidance(participation.status) && (
                   <div className={[
                     "mt-2 rounded-lg px-3 py-1.5 text-xs font-medium",
-                    isRejected ? "bg-red-50 text-red-700" : "bg-violet-50 text-brand-purple",
+                    isRejected ? "bg-red-50 text-red-700" : "bg-violet-50 text-violet-700",
                   ].join(" ")}>
                     {statusGuidance(participation.status)}
                   </div>
@@ -910,7 +885,7 @@ export function CreatorCampaignsUI({
                   className="w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
                 />
                 <div>
-                  <label className="text-xs font-medium text-brand-purple mb-1 block">영상 원본 파일 첨부 (선택)</label>
+                  <label className="text-xs font-medium text-violet-700 mb-1 block">영상 원본 파일 첨부 (선택)</label>
                   <input
                     type="file"
                     accept="video/*"
@@ -921,7 +896,7 @@ export function CreatorCampaignsUI({
                     }}
                     className="w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-xs text-gray-600 focus:outline-none"
                   />
-                  {videoFile && <p className="mt-1 text-[10px] text-brand-purple">첨부됨: {videoFile.name}</p>}
+                  {videoFile && <p className="mt-1 text-xs text-violet-700">첨부됨: {videoFile.name}</p>}
                 </div>
                 <textarea
                   placeholder="영상 설명 (선택)"
@@ -932,7 +907,7 @@ export function CreatorCampaignsUI({
                 <button
                   onClick={() => handleVideoSubmit(c.id)}
                   disabled={isPending}
-                  className="w-full rounded-xl bg-brand-purple py-2 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
+                  className="w-full rounded-xl bg-brand-purple py-2 text-sm font-semibold text-white hover:bg-violet-600 disabled:opacity-50"
                 >
                   영상 제출하기
                 </button>
@@ -961,7 +936,7 @@ export function CreatorCampaignsUI({
                   <div className="text-sm font-semibold text-violet-800">📥 배포할 영상 — 퍼가서 내 채널에 올리세요</div>
                   {assigned && (
                     <span className={[
-                      "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                      "rounded-full px-2 py-0.5 text-xs font-semibold",
                       downloaded ? "bg-green-100 text-green-700" : "bg-violet-200 text-violet-800",
                     ].join(" ")}>
                       {assigned.status === "distributed" ? "배포완료" : downloaded ? "다운로드됨" : "내게 분배됨"}
@@ -977,7 +952,7 @@ export function CreatorCampaignsUI({
                     rel="noreferrer"
                     download={assigned?.file_name ?? ""}
                     onClick={markDownloaded}
-                    className="rounded-lg bg-brand-purple px-3 py-2 text-xs font-semibold text-white hover:bg-violet-700"
+                    className="rounded-lg bg-brand-purple px-3 py-2 text-xs font-semibold text-white hover:bg-violet-600"
                   >
                     ⬇ 영상 다운로드(퍼가기)
                   </a>
@@ -989,12 +964,12 @@ export function CreatorCampaignsUI({
                         showToast("영상 링크를 복사했습니다");
                       }
                     }}
-                    className="rounded-lg border border-violet-400 px-3 py-2 text-xs font-semibold text-brand-purple hover:bg-violet-100"
+                    className="rounded-lg border border-violet-400 px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-100"
                   >
                     🔗 영상 링크 복사
                   </button>
                 </div>
-                <p className="text-xs text-brand-purple">
+                <p className="text-xs text-violet-700">
                   이 영상은 회원님에게 배타적으로 분배된 영상입니다. 다운로드해 본인 SNS 채널에 업로드한 뒤, 아래에 게시물 링크를 제출하면 배포 수익이 지급됩니다.
                 </p>
               </div>
@@ -1082,7 +1057,7 @@ export function CreatorCampaignsUI({
               <button
                 onClick={() => handleJoin(c.id, ptype)}
                 disabled={isPending}
-                className="w-full rounded-xl bg-gradient-to-r from-brand-purple to-brand-pink py-3 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
+                className="w-full rounded-xl bg-brand-purple py-3 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
               >
                 {participationTypeLabel(ptype)} 신청하기
               </button>
@@ -1109,7 +1084,7 @@ export function CreatorCampaignsUI({
                 <div className="flex items-center gap-2 mb-3">
                   <div className="text-sm font-semibold text-gray-700">운영자와 채팅</div>
                   {myDMs.filter((m) => !m.read && m.from_role !== "creator").length > 0 && (
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-purple text-white text-[10px] font-bold">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-purple text-white text-xs font-bold">
                       {myDMs.filter((m) => !m.read && m.from_role !== "creator").length}
                     </span>
                   )}
@@ -1134,75 +1109,49 @@ export function CreatorCampaignsUI({
   // ─── 렌더 ──────────────────────────────────────────────
 
   return (
-    <div>
-      {toast && (
-        <div className="fixed top-4 left-1/2 z-[310] -translate-x-1/2 rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg">
-          {toast}
-        </div>
-      )}
+    <div className="creator-campaigns">
+      {!selectedCampaign && feedback}
 
-      <div className="flex gap-1 rounded-xl bg-gray-100 p-1 mb-6">
-        {(["available", "favorites", "my"] as Tab[]).map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={[
-              "flex-1 rounded-lg py-2 text-sm font-semibold transition-all",
-              tab === t
-                ? "bg-white text-gray-900 shadow-sm"
-                : "text-gray-500 hover:text-gray-800",
-            ].join(" ")}
-          >
-            {t === "available" ? "참여 가능한 캠페인" : t === "favorites" ? "찜한 캠페인" : "내 참여 캠페인"}
+      <div className="creator-campaign-tabs" role="group" aria-label="캠페인 목록">
+        {(["available", "favorites", "my"] as const).map((t) => (
+          <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={t === tab}>
+            {t === "available" ? "참여 가능" : t === "favorites" ? "찜한 캠페인" : "내 참여"}
           </button>
         ))}
       </div>
 
-      {tab !== "my" && <div className="mb-5 flex flex-wrap gap-2" aria-label="일거리 선택">
-        {workOptions.map(name => <button key={name} type="button" aria-pressed={work === name} onClick={() => setWork(name)}
-          className={`rounded-full px-4 py-2 text-sm font-semibold ${work === name ? "bg-brand-purple text-white" : "border bg-white text-gray-600"}`}>{name}</button>)}
+      {tab !== "my" && <div className="creator-filters" role="group" aria-label="일거리 선택">
+        {workOptions.map(name => <button key={name} type="button" aria-pressed={work === name} onClick={() => setWork(name)}>{name}</button>)}
       </div>}
       {/* 모달 */}
-      {Modal()}
+      {renderModal()}
 
       {/* 탭 콘텐츠 */}
       {tab !== "my" ? (
         visibleEntries.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-200 py-14 text-center">
-            <p className="font-semibold text-gray-400">참여 가능한 캠페인이 없습니다</p>
-            <p className="mt-1 text-sm text-gray-400">{tab === "favorites" ? "관심 캠페인으로 저장한 모집 중 캠페인이 없습니다." : "현재 모집 중인 캠페인이 없습니다. 새 캠페인이 열리면 알림으로 알려드려요."}</p>
-            {tab !== "favorites" && (
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <a href="/creator/social" className="inline-flex min-h-[40px] items-center rounded-full bg-brand-purple px-4 text-sm font-bold text-white">내 SNS 채널 인증하기</a>
-                <a href="/creator/settings" className="inline-flex min-h-[40px] items-center rounded-full border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700">알림 설정</a>
-              </div>
-            )}
-          </div>
+          <EmptyState
+            title={tab === "favorites" ? "찜한 캠페인이 없어요" : "참여 가능한 캠페인이 없어요"}
+            description={work !== "전체" ? "다른 일거리도 살펴보세요." : tab === "favorites" ? "모집 중인 캠페인의 하트를 누르면 여기에 표시돼요." : "새 캠페인이 열리면 알림으로 알려드려요."}
+            action={work !== "전체"
+              ? <Button onClick={() => setWork("전체")}>전체 보기</Button>
+              : tab === "favorites" ? <Button onClick={() => setTab("available")}>캠페인 둘러보기</Button>
+              : <div className="flex flex-wrap justify-center gap-2">
+                  <LinkButton href="/creator/social">SNS 채널 인증하기</LinkButton>
+                  <LinkButton href="/creator/settings" variant="outline">알림 설정</LinkButton>
+                </div>
+            }
+          />
         ) : (
-          <div className="space-y-4">
-            {visibleEntries.map((entry) => (
-              <AvailableCampaignCard
-                key={`${entry.campaign.id}-${entry.participationType}`}
-                entry={entry}
-              />
-            ))}
+          <div className="creator-campaign-grid">
+            {visibleEntries.map(renderAvailableCampaign)}
           </div>
         )
       ) : (
         myParticipationItems.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-200 py-14 text-center">
-            <p className="font-semibold text-gray-400">참여 중인 캠페인이 없습니다</p>
-            <p className="mt-1 text-sm text-gray-400">캠페인에 신청하면 여기에 표시됩니다.</p>
-          </div>
+          <EmptyState title="참여 중인 캠페인이 없어요" description="캠페인에 신청하면 여기에 표시돼요." action={<Button onClick={() => setTab("available")}>캠페인 둘러보기</Button>} />
         ) : (
-          <div className="space-y-4">
-            {myParticipationItems.map(({ participation, campaign }) => (
-              <MyParticipationCard
-                key={participation.id}
-                participation={participation}
-                campaign={campaign}
-              />
-            ))}
+          <div className="creator-campaign-grid">
+            {myParticipationItems.map(renderParticipation)}
           </div>
         )
       )}

@@ -14,19 +14,19 @@ type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 
 const btnBase =
-  "ui-button inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus:ring-2 focus:ring-brand-purple/40";
+  "ui-button inline-flex max-w-full items-center justify-center gap-2 rounded-xl text-center font-semibold transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none";
 const btnVariants: Record<ButtonVariant, string> = {
   primary:
-    "bg-gradient-to-r from-brand-purple to-brand-pink text-white shadow-sm hover:opacity-90",
-  secondary: "bg-brand-yellow text-gray-900 hover:brightness-95",
-  outline: "border border-gray-300 bg-white text-gray-800 hover:bg-gray-50",
-  ghost: "text-gray-700 hover:bg-gray-100",
-  danger: "bg-red-500 text-white hover:bg-red-600",
+    "bg-brand-purple text-white shadow-[0_4px_12px_#693aea1a] hover:bg-[#532bd9]",
+  secondary: "bg-[var(--tint)] text-[#5834db] hover:bg-[#e7e1ff]",
+  outline: "border border-[#dcdce9] bg-white text-[var(--ink)] hover:border-[#c9bcff] hover:bg-[#faf9ff]",
+  ghost: "text-[var(--muted)] hover:bg-[var(--tint)] hover:text-brand-purple",
+  danger: "bg-red-600 text-white hover:bg-red-700",
 };
 const btnSizes: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-sm",
-  md: "h-10 px-4 text-sm",
-  lg: "h-12 px-6 text-base",
+  sm: "min-h-9 px-3 py-1.5 text-sm",
+  md: "min-h-11 px-4 py-2.5 text-sm",
+  lg: "min-h-12 px-6 py-3 text-base",
 };
 
 export const Button = React.forwardRef<
@@ -76,7 +76,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "ui-card rounded-2xl border border-gray-200 bg-white p-5 shadow-sm",
+        "ui-card min-w-0 rounded-[18px] border border-[var(--line)] bg-white p-4 shadow-[0_3px_10px_#25285505] sm:p-6",
         className
       )}
     >
@@ -94,21 +94,10 @@ export function StatCard({
   value: string;
   accent?: "purple" | "pink" | "yellow" | "gray";
 }) {
-  const ring: Record<string, string> = {
-    purple: "from-brand-purple/10 to-brand-pink/10",
-    pink: "from-brand-pink/10 to-brand-yellow/10",
-    yellow: "from-brand-yellow/20 to-brand-pink/10",
-    gray: "from-gray-100 to-gray-50",
-  };
   return (
-    <div
-      className={cn(
-        "ui-stat rounded-2xl border border-gray-200 bg-gradient-to-br p-5 shadow-sm",
-        ring[accent]
-      )}
-    >
-      <div className="text-sm text-gray-600">{label}</div>
-      <div className="mt-1 text-2xl font-extrabold text-gray-900">{value}</div>
+    <div className="ui-stat" data-accent={accent}>
+      <div>{label}</div>
+      <strong>{value}</strong>
     </div>
   );
 }
@@ -124,7 +113,7 @@ export function Label({
   required?: boolean;
 }) {
   return (
-    <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium text-gray-700">
+    <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-semibold text-[#38384f]">
       {children}
       {required && <span className="ml-0.5 text-red-500">*</span>}
     </label>
@@ -132,7 +121,7 @@ export function Label({
 }
 
 const inputCls =
-  "w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-brand-purple focus:outline-none focus:ring-2 focus:ring-brand-purple/30";
+  "ui-input min-h-11 w-full min-w-0 max-w-full rounded-xl border border-[#dadbe8] bg-white px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[#86869b] focus:border-brand-purple focus:outline-none focus:ring-[3px] focus:ring-brand-purple/15 disabled:bg-[var(--canvas)]";
 
 export const Input = React.forwardRef<
   HTMLInputElement,
@@ -204,12 +193,12 @@ export function Field({
     });
   }
   return (
-    <div className={className}>
+    <div className={cn("min-w-0", className)}>
       <Label htmlFor={linkedFor} required={required}>
         {label}
       </Label>
       {content}
-      {hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
+      {hint && <p className="mt-1.5 text-xs leading-5 text-[var(--muted)]">{hint}</p>}
     </div>
   );
 }
@@ -221,7 +210,7 @@ const toneCls: Record<BadgeTone, string> = {
   yellow: "bg-yellow-100 text-yellow-800",
   red: "bg-red-100 text-red-700",
   blue: "bg-blue-100 text-blue-700",
-  purple: "bg-purple-100 text-purple-700",
+  purple: "bg-[var(--tint)] text-[#5834db]",
 };
 
 export function Badge({
@@ -252,24 +241,50 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 // --- Table --------------------------------------------------------------
+type TablePart = { children?: React.ReactNode };
+
+// 한 행의 열 제목을 모바일에서도 그대로 사용한다. 같은 폼을 두 번 렌더링하지 않는다.
+function labeledRows(children: React.ReactNode) {
+  const head = React.Children.toArray(children).find(
+    (node): node is React.ReactElement<TablePart> => React.isValidElement(node) && node.type === "thead"
+  );
+  const headerRow = head?.props.children;
+  if (!React.isValidElement<TablePart>(headerRow) || headerRow.type !== "tr") return children;
+  const labels = React.Children.toArray(headerRow.props.children).map((cell) =>
+    React.isValidElement<TablePart>(cell) ? cell.props.children : null
+  );
+  return React.Children.map(children, section => {
+    if (!React.isValidElement<TablePart>(section) || section.type !== "tbody") return section;
+    return React.cloneElement(section, {}, React.Children.map(section.props.children, row => {
+      if (!React.isValidElement<TablePart>(row) || row.type !== "tr") return row;
+      return React.cloneElement(row, {}, React.Children.map(row.props.children, (cell, index) =>
+        React.isValidElement<{ label?: React.ReactNode }>(cell) && cell.type === Td
+          ? React.cloneElement(cell, { label: labels[index] })
+          : cell
+      ));
+    }));
+  });
+}
+
 export function Table({ children }: { children: React.ReactNode }) {
   return (
     <TableScroll>
-      <table className="w-full text-left text-sm">{children}</table>
+      <table className="ui-table w-full text-left text-sm">{labeledRows(children)}</table>
     </TableScroll>
   );
 }
 export function Th({ children, className }: { children?: React.ReactNode; className?: string }) {
   return (
-    <th className={cn("whitespace-nowrap px-4 py-3 font-semibold text-gray-600", className)}>
+    <th scope="col" className={cn("whitespace-nowrap px-4 py-3 font-semibold text-[var(--muted)]", className)}>
       {children}
     </th>
   );
 }
-export function Td({ children, className }: { children?: React.ReactNode; className?: string }) {
+export function Td({ children, className, label }: { children?: React.ReactNode; className?: string; label?: React.ReactNode }) {
   return (
-    <td className={cn("whitespace-nowrap border-t border-gray-100 px-4 py-3 text-gray-800", className)}>
-      {children}
+    <td className={cn("whitespace-nowrap border-t border-gray-100 px-4 py-3 text-[#39394f]", className)}>
+      {label && <span aria-hidden="true" className="ui-cell-label">{label}</span>}
+      <div className="ui-cell-value">{children}</div>
     </td>
   );
 }
@@ -285,10 +300,10 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-6 py-14 text-center">
-      <div className="ui-empty"><Inbox size={30} strokeWidth={1.6} /></div>
-      <h3 className="mt-3 text-base font-semibold text-gray-800">{title}</h3>
-      {description && <p className="mt-1 max-w-sm text-sm text-gray-500">{description}</p>}
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#dcdbea] bg-white px-4 py-9 text-center sm:px-6 sm:py-14">
+      <div className="ui-empty grid h-14 w-14 place-items-center rounded-2xl bg-[var(--tint)] text-brand-purple"><Inbox size={28} strokeWidth={1.7} /></div>
+      <h3 className="mt-3 text-base font-semibold">{title}</h3>
+      {description && <p className="mt-1 max-w-sm text-sm leading-relaxed text-[var(--muted)]">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -305,12 +320,12 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="ui-heading mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-extrabold text-gray-900">{title}</h1>
-        {description && <p className="mt-1 text-sm text-gray-500">{description}</p>}
+    <div className="ui-heading mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
+      <div className="min-w-0">
+        <h1 className="text-[clamp(24px,2.2vw,32px)] font-extrabold leading-[1.3] tracking-[-.045em]">{title}</h1>
+        {description && <p className="mt-1.5 text-sm leading-relaxed text-[var(--muted)] sm:text-[15px]">{description}</p>}
       </div>
-        {action && <div>{action}</div>}
+      {action && <div className="min-w-0 max-w-full">{action}</div>}
     </div>
   );
 }

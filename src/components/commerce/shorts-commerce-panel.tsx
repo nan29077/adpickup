@@ -77,6 +77,7 @@ export function ShortsCommercePanel({
     return (
       <button
         type="button"
+        aria-pressed={on}
         onClick={() => toggle(p.id)}
         className={
           "flex gap-3 rounded-xl border p-3 text-left transition " +
@@ -90,7 +91,7 @@ export function ShortsCommercePanel({
           <div className="h-16 w-16 shrink-0 rounded-lg bg-gray-100" />
         )}
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold text-gray-900">{p.name}</div>
+          <div className="line-clamp-2 text-sm font-semibold text-gray-900">{p.name}</div>
           <div className="mt-0.5 text-sm font-bold text-brand-purple">{formatKRW(p.price)}</div>
           <div className="text-xs text-gray-500">
             예상 수익 {formatKRW(creatorCommission(p))} <span className="text-gray-400">({p.commission_rate}%)</span>
@@ -103,7 +104,7 @@ export function ShortsCommercePanel({
             </div>
           )}
         </div>
-        <div className={"flex shrink-0 items-center gap-1 self-start text-xs font-bold " + (on ? "text-brand-purple" : "text-gray-300")}>
+        <div className={"flex shrink-0 items-center gap-1 self-start text-xs font-bold " + (on ? "text-brand-purple" : "text-gray-500")}>
           {on ? (<><IconCheck size={14} /> 연동</>) : "선택"}
         </div>
       </button>
@@ -119,7 +120,7 @@ export function ShortsCommercePanel({
         </p>
 
         {channels.length === 0 && (
-          <div className="mb-4 rounded-xl bg-brand-yellow/10 px-3 py-2 text-sm text-gray-700">
+          <div className="mb-4 rounded-xl bg-[var(--tint)] px-3 py-2 text-sm text-gray-700">
             아직 운영 유튜브 채널이 없습니다. <a href="/creator/social" className="font-bold text-brand-purple underline">운영 채널 등록</a> 후 이용하면 더 편리합니다.
           </div>
         )}
@@ -155,11 +156,11 @@ export function ShortsCommercePanel({
           </Field>
 
           <div>
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
               <h3 className="text-sm font-bold text-gray-800">
                 추천 상품 <span className="text-gray-400">({selected.length}개 선택됨)</span>
               </h3>
-              <button type="button" onClick={() => setShowAll((v) => !v)} className="text-xs font-semibold text-brand-purple">
+              <button type="button" onClick={() => setShowAll((v) => !v)} className="min-h-11 text-sm font-semibold text-brand-purple">
                 {showAll ? "추천만 보기" : "전체 상품에서 찾기"}
               </button>
             </div>
@@ -186,7 +187,7 @@ export function ShortsCommercePanel({
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <SubmitButton>{editId ? "수정 저장" : "쇼츠 저장"}</SubmitButton>
             {editId && (
               <Button type="button" variant="outline" onClick={() => {

@@ -18,9 +18,9 @@ function RadioChip({ name, value, checked, onChange, children }: {
   children: React.ReactNode;
 }) {
   return (
-    <label className="cursor-pointer">
+    <label className="min-w-0 cursor-pointer">
       <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="peer sr-only" />
-      <span className="flex h-11 items-center justify-center whitespace-nowrap rounded-xl border border-gray-200 bg-white px-3 text-sm font-medium text-gray-600 transition hover:border-violet-300 peer-checked:border-brand-purple peer-checked:bg-violet-50 peer-checked:font-semibold peer-checked:text-brand-purple peer-focus-visible:ring-2 peer-focus-visible:ring-brand-purple/40">
+      <span className="flex min-h-11 items-center justify-center rounded-xl border border-[var(--line)] bg-white px-1 py-2 text-center text-[13px] font-medium text-[var(--muted)] transition hover:border-brand-purple/50 peer-checked:border-brand-purple peer-checked:bg-[var(--tint)] peer-checked:font-semibold peer-checked:text-brand-purple peer-focus-visible:ring-2 peer-focus-visible:ring-brand-purple/40 sm:px-3 sm:text-sm">
         {children}
       </span>
     </label>
@@ -29,7 +29,7 @@ function RadioChip({ name, value, checked, onChange, children }: {
 
 function ChipGroup({ legend, hideLegend = false, children }: { legend: string; hideLegend?: boolean; children: React.ReactNode }) {
   return (
-    <fieldset>
+    <fieldset className="min-w-0">
       <legend className={hideLegend ? "sr-only" : "mb-1 block text-sm font-medium text-gray-700"}>{legend}</legend>
       {children}
     </fieldset>

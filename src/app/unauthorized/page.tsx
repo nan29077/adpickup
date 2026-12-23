@@ -1,20 +1,17 @@
 import { LinkButton } from "@/components/ui";
 import { IconShield } from "@/components/icons";
+import { AccountPage } from "@/components/marketing/account-page";
+
+export const metadata = { title: "접근 권한 안내", robots: { index: false, follow: false } };
 
 export default function UnauthorizedPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-5 text-center">
-      <IconShield size={56} className="text-gray-400 mx-auto" strokeWidth={1.25} />
-      <h1 className="mt-4 text-2xl font-extrabold text-gray-900">접근 권한이 없습니다</h1>
-      <p className="mt-2 text-sm text-gray-500">
-        요청하신 페이지에 접근할 수 있는 권한이 없습니다.
-      </p>
-      <div className="mt-6 flex gap-2">
-        <LinkButton href="/" variant="outline">
-          홈으로
-        </LinkButton>
-        <LinkButton href="/login">로그인</LinkButton>
+    <AccountPage title="접근 권한이 없습니다" symbol={<IconShield size={52} strokeWidth={1.7} />} showPolicies={false}>
+      <p>이 페이지를 이용할 수 있는 계정으로 로그인해 주세요.</p>
+      <div>
+        <LinkButton size="lg" href="/" variant="outline">홈으로</LinkButton>
+        <LinkButton size="lg" href="/login">로그인</LinkButton>
       </div>
-    </main>
+    </AccountPage>
   );
 }

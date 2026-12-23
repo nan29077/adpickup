@@ -1,0 +1,95 @@
+.sc-support { position: relative; z-index: 80; }
+.sc-support-launcher {
+  position: fixed;
+  right: 24px;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: white;
+  box-shadow: 0 6px 24px #4b32b535;
+  transition: transform .2s, background .2s;
+}
+.sc-support-launcher span { display: none; }
+.sc-support-launcher:hover { background: #532bd9; transform: translateY(-2px); }
+.sc-support-panel {
+  position: fixed;
+  right: 24px;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  width: min(390px, calc(100vw - 24px));
+  height: min(640px, calc(100dvh - 108px - env(safe-area-inset-bottom)));
+  overflow: hidden;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 18px 60px #2118472e;
+}
+.sc-support-head, .sc-support-faq-header, .sc-support-faq-item, .sc-support-faq-item-main,
+.sc-support-head span, .sc-support-form { display: flex; align-items: center; gap: 8px; }
+.sc-support-head { flex-shrink: 0; justify-content: space-between; padding: 14px 12px 14px 18px; }
+.sc-support-head strong { font-size: 17px; font-weight: 760; }
+.sc-support-head span { margin-top: 2px; font-size: 12px; color: var(--muted); }
+.sc-support-head i { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); }
+.sc-support-head button, .sc-support-faq-back, .sc-support-form button { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 12px; }
+.sc-support-head button:hover, .sc-support-faq-back:hover, .sc-support-faq-item:hover { background: var(--canvas); }
+.sc-support-hours { padding: 9px 16px; text-align: center; font-size: 13px; font-weight: 630; background: var(--tint); color: #5336be; }
+.sc-support-hours.is-open { background: #eafaf3; color: #13714b; }
+.sc-support-messages { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 16px; background: var(--canvas); }
+.sc-support-message { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 12px; }
+.sc-support-message.is-user { align-items: flex-end; }
+.sc-support-message p { max-width: 90%; border: 1px solid var(--line); border-radius: 16px 16px 16px 4px; padding: 10px 13px; background: white; font-size: 14px; line-height: 1.55; white-space: pre-wrap; }
+.sc-support-message.is-user p { border-radius: 16px 16px 4px; background: var(--primary); color: white; border-color: transparent; }
+.sc-support-message.is-admin p { background: var(--ink); color: white; }
+.sc-support-speaker { margin: 0 0 4px 3px; color: var(--primary); font-size: 12px; font-weight: 700; }
+.sc-support-login-note { color: var(--muted); font-size: 13px; text-align: center; }
+.sc-support-login-note a { color: var(--primary); font-weight: 680; text-decoration: underline; }
+.sc-support-faq { display: flex; flex-direction: column; max-height: min(220px, 37%); border-top: 1px solid var(--line); }
+.sc-support-faq-header { flex-shrink: 0; padding: 0 16px; min-height: 40px; font-size: 13px; font-weight: 700; }
+.sc-support-faq-back { margin-left: -10px; width: 36px; height: 36px; }
+.sc-support-faq-list { overflow-y: auto; overscroll-behavior: contain; padding: 0 8px; scrollbar-width: thin; }
+.sc-support-faq-item { width: 100%; min-height: 44px; justify-content: space-between; padding: 6px 10px; font-weight: 580; font-size: 14px; text-align: left; border-radius: 10px; }
+.sc-support-faq-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--tint); color: var(--primary); }
+.sc-support-faq-arrow { color: var(--muted); flex-shrink: 0; }
+.sc-support-faq-toggle { min-height: 44px; font-size: 14px; font-weight: 640; color: var(--primary); }
+.sc-support-form { padding: 12px; border-top: 1px solid var(--line); }
+.sc-support-form input { flex: 1; height: 44px; padding: 0 12px; border: 1px solid #dadbe8; border-radius: 12px; font-size: 15px; }
+.sc-support-form input:focus { outline: 2px solid #b4a4ff; }
+.sc-support-form button { background: var(--primary); color: white; }
+.sc-support-form button:disabled { opacity: .45; }
+@media (max-width: 767px) {
+  .sc-support-launcher { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 46px; height: 46px; }
+  .sc-support-panel { right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); height: min(640px, calc(100dvh - 88px - env(safe-area-inset-bottom))); }
+}
+@media (max-height: 500px) {
+  .sc-support-panel { bottom: 8px; height: calc(100dvh - 16px); z-index: 1; }
+  .sc-support-head, .sc-support-form { padding: 4px 10px; }
+  .sc-support-head span { display: none; }
+  .sc-support-faq { max-height: 32%; }
+}
+
+/* 홈에서는 좁은 화면의 캠페인 필터와 버튼 위에 문의 버튼이 겹치지 않게 한다. */
+@media (max-width: 767px) {
+  .questions .sc-support-launcher {
+    position: static;
+    display: inline-flex;
+    gap: 7px;
+    justify-content: center;
+    width: auto;
+    min-height: 44px;
+    padding: 0 15px;
+    margin-top: 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 650;
+  }
+  .questions .sc-support-launcher span { display: inline; }
+  .questions .sc-support-launcher svg { width: 18px; }
+  .questions .sc-support-panel { bottom: max(12px, env(safe-area-inset-bottom)); height: min(640px, calc(100dvh - 30px - env(safe-area-inset-bottom))); }
+}

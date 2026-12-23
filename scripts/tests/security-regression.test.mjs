@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import ts from "typescript";
+import "./payment-preview.mjs";
 
 const root = process.cwd();
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
@@ -46,7 +47,7 @@ test("가상계좌는 입금 대기 상태이면서 만료 직전까지만 유�
   assert.equal(paymentStage({ ...payment, status: "paid" }), "paid");
 });
 
-test("개발 결제는 주문별 상품권 코드와 가상계좌만 허용한다", async () => {
+test("개발 결제의 상품권 PIN과 가상계좌는 주문별 테스트 값만 허용한다", async () => {
   const { isPaymentMethod, previewVoucher } = await loadPureModule("src/lib/payment/methods.ts");
   assert.equal(isPaymentMethod("gift_certificate"), true);
   assert.equal(isPaymentMethod("virtual_account"), true);

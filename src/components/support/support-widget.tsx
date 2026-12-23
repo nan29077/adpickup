@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import "./support.css";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import {
   IconBuilding,
   IconChevronLeft,
   IconChevronRight,
   IconFilm,
-  IconFileText,
   IconInfo,
   IconMegaphone,
   IconMessageSquare,
@@ -31,7 +31,7 @@ type Message = {
 const greeting: Message = {
   id: "welcome",
   sender: "bot",
-  content: "안녕하세요! 셀러클립 문의 도우미예요. 아래 자주 묻는 질문을 선택하거나 궁금한 내용을 직접 입력해 주세요.",
+  content: "안녕하세요! 애드픽업 문의 도우미예요. 아래 자주 묻는 질문을 선택하거나 궁금한 내용을 직접 입력해 주세요.",
   created_at: new Date(0).toISOString(),
 };
 
@@ -167,7 +167,49 @@ export function SupportWidget({ isAuthenticated }: { isAuthenticated: boolean })
   const [availability, setAvailability] = useState<SupportAvailability | null>(null);
   const [showFaq, setShowFaq] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const supportOpen = availability?.isOpen === true;
+
+  useEffect(() => {
+    if (!open) return;
+    const panel = panelRef.current;
+    const viewport = window.visualViewport;
+    function fitPanel() {
+      if (!panel || !viewport) return;
+      // 화면 키보드가 열리면 메시지 입력란을 보이는 뷰포트 안에 둔다.
+      const keyboard = window.innerHeight - viewport.height - viewport.offsetTop;
+      if (keyboard > 120 && viewport.scale === 1) {
+        panel.style.bottom = `${keyboard + 8}px`;
+        panel.style.maxHeight = `${viewport.height - 16}px`;
+      } else {
+        panel.style.removeProperty("bottom");
+        panel.style.removeProperty("max-height");
+      }
+    }
+    function handleOutside(event: Event) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        launcherRef.current?.focus({ preventScroll: true });
+      }
+    }
+    panel?.focus({ preventScroll: true });
+    fitPanel();
+    viewport?.addEventListener("resize", fitPanel);
+    viewport?.addEventListener("scroll", fitPanel);
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      viewport?.removeEventListener("resize", fitPanel);
+      viewport?.removeEventListener("scroll", fitPanel);
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [open]);
 
   const loadAvailability = async () => {
     const response = await fetch("/api/support?availability=1", { cache: "no-store" });
@@ -276,16 +318,16 @@ export function SupportWidget({ isAuthenticated }: { isAuthenticated: boolean })
   };
 
   return (
-    <div className={`sc-support ${open ? "is-open" : ""}`}>
+    <div className={`sc-support ${open ? "is-open" : ""}`} ref={rootRef}>
       {open && (
-        <section className="sc-support-panel" role="dialog" aria-label="회원 문의 채팅">
+        <section className="sc-support-panel" role="dialog" aria-label="회원 문의 채팅" ref={panelRef} tabIndex={-1}>
           {/* 헤더 */}
           <div className="sc-support-head">
             <div>
-              <strong>셀러클립 문의</strong>
+              <strong>애드픽업 문의</strong>
               <span><i /> 상담 챗봇 · 관리자 연결</span>
             </div>
-            <button type="button" onClick={() => setOpen(false)} aria-label="문의창 닫기">
+            <button type="button" onClick={() => { setOpen(false); launcherRef.current?.focus({ preventScroll: true }); }} aria-label="문의창 닫기">
               <IconX size={20} />
             </button>
           </div>
@@ -305,7 +347,7 @@ export function SupportWidget({ isAuthenticated }: { isAuthenticated: boolean })
               <div key={message.id} className={`sc-support-message is-${message.sender}`}>
                 {message.sender !== "user" && (
                   <span className="sc-support-speaker">
-                    {message.sender === "admin" ? "관리자" : "클립 도우미"}
+                    {message.sender === "admin" ? "관리자" : "애드픽업 도우미"}
                   </span>
                 )}
                 <p>{message.content}</p>
@@ -355,13 +397,15 @@ export function SupportWidget({ isAuthenticated }: { isAuthenticated: boolean })
       )}
       <button
         type="button"
+        ref={launcherRef}
         className="sc-support-launcher"
+        aria-haspopup="dialog"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label="문의하기"
       >
         {open ? <IconX size={23} /> : <IconMessageSquare size={23} />}
-        <span>문의하기</span>
+        <span>{open ? "문의 닫기" : "문의하기"}</span>
       </button>
     </div>
   );

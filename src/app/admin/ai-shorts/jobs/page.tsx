@@ -36,18 +36,18 @@ export default async function AdminAiJobsPage({ searchParams: searchParamsP }: {
   return (
     <div className="space-y-6">
       <PageHeader title="AI 작업 모니터" description="모든 크리에이터의 AI 작업과 크레딧 정산 상태. 진행 중 작업을 강제로 취소하면 예약 크레딧이 전액 반환됩니다." />
-      <div className="flex flex-wrap gap-2 text-sm">
+      <nav className="ops-filter" aria-label="작업 상태">
         {[["", "전체"], ["active", "진행 중"], ["failed", "실패"], ["succeeded", "완료"], ["cancelled", "취소"]].map(([v, l]) => (
-          <Link key={v} href={v ? `/admin/ai-shorts/jobs?status=${v}` : "/admin/ai-shorts/jobs"} className={`rounded-full px-3 py-1 ${filter === v ? "bg-brand-purple text-white" : "bg-gray-100 text-gray-700"}`}>{l}</Link>
+          <Link key={v} href={v ? `/admin/ai-shorts/jobs?status=${v}` : "/admin/ai-shorts/jobs"} aria-current={filter === v ? "page" : undefined}>{l}</Link>
         ))}
-      </div>
+      </nav>
       <Card>
         {jobs.length === 0 ? (
           <EmptyState title="작업이 없습니다" />
         ) : (
           <Table>
             <thead>
-              <tr><Th>일시</Th><Th>크리에이터</Th><Th>작업</Th><Th>모델</Th><Th>상태</Th><Th>크레딧(예약/사용)</Th><Th>원가(지출)</Th><Th>오류(관리자용 원문)</Th><Th></Th></tr>
+              <tr><Th>일시</Th><Th>크리에이터</Th><Th>작업</Th><Th>모델</Th><Th>상태</Th><Th>크레딧(예약/사용)</Th><Th>원가(지출)</Th><Th>오류(관리자용 원문)</Th><Th>처리</Th></tr>
             </thead>
             <tbody>
               {jobs.map((j) => (

@@ -1,0 +1,40 @@
+.sc-notification { position: relative; display: flex; align-items: center; }
+.sc-notification-trigger { position: relative; display: grid; width: 40px; height: 42px; place-items: center; border-radius: 12px; color: var(--ink); }
+.sc-notification-trigger:hover, .sc-notification-trigger[aria-expanded=true] { background: var(--tint); color: var(--primary); }
+.sc-notification-count { position: absolute; top: 0; right: -2px; min-width: 18px; padding: 0 4px; background: var(--primary); color: white; border: 2px solid white; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 16px; }
+.sc-notification-panel {
+  position: absolute;
+  z-index: 90;
+  top: calc(100% + 12px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 24px));
+  max-height: calc(100dvh - 92px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 18px 50px #21184726;
+}
+.sc-notification-heading, .sc-notification-heading > div { display: flex; align-items: center; gap: 8px; }
+.sc-notification-heading { justify-content: space-between; min-height: 56px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+.sc-notification-heading strong { font-size: 17px; }
+.sc-notification-heading span { color: var(--primary); font-size: 13px; }
+.sc-notification-heading button { min-height: 42px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.sc-notification-heading button:hover { text-decoration: underline; }
+.sc-notification-list { max-height: 390px; overflow-y: auto; overscroll-behavior: contain; }
+.sc-notification-item { display: block; width: 100%; border-bottom: 1px solid var(--line); padding: 12px 16px; text-align: left; }
+.sc-notification-item.is-unread { background: #f9f8ff; box-shadow: inset 3px 0 var(--primary); }
+.sc-notification-item-title, .sc-notification-item-message { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-notification-item-title { font-size: 14px; font-weight: 690; }
+.sc-notification-item-message, .sc-notification-item time { display: block; margin-top: 4px; font-size: 13px; font-weight: 450; color: var(--muted); }
+.sc-notification-item time { font-size: 12px; }
+.sc-notification-empty { padding: 32px 16px; text-align: center; color: var(--muted); font-size: 14px; }
+.sc-notification-empty a { display: inline-flex; margin-top: 16px; padding: 10px 16px; border-radius: 12px; background: var(--primary); color: white; }
+.sc-notification-all { display: block; padding: 13px; text-align: center; font-size: 14px; font-weight: 650; color: var(--primary); }
+.sc-notification-item:hover, .sc-notification-all:hover { background: var(--tint); }
+@media (max-width: 767px) {
+  .sc-notification-panel { position: fixed; top: 64px; right: 12px; width: calc(100vw - 24px); }
+}

@@ -1,6 +1,8 @@
-import type { Metadata } from "next";
+import { publicMetadata } from "@/lib/share-metadata";
 
-export const metadata: Metadata = { title: "로그인" };
+export function generateMetadata() {
+  return publicMetadata("/login", "로그인", "애드픽업에서 참여 중인 캠페인과 내 수익을 확인하세요.");
+}
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return children;

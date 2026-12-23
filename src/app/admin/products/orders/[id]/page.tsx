@@ -26,7 +26,7 @@ export default async function OrderDetailPage({ params: paramsP }: { params: Pro
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-gray-900">발주서</h1>
           <p className="mt-1 text-sm text-gray-500">주문번호 {o.order_no} · {formatDateTime(o.ordered_at)}</p>
@@ -103,17 +103,17 @@ export default async function OrderDetailPage({ params: paramsP }: { params: Pro
               <SubmitButton>배송완료 처리</SubmitButton>
             </form>
           ) : (
-            <form action={updateOrderShippingAction} className="flex flex-wrap items-end gap-3">
+            <form action={updateOrderShippingAction} className="ops-compact-form flex flex-wrap items-end gap-3">
               <input type="hidden" name="order_id" value={o.id} />
               <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">택배사</label>
-                <Select name="courier" aria-label="택배사" defaultValue={COURIERS[0]} className="w-40">
+                <label htmlFor="courier" className="mb-1 block text-sm font-medium text-gray-700">택배사</label>
+                <Select id="courier" name="courier" defaultValue={COURIERS[0]} className="w-40">
                   {COURIERS.map((c) => <option key={c} value={c}>{c}</option>)}
                 </Select>
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">운송장 번호</label>
-                <Input name="tracking_no" placeholder="숫자만 입력" className="w-48" />
+                <label htmlFor="tracking-no" className="mb-1 block text-sm font-medium text-gray-700">운송장 번호</label>
+                <Input id="tracking-no" name="tracking_no" inputMode="numeric" placeholder="숫자만 입력" className="w-48" />
               </div>
               <SubmitButton>발송 처리</SubmitButton>
             </form>

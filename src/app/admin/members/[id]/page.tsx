@@ -85,12 +85,12 @@ export default async function MemberDetailPage({
 
       {/* 프로필 카드 */}
       <Card>
-        <div className="flex flex-wrap items-start gap-6">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-purple to-brand-pink text-2xl font-extrabold text-white">
+        <div className="flex flex-wrap items-start gap-3 sm:gap-6">
+          <div className="flex h-11 w-11 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-purple to-brand-pink text-2xl font-extrabold text-white">
             {member.name.slice(0, 1)}
           </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 grow basis-40 sm:basis-72">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-extrabold text-gray-900">{member.name}</h2>
               <span className={`rounded-full px-3 py-0.5 text-sm font-semibold ${tone[statusTone(member.status)]}`}>
                 {statusLabel(member.status)}
@@ -134,7 +134,7 @@ export default async function MemberDetailPage({
             </div>
           </div>
           {/* 상태 변경 */}
-          {member.status !== "withdrawn" && <div className="flex gap-2">
+          {member.status !== "withdrawn" && <div className="ops-member-actions flex flex-wrap gap-2">
             {member.status !== "active" && member.status !== "pending" && (
               <form action={setMemberStatusAction}>
                 <input type="hidden" name="id" value={member.id} />
@@ -171,11 +171,17 @@ export default async function MemberDetailPage({
           </p>
         )}
         {member.status !== "withdrawn" && (
-          <div className="mt-4 border-t border-gray-100 pt-4">
-            <p className="mb-2 text-xs text-gray-500">회원이 비밀번호를 잊었는데 이메일 재설정을 쓸 수 없을 때(메일 미수신 등) 사용하세요. 본인 확인 후 발급하세요.</p>
-            <TempPasswordForm memberId={member.id} />
-            <p className="mb-2 mt-5 text-xs text-gray-500">회원이 문의로 탈퇴를 요청했을 때 사용하세요. 정산과 결제 기록은 남고 개인정보만 삭제됩니다.</p>
-            <WithdrawMemberForm memberId={member.id} check={checkWithdrawal(db, member.id, db.settings.min_payout_amount ?? DEFAULT_MIN_PAYOUT)} />
+          <div className="ops-account-tools mt-5 grid gap-3 lg:grid-cols-2">
+            <section className="rounded-xl bg-[var(--canvas)] p-4">
+              <h2 className="text-sm font-bold">임시 비밀번호</h2>
+              <p className="mb-3 mt-1 text-sm leading-relaxed text-gray-500">회원이 이메일로 비밀번호를 재설정할 수 없을 때 본인 확인 후 발급하세요.</p>
+              <TempPasswordForm memberId={member.id} />
+            </section>
+            <section className="rounded-xl border border-red-100 bg-red-50/50 p-4">
+              <h2 className="text-sm font-bold">회원 탈퇴</h2>
+              <p className="mb-3 mt-1 text-sm leading-relaxed text-gray-500">회원이 문의로 탈퇴를 요청했을 때 사용하세요. 정산과 결제 기록은 남고 개인정보만 삭제됩니다.</p>
+              <WithdrawMemberForm memberId={member.id} check={checkWithdrawal(db, member.id, db.settings.min_payout_amount ?? DEFAULT_MIN_PAYOUT)} />
+            </section>
           </div>
         )}
       </Card>
@@ -221,7 +227,7 @@ export default async function MemberDetailPage({
 
       {member.role === "creator" && wallet && (
         <>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <StatCard label="지급 대기 수익" value={formatKRW(wallet.pending_balance)} accent="yellow" />
             <StatCard label="지급 가능 수익" value={formatKRW(wallet.available_balance)} accent="purple" />
             <StatCard label="지급 완료" value={formatKRW(wallet.paid_balance)} accent="gray" />
@@ -236,9 +242,9 @@ export default async function MemberDetailPage({
               </h3>
               <div className="space-y-2">
                 {socials.map((s) => (
-                  <div key={s.id} className="flex items-center gap-3">
+                  <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-100 p-3 sm:gap-3">
                     <span className="rounded-lg bg-gray-100 px-2 py-1 text-xs font-bold text-gray-600">{SOCIAL_PLATFORM_LABELS[s.platform]}</span>
-                    <span className="flex-1 text-sm font-medium text-gray-800">{s.account_name}</span>
+                    <span className="grow basis-28 text-sm font-medium text-gray-800">{s.account_name}</span>
                     <span className="text-sm text-gray-500">팔로워 {s.follower_count.toLocaleString("ko-KR")}명</span>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone[statusTone(s.verified_status)]}`}>
                       {s.verified_status === "pending" ? "인증 요청" : statusLabel(s.verified_status)}

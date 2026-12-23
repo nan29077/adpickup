@@ -91,7 +91,7 @@ export function legalDocument(settings: Pick<AppSettings, "legal_docs" | "busine
 
 function termsText(company: string, contact: string, feeText: string, minPayout: string): string {
   return `제1조 (목적)
-이 약관은 ${company}(이하 "회사")가 운영하는 SellerClip(이하 "서비스")의 이용 조건과 절차, 회사와 회원의 권리·의무 및 책임 사항을 정합니다.
+이 약관은 ${company}(이하 "회사")가 운영하는 애드픽업(이하 "서비스")의 이용 조건과 절차, 회사와 회원의 권리·의무 및 책임 사항을 정합니다.
 
 제2조 (용어)
 1. "회원"은 이 약관에 동의하고 가입한 크리에이터를 말합니다.
@@ -196,7 +196,7 @@ ${officer}
 }
 
 function refundText(company: string, contact: string, feeText: string): string {
-  return `${company}(이하 "회사")의 SellerClip 결제 상품 환불 기준은 다음과 같습니다. 환불 요청은 ${contact}로 접수합니다.
+  return `${company}(이하 "회사")의 애드픽업 결제 상품 환불 기준은 다음과 같습니다. 환불 요청은 ${contact}로 접수합니다.
 
 1. 크리에이터 가입비 (${feeText})
 - 결제 후 7일 이내이고 프로회원 전용 기능(캠페인 참여, 영상 제작 의뢰 참여, 쇼츠 커머스 상품 연동, AI 숏츠 제작, 출금 신청)을 한 번도 이용하지 않았다면 전액 환불합니다.

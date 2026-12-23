@@ -7,7 +7,7 @@ import { revealSsnAction } from "@/lib/actions/admin-actions";
 export function SsnReveal({ payoutId, masked }: { payoutId: string; masked: string }) {
   const [state, action] = useFormActionState(revealSsnAction, initialActionState);
   return (
-    <form action={action} className="flex items-center gap-2">
+    <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={payoutId} />
       <span className={`font-mono text-xs ${state.ok ? "select-all font-bold text-gray-900" : "text-gray-500"}`}>
         {state.ok ? state.message : masked}

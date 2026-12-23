@@ -177,7 +177,7 @@ export function AdminProductForm({
             </Select>
           </Field>
         </div>
-        <label className="mt-4 flex items-center gap-2 text-sm text-gray-700">
+        <label className="mt-4 flex flex-wrap items-center gap-2 text-sm text-gray-700">
           <input type="checkbox" name="sync_cafe24" defaultChecked={!product || linked} className="h-4 w-4 rounded border-gray-300" />
           {product ? "저장하면서 카페24에도 반영" : "등록과 동시에 카페24에 연동"}
           <span className={cafe24Configured ? "text-green-600" : "text-gray-500"}>
@@ -195,8 +195,8 @@ export function AdminProductForm({
         )}
       </Card>
 
-      <div className="flex items-center gap-3">
-        <SubmitButton size="lg">{product ? "변경 내용 저장" : "상품 등록"}</SubmitButton>
+      <div className="flex flex-wrap items-center gap-3">
+        <SubmitButton size="lg" className="w-full sm:w-auto">{product ? "변경 내용 저장" : "상품 등록"}</SubmitButton>
         <FormMessage state={state} />
       </div>
     </form>

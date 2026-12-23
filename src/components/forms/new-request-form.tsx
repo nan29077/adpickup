@@ -63,7 +63,7 @@ export function NewRequestForm({
             <Input type="date" name="due_date" />
             <FieldError state={state} name="due_date" />
           </Field>
-          <Field label="특정 SellerClip 회원 지정" hint="미지정 시 공개 의뢰됩니다.">
+          <Field label="특정 애드픽업 회원 지정" hint="미지정 시 공개 의뢰됩니다.">
             <Select name="designated_creator_id" defaultValue="">
               <option value="">공개 의뢰</option>
               {creators.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}

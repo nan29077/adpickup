@@ -353,7 +353,7 @@ export async function testModelAction(_prev: ActionState & { preview?: string; p
       ? { prompt: '한 문장으로 자기소개를 JSON {"text":""} 으로 답해 주세요.', maxTokens: 200, json: true }
       : capability === "image"
         ? { prompt: "A colorful paper airplane soaring, vertical 9:16, bright, no text", aspect: "9:16" }
-        : { text: "안녕하세요, 셀러클립 AI 숏츠 음성 시험입니다." };
+        : { text: "안녕하세요, 애드픽업 AI 숏츠 음성 시험입니다." };
   // 시험 생성도 실제 공급사 비용이 난다 → 일반 작업처럼 월 예산·공급사 지출에 기록한다 (기록 실패는 결과에 영향 없음)
   const recordCost = (ok: boolean, usage?: { input: number; output: number }, error?: string) => {
     try {

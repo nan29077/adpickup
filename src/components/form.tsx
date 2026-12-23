@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui";
-import { openModalFlag } from "@/lib/modal-flag";
+import { ModalShell } from "@/components/modal-shell";
 
 // 서버 액션 표준 반환 타입
 export type ActionState = {
@@ -142,7 +142,7 @@ export function SubmitButton({
         {pending ? "처리 중..." : children}
       </Button>
       {toast && (
-        <div role="status" className="fixed bottom-24 left-1/2 z-[310] -translate-x-1/2 whitespace-nowrap rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg lg:bottom-8">
+        <div role="status" className="fixed bottom-24 left-1/2 z-[310] w-max max-w-[90vw] -translate-x-1/2 whitespace-normal rounded-xl bg-[var(--ink)] px-5 py-2.5 text-sm font-semibold text-white shadow-lg lg:bottom-8">
           ✓ {toast}
         </div>
       )}
@@ -169,30 +169,14 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const confirmRef = React.useRef<HTMLButtonElement>(null);
-  const cancelRef = React.useRef(onCancel);
-  cancelRef.current = onCancel;
-  // 열릴 때 1번만: 확인 버튼에 포커스, Esc 로 닫기, 모달 표시(문의하기 버튼 숨김)
-  React.useEffect(() => {
-    confirmRef.current?.focus();
-    const closeFlag = openModalFlag();
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") cancelRef.current(); };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      closeFlag();
-    };
-  }, []);
   return (
-    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/40 p-4" onClick={(e) => { e.stopPropagation(); onCancel(); }}>
-      <div role="alertdialog" aria-modal="true" aria-label="확인" className="w-full max-w-sm rounded-2xl bg-white p-5 text-left shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <p className="whitespace-pre-line text-sm leading-6 text-gray-800">{message}</p>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button type="button" variant="outline" size="md" onClick={onCancel}>{cancelLabel}</Button>
-          <Button ref={confirmRef} type="button" variant={danger ? "danger" : "primary"} size="md" onClick={onConfirm}>{confirmLabel}</Button>
-        </div>
+    <ModalShell alert label="확인" onClose={onCancel} panelClassName="rounded-2xl bg-white p-5 text-left">
+      <p className="whitespace-pre-line text-[15px] leading-relaxed">{message}</p>
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onCancel}>{cancelLabel}</Button>
+        <Button type="button" variant={danger ? "danger" : "primary"} onClick={onConfirm}>{confirmLabel}</Button>
       </div>
-    </div>
+    </ModalShell>
   );
 }
 

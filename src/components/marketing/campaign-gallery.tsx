@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Clapperboard, Megaphone, X } from "lucide-react";
 import type { CampaignCard } from "@/lib/public-campaigns";
 import type { Role } from "@/lib/schema";
@@ -26,6 +26,9 @@ function Terms({ item }: { item: CampaignCard }) {
 export function CampaignGallery({ items, role, initialWork }: { items: CampaignCard[]; role: Role | null; initialWork?: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [active, setActive] = useState<CampaignCard | null>(null);
+  useEffect(() => {
+    if (active) dialog.current?.showModal();
+  }, [active]);
   const [expanded, setExpanded] = useState(false);
   const [category, setCategory] = useState("전체");
   const [work, setWork] = useState(initialWork === "blog" ? "블로그 배포" : initialWork === "instagram" ? "Instagram 배포" : "전체");
@@ -45,19 +48,16 @@ export function CampaignGallery({ items, role, initialWork }: { items: CampaignC
         {expanded ? "접기" : "전체보기"} {expanded ? <ChevronDown size={18} style={{ transform:"rotate(180deg)" }}/> : <ChevronRight size={18}/>}
       </button>}
     </div>
-    <div className="work-filters" aria-label="일거리 유형">
+    <div className="work-filters" role="group" aria-label="일거리 유형">
       {["전체","블로그 배포","Instagram 배포","숏폼 제작","숏폼 배포"].map(name =>
         <button key={name} type="button" aria-pressed={name===work} onClick={()=>{setWork(name);setCategory("전체");setExpanded(false);}}>{name}</button>)}
     </div>
-    {expanded && <div className="campaign-filter">
+    {expanded && <div className="campaign-filter" role="group" aria-label="업종">
       {["전체",...new Set(matching.map(item => item.industry))].map(name => <button type="button" key={name} aria-pressed={category===name} onClick={() => setCategory(name)}>{name}</button>)}
     </div>}
     {selected.length === 0 && <div className="no-campaigns">지금은 모집 중인 캠페인이 없어요. <Link href="#guide">참여 방법 미리 보기 →</Link></div>}
     <div className="campaign-grid">
-      {selected.map(item => <button type="button" key={item.id} className="campaign-card" onClick={() => {
-        setActive(item);
-        dialog.current?.showModal();
-      }}>
+      {selected.map(item => <button type="button" key={item.id} className="campaign-card" aria-haspopup="dialog" onClick={() => setActive(item)}>
         <div className="cover">
           <Image src={item.cover} alt="" fill unoptimized />
           <span className="deadline">{item.opensOn ? `${item.opensOn} 시작` : item.days === null ? "상시 모집" : item.days ? `D-${item.days}` : "오늘 마감"}</span>
@@ -67,9 +67,9 @@ export function CampaignGallery({ items, role, initialWork }: { items: CampaignC
         <Terms item={item}/>
       </button>)}
     </div>
-    <dialog className="campaign-detail" ref={dialog} aria-labelledby="campaign-name" onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
+    <dialog className="campaign-detail" ref={dialog} aria-labelledby="campaign-name" onClose={() => setActive(null)} onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
+      <button type="button" aria-label="캠페인 닫기" onClick={() => dialog.current?.close()}><X size={20}/></button>
       {active && <article>
-        <button type="button" aria-label="캠페인 닫기" onClick={() => dialog.current?.close()}><X size={20}/></button>
         <div className="cover"><Image src={active.cover} alt="" fill unoptimized/></div>
         <div className="detail-content">
           <p className="brand-line">{active.brand} · {active.industry}</p>

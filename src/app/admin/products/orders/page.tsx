@@ -1,6 +1,6 @@
 import { requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { PageHeader, Card, StatCard, Table, Th, Td, Badge, EmptyState, LinkButton, Input, Select } from "@/components/ui";
+import { PageHeader, StatCard, Table, Th, Td, Badge, EmptyState, LinkButton, Input, Select } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
 import { formatKRW } from "@/lib/money";
 import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/schema";
@@ -28,9 +28,9 @@ export default async function AdminOrdersPage() {
         title="쇼츠 판매 / 발주 / 배송"
         description="크리에이터가 쇼츠 커머스로 판매한 내역을 확인하고, 발주서를 확인해 배송 처리합니다. 카페24에서 결제된 주문은 직접 등록해 주세요."
         action={
-          <div className="flex gap-2">
+          <div className="ops-order-links grid grid-cols-2 gap-2 sm:flex">
             <LinkButton href="/admin/products" variant="outline" size="sm">상품 목록</LinkButton>
-            <LinkButton href="/admin/products/orders/new" size="sm">+ 주문 등록</LinkButton>
+            <LinkButton href="/admin/products/orders/new" size="sm">＋ 주문 등록</LinkButton>
           </div>
         }
       />
@@ -61,7 +61,7 @@ export default async function AdminOrdersPage() {
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={o.product_image} alt="" className="h-9 w-9 rounded object-cover" />
                     ) : <div className="h-9 w-9 rounded bg-gray-100" />}
-                    <span className="max-w-[160px] truncate font-medium text-gray-900">{o.product_name}</span>
+                    <span className="md:max-w-[160px] md:truncate font-medium text-gray-900">{o.product_name}</span>
                   </div>
                 </Td>
                 <Td>{o.quantity}</Td>
@@ -69,11 +69,11 @@ export default async function AdminOrdersPage() {
                 <Td className="text-gray-600">{o.creator_name}</Td>
                 <Td>
                   <div className="text-gray-900">{o.buyer_name}</div>
-                  <div className="max-w-[180px] truncate text-xs text-gray-400">{o.address}</div>
+                  <div className="md:max-w-[180px] md:truncate text-xs text-gray-400">{o.address}</div>
                 </Td>
                 <Td>
                   <Badge tone={tone[o.status]}>{ORDER_STATUS_LABELS[o.status]}</Badge>
-                  {o.tracking_no && <div className="mt-0.5 text-[10px] text-gray-400">{o.courier} {o.tracking_no}</div>}
+                  {o.tracking_no && <div className="mt-1 text-xs text-gray-400">{o.courier} {o.tracking_no}</div>}
                 </Td>
                 <Td>
                   {o.status === "shipped" || o.status === "delivered" ? (
@@ -85,12 +85,12 @@ export default async function AdminOrdersPage() {
                   ) : o.status === "cancelled" ? (
                     <span className="text-xs text-gray-400">취소됨</span>
                   ) : (
-                    <form action={updateOrderShippingAction} className="flex flex-wrap items-end gap-1">
+                    <form action={updateOrderShippingAction} className="ops-compact-form flex flex-wrap items-end gap-2">
                       <input type="hidden" name="order_id" value={o.id} />
-                      <Select name="courier" aria-label="택배사" defaultValue={COURIERS[0]} className="h-8 w-28 text-xs">
+                      <Select name="courier" aria-label="택배사" defaultValue={COURIERS[0]} className="w-36">
                         {COURIERS.map((c) => <option key={c} value={c}>{c}</option>)}
                       </Select>
-                      <Input name="tracking_no" aria-label="운송장번호" placeholder="운송장번호" className="h-8 w-28 text-xs" />
+                      <Input name="tracking_no" inputMode="numeric" aria-label="운송장 번호" placeholder="운송장 번호" className="w-36" />
                       <SubmitButton size="sm">발송</SubmitButton>
                     </form>
                   )}

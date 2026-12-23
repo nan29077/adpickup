@@ -7,6 +7,7 @@ import { requestSocialVerificationAction, deleteSocialAction } from "@/lib/actio
 import { deleteYoutubeChannelAction } from "@/lib/actions/commerce-actions";
 import { SocialAccountForm, YoutubeChannelForm } from "@/components/forms/channel-forms";
 import { safeHref } from "@/lib/url";
+import { ShieldCheck } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +21,10 @@ export default async function CreatorSocialPage() {
     <div className="space-y-6">
       <PageHeader title="SNS 계정 관리" description="배포용 SNS 계정과 숏폼 커머스 운영용 YouTube 채널을 등록하세요." />
 
-      <Card className="border-brand-yellow/40 bg-brand-yellow/5">
-        <p className="text-sm text-gray-700">
-          🔒 보안을 위해 <b>SNS 비밀번호는 절대 수집하지 않습니다.</b> 채널 URL, 계정명, 플랫폼, 인증 상태만 저장됩니다.
+      <Card className="flex items-start gap-3 border-violet-100 bg-[var(--tint)]">
+        <ShieldCheck size={20} className="shrink-0 text-brand-purple" aria-hidden />
+        <p className="text-sm text-[#514776]">
+          <b>SNS 비밀번호는 수집하지 않습니다.</b> 채널 주소와 계정명, 플랫폼, 팔로워 수를 등록해 주세요.
         </p>
       </Card>
 
@@ -30,7 +32,7 @@ export default async function CreatorSocialPage() {
       <Card>
         <h2 className="mb-1 text-base font-bold">배포용 SNS 계정</h2>
         <p className="mb-3 text-sm text-gray-500">블로그 홈 주소 또는 Instagram · YouTube · TikTok · Facebook 계정을 등록하세요. 채널 인증 후 해당 일거리에 참여할 수 있어요.</p>
-        <p className="mb-3 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">등록한 채널은 관리자가 확인 후 <b>인증 완료</b> 처리합니다. 인증된 채널의 플랫폼 캠페인에만 참여할 수 있습니다.</p>
+        <p className="mb-3 rounded-lg bg-[var(--canvas)] px-3 py-2 text-[13px] text-[var(--muted)]">관리자가 등록한 채널을 확인해 <b>인증 완료</b> 처리하면 해당 플랫폼의 캠페인에 참여할 수 있어요.</p>
         <SocialAccountForm />
       </Card>
 

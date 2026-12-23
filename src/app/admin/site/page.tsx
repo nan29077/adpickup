@@ -16,8 +16,8 @@ import {
   updateVerificationEmailAction,
 } from "@/lib/actions/site-actions";
 import {
-  IconMegaphone, IconGlobe, IconFilm, IconUsers,
-  IconBarChart, IconZap, IconCheckCircle,
+  IconMegaphone, IconGlobe, IconFilm,
+  IconBarChart, IconCheckCircle,
 } from "@/components/icons";
 import { requireAdmin } from "@/lib/auth";
 import type { SiteBanner } from "@/lib/schema";
@@ -69,8 +69,14 @@ export default async function SiteManagementPage() {
   const revenueStats = s.site_revenue_stats ?? [];
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       <PageHeader title="사이트 관리" description="가이드 · 배경 이미지, 배너, 공지사항, 이용 방법, 수익 현황 콘텐츠를 관리합니다." />
+      <nav className="ops-jumps" aria-label="사이트 관리 바로가기">
+        <a href="#margin-images-heading">가이드 배경</a><a href="#banner-images-heading">배너 이미지</a>
+        <a href="#legal-heading">약관 · 사업자 정보</a><a href="#announcement">공지사항</a>
+        <a href="#banners">메인 배너</a><a href="#howto">이용 방법</a>
+        <a href="#stats">수익 현황</a><a href="#verification">이메일 인증</a>
+      </nav>
 
       <section aria-labelledby="margin-images-heading">
         <h2 id="margin-images-heading" className="mb-2 flex items-center gap-2 text-base font-bold text-gray-800">
@@ -124,7 +130,7 @@ export default async function SiteManagementPage() {
       </section>
 
       {/* ── 공지사항 ── */}
-      <section>
+      <section id="announcement">
         <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-gray-800">
           <IconMegaphone size={16} className="text-brand-purple" />
           공지사항 배너
@@ -150,7 +156,7 @@ export default async function SiteManagementPage() {
       </section>
 
       {/* ── 배너 관리 ── */}
-      <section>
+      <section id="banners">
         <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-gray-800">
           <IconGlobe size={16} className="text-brand-pink" />
           메인 배너 관리
@@ -160,7 +166,7 @@ export default async function SiteManagementPage() {
         {/* 기존 배너 목록 */}
         {banners.length > 0 && (
           <div className="mb-4 space-y-3">
-            {banners.map((b, idx) => (
+            {banners.map((b) => (
               <div
                 key={b.id}
                 className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 p-4"
@@ -169,12 +175,12 @@ export default async function SiteManagementPage() {
                   className="h-10 w-10 shrink-0 rounded-xl"
                   style={{ background: b.gradient }}
                 />
-                <div className="flex-1 min-w-0">
+                <div className="grow basis-40 min-w-0">
                   <div className="font-semibold text-gray-900 truncate">{b.title}</div>
                   <div className="text-xs text-gray-400 truncate">{b.subtitle}</div>
                   <div className="text-xs text-gray-500">버튼: {b.cta_label || "없음"} {b.cta_href && `(${b.cta_href})`}</div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                     b.is_active ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"
                   }`}>
@@ -215,7 +221,7 @@ export default async function SiteManagementPage() {
       </section>
 
       {/* ── 이용 방법 ── */}
-      <section>
+      <section id="howto">
         <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-gray-800">
           <IconFilm size={16} className="text-blue-500" />
           이용 방법 블록 편집
@@ -265,21 +271,21 @@ export default async function SiteManagementPage() {
       </section>
 
       {/* ── 수익 현황 ── */}
-      <section>
+      <section id="stats">
         <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-gray-800">
           <IconBarChart size={16} className="text-green-600" />
           수익 현황 통계 편집
         </h2>
         <Card>
-          <p className="mb-3 text-xs text-gray-500">홈 &lsquo;숫자로 보는 SellerClip&rsquo;에 쓰입니다. 실제로 집계한 값만 입력하세요. 값을 비우면 그 항목은 표시하지 않습니다. 전부 비우면 홈의 지표 영역을 숨깁니다.</p>
+          <p className="mb-3 text-xs text-gray-500">홈 &lsquo;숫자로 보는 애드픽업&rsquo;에 쓰입니다. 실제로 집계한 값만 입력하세요. 값을 비우면 그 항목은 표시하지 않습니다. 전부 비우면 홈의 지표 영역을 숨깁니다.</p>
           <form action={updateRevenueStatsAction} className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {revenueStats.map((st, i) => (
                 <div key={st.key} className="rounded-xl border border-gray-100 p-3 space-y-2">
                   <div className="text-xs font-bold text-gray-400">{st.label}</div>
                   <input type="hidden" name={`stats[${i}][key]`} value={st.key} />
-                  <div className="grid grid-cols-3 gap-2">
-                    <Field label="항목명">
+                  <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
+                    <Field label="항목명" className="col-span-2 xl:col-span-1">
                       <Input name={`stats[${i}][label]`} defaultValue={st.label} className="text-xs" />
                     </Field>
                     <Field label="값">
@@ -297,7 +303,7 @@ export default async function SiteManagementPage() {
         </Card>
       </section>
 
-      <section>
+      <section id="verification">
         <h2 id="mail-heading" className="mb-4 flex items-center gap-2 text-base font-bold text-gray-800">
           <IconCheckCircle size={16} className="text-brand-purple" />
           회원 이메일 인증

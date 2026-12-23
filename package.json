@@ -1,11 +1,11 @@
 {
-  "name": "sellerclip",
+  "name": "adpickup",
   "version": "0.1.0",
   "private": true,
   "engines": {
     "node": ">=22"
   },
-  "description": "셀러클립 | 숏폼 캠페인과 크리에이터 커머스",
+  "description": "애드픽업 | 숏폼 캠페인과 크리에이터 커머스",
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3071",
     "build": "next build",

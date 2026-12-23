@@ -134,12 +134,12 @@ export function CampaignCommentSection({
             }
           }}
           placeholder="댓글을 입력하세요..."
-          className="flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple/30"
         />
         <button
           onClick={handleSend}
           disabled={isPending || !text.trim()}
-          className="rounded-xl bg-brand-purple px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="min-h-11 shrink-0 rounded-xl bg-brand-purple px-4 py-2 text-sm font-semibold text-white hover:bg-[#532bd9] disabled:opacity-50 disabled:cursor-not-allowed"
         >
           전송
         </button>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { methodLabels, paymentStage } from "@/lib/payment/methods";
+import { paymentMethodLabel, paymentStage } from "@/lib/payment/methods";
 import { getDb } from "@/lib/db";
 import { PageHeader, Table, Th, Td, StatusBadge, EmptyState } from "@/components/ui";
 import { formatKRW } from "@/lib/money";
@@ -15,8 +15,8 @@ export default async function AdminPaymentsPage({searchParams}:{searchParams:Pro
   const payments = db.payments.filter(p=>!method || p.method===method || (method==="waiting" && paymentStage(p)==="waiting_deposit")).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   return (
     <div>
-      <PageHeader title="결제 관리" description="회원별 결제수단과 승인 상태, 가상계좌 입금 기한을 확인하세요." />
-      <nav className="ops-jumps mb-5" aria-label="결제 필터">
+      <PageHeader title="결제 관리" description="가상계좌 입금 기한과 상품권 종류, 구매·보유 여부 및 승인 상태를 확인하세요." />
+      <nav className="ops-filter mb-5" aria-label="결제 필터">
         {[["","전체"],["virtual_account","가상계좌"],["gift_certificate","상품권"],["waiting","입금 대기"]].map(([value,label])=>
           <Link key={value} href={value?"/admin/payments?method="+value:"/admin/payments"} aria-current={(method || "")===value?"page":undefined}>{label}</Link>)}
       </nav>
@@ -42,7 +42,7 @@ export default async function AdminPaymentsPage({searchParams}:{searchParams:Pro
                     </div>
                   )}
                 </Td>
-                <Td>{p.method ? methodLabels[p.method]:"미선택"}</Td>
+                <Td>{paymentMethodLabel(p)}</Td>
                 <Td className="text-gray-500">{p.provider==="mock"?"테스트":p.provider}</Td>
                 <Td className="text-xs text-gray-400">{formatDateTime(p.paid_at ?? p.created_at)}</Td>
               </tr>

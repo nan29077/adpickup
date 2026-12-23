@@ -28,6 +28,8 @@ import { genId, genReferralCode, hashPassword } from "./crypto";
 // 초기 시드 데이터
 // ===========================================================================
 
+export const DEFAULT_BANNER_TITLE = "애드픽업과 함께하는 첫 숏폼 캠페인";
+
 export function defaultSettings(): AppSettings {
   const now = new Date().toISOString();
   return {
@@ -96,7 +98,7 @@ export function defaultSettings(): AppSettings {
     site_banners: [
       {
         id: "banner-1",
-        title: "셀러클립과 함께하는 첫 숏폼 캠페인",
+        title: DEFAULT_BANNER_TITLE,
         subtitle: "캠페인 배포·영상 제작·쇼츠 커머스·추천 수당까지 한 곳에서",
         cta_label: "추천 코드로 가입하기",
         cta_href: "/signup",

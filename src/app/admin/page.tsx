@@ -93,8 +93,8 @@ export default async function AdminDashboard() {
         <PanelTitle title="최근 등록 일거리" href="/admin/campaigns?tab=all"/>
         <div className="ops-feed">
           {campaigns.slice(0,5).map(c=><Link key={c.id} href={"/admin/campaigns?tab=all&q="+encodeURIComponent(c.title)}>
-            <Image src={c.cover_key ? "/images/clips/"+c.cover_key+".webp" : "/images/brand/sellerclip-mark.svg"} width={42} height={42} unoptimized alt=""/>
-            <div><b>{c.title}</b><small>{c.brand_name || "셀러클립"} · {CAMPAIGN_TYPE_LABELS[c.campaign_type]}</small></div>
+            <Image src={c.cover_key ? "/images/clips/"+c.cover_key+".webp" : "/images/brand/adpickup-mark.svg"} width={42} height={42} unoptimized alt=""/>
+            <div><b>{c.title}</b><small>{c.brand_name || "애드픽업"} · {CAMPAIGN_TYPE_LABELS[c.campaign_type]}</small></div>
             <span data-status={c.status}>{statusLabel(c.status)}</span>
           </Link>)}
           {!campaigns.length && <p>아직 등록된 캠페인이 없습니다.</p>}

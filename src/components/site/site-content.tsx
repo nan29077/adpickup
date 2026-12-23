@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { SiteBanner, SiteHowtoBlock } from "@/lib/schema";
 import { isHttpUrl, isInternalPath } from "@/lib/url";
 
-const DEFAULT_GRADIENT = "linear-gradient(135deg, #7c3aed 0%, #ec4899 100%)";
+const DEFAULT_GRADIENT = "linear-gradient(115deg, #4022a8, #6941f5)";
 // 관리자 화면에서 고르는 값은 "linear-gradient(...)" 형태. 그 외(과거 tailwind 클래스 문자열 등)는 기본값으로 대체
 const SAFE_GRADIENT = /^linear-gradient\([#%,.\s\w()-]+\)$/;
 
@@ -19,7 +19,7 @@ export function SiteBanners({ banners }: { banners: SiteBanner[] | undefined }) 
   const active = (banners ?? []).filter((b) => b.is_active && b.title?.trim());
   if (active.length === 0) return null;
   return (
-    <section aria-label="안내 배너" className="mx-auto w-full max-w-6xl space-y-3 px-4 py-6 md:px-8">
+    <section aria-label="안내 배너" className="wrap space-y-3 py-6">
       {active.map((b, index) => {
         const href = bannerHref(b.cta_href);
         const external = href ? isHttpUrl(href) : false;
@@ -27,18 +27,18 @@ export function SiteBanners({ banners }: { banners: SiteBanner[] | undefined }) 
         // 첫 번째(맨 위) 배너는 메인 배너 레이아웃 — 예전처럼 id("banner-1")에 묶여 있으면 그 배너를 지우고 새로 만들 때 적용되지 않았다
         const isMainBanner = index === 0;
         return (
-          <div key={b.id} className={`flex flex-col gap-3 rounded-2xl py-5 text-white shadow-lg ${isMainBanner ? "px-3 sm:px-6 lg:flex-row lg:items-center" : "px-6 sm:flex-row sm:items-center sm:justify-between"}`} style={{ background }}>
+          <div key={b.id} className={`flex flex-col gap-4 rounded-2xl p-5 text-white sm:px-7 ${isMainBanner ? "lg:flex-row lg:items-center" : "sm:flex-row sm:items-center sm:justify-between"}`} style={{ background }}>
             <div className={isMainBanner ? "sc-main-banner-copy min-w-0 lg:flex-1" : "min-w-0"}>
               <p className="text-lg font-black leading-snug">{b.title}</p>
               {b.subtitle && <p className="mt-1 text-sm text-white/85">{b.subtitle}</p>}
             </div>
             {href && b.cta_label && (
               external ? (
-                <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full bg-white px-5 text-sm font-bold text-gray-900">
+                <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-white px-5 text-center text-sm font-bold text-gray-900">
                   {b.cta_label}
                 </a>
               ) : (
-                <Link href={href} className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full bg-white px-5 text-sm font-bold text-gray-900">
+                <Link href={href} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-white px-5 text-center text-sm font-bold text-gray-900">
                   {b.cta_label}
                 </Link>
               )
@@ -56,15 +56,15 @@ export function SiteHowto({ blocks, role }: { blocks: SiteHowtoBlock[] | undefin
     .sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
   if (list.length === 0) return null;
   return (
-    <section aria-label="이용 방법" className="rounded-2xl border border-gray-200 bg-white p-5">
-      <h2 className="text-base font-bold text-gray-900">이용 방법</h2>
-      <ol className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <section aria-label="이용 방법" className="rounded-2xl border border-[var(--line)] bg-white p-4 sm:p-6">
+      <h2 className="text-lg font-bold">이용 방법</h2>
+      <ol className="mt-4 grid gap-3 lg:grid-cols-3">
         {list.map((b, i) => (
-          <li key={`${b.step}-${i}`} className="flex gap-3 rounded-xl bg-gray-50 p-3">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-purple text-sm font-black text-white">{i + 1}</span>
+          <li key={`${b.step}-${i}`} className="flex gap-3 rounded-xl bg-[var(--canvas)] p-3 sm:p-4">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--tint)] text-sm font-bold text-[var(--primary)]">{i + 1}</span>
             <div className="min-w-0">
-              <p className="text-sm font-bold text-gray-900">{b.title}</p>
-              {b.description && <p className="mt-0.5 text-xs leading-5 text-gray-500">{b.description}</p>}
+              <p className="text-[15px] font-bold">{b.title}</p>
+              {b.description && <p className="mt-1 text-sm leading-5 text-[var(--muted)]">{b.description}</p>}
             </div>
           </li>
         ))}

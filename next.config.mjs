@@ -2,6 +2,8 @@
 const nextConfig = {
   reactStrictMode: true,
   devIndicators: false,
+  // 카카오톡 등 스크립트를 실행하지 않는 공유 미리보기에도 메타 태그를 head에서 제공한다.
+  htmlLimitedBots: /.*/,
   outputFileTracingExcludes: { "/*": ["./.local-archive/**", "./.work/**", "./sellerclip-data/**", "./.env*"] },
   // next dev 가 저장소의 AGENTS.md 를 자동으로 고쳐 쓰지 않게 한다
   agentRules: false,
@@ -40,6 +42,9 @@ const nextConfig = {
   // 없어진 구매자(/buyer) 화면의 옛 주소는 홈으로 보낸다 (예전에는 빈 페이지 5개가 각각 redirect 했다)
   async redirects() {
     return [
+      { source: "/sellerclip-guide-creator.pdf", destination: "/adpickup-guide-creator.pdf", permanent: true },
+      { source: "/images/brand/sellerclip-logo.svg", destination: "/images/brand/adpickup-logo.svg", permanent: true },
+      { source: "/images/brand/sellerclip-mark.svg", destination: "/images/brand/adpickup-mark.svg", permanent: true },
       { source: "/buyer", destination: "/", permanent: true },
       { source: "/buyer/:path*", destination: "/", permanent: true },
     ];

@@ -1,20 +1,22 @@
-// 프로회원 기능 안내
+import { BadgeCheck } from "lucide-react";
 import { Card, LinkButton } from "@/components/ui";
 import { formatKRW } from "@/lib/money";
 import { GENERAL_MEMBER_LABEL, PRO_MEMBER_LABEL } from "@/lib/membership";
 
-/** 일반회원(가입비 결제 전)에게 보여 주는 프로회원 전용 안내 */
 export function ProOnlyNotice({ feature, signupFee, compact = false }: { feature: string; signupFee: number; compact?: boolean }) {
   return (
-    <Card className={`border-amber-300 bg-gradient-to-r from-amber-50 to-yellow-50 ${compact ? "" : "py-8 text-center"}`}>
-      <div className={compact ? "flex flex-wrap items-center justify-between gap-3" : "space-y-3"}>
-        <div>
-          <div className="font-bold text-amber-900">{feature} 기능은 {PRO_MEMBER_LABEL} 전용입니다</div>
-          <div className="mt-1 text-sm text-amber-800">
-            지금은 {GENERAL_MEMBER_LABEL}입니다. 가입비({formatKRW(signupFee)})를 결제하면 바로 {PRO_MEMBER_LABEL}으로 전환되어 이용할 수 있습니다.
+    <Card className={`border-violet-100 bg-gradient-to-br from-[#f6f5ff] to-[#efeaff] ${compact ? "" : "py-9 text-center sm:py-12"}`}>
+      <div className={compact ? "flex flex-wrap items-center gap-4" : "space-y-5"}>
+        <div className={compact ? "min-w-0 flex-[1_1_360px]" : ""}>
+          <div className={`flex items-center gap-2 font-bold text-[var(--ink)] ${compact ? "" : "flex-col text-lg"}`}>
+            <BadgeCheck size={compact ? 20 : 30} className="shrink-0 text-brand-purple" aria-hidden />
+            {feature} 기능은 {PRO_MEMBER_LABEL} 전용이에요
           </div>
+          <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">
+            현재 {GENERAL_MEMBER_LABEL}이에요. 가입비 <strong className="text-[#5935d7]">{formatKRW(signupFee)}</strong>을 결제하면 바로 이용할 수 있어요.
+          </p>
         </div>
-        <LinkButton href="/payment/activate" size={compact ? "sm" : undefined}>가입비 결제하고 {PRO_MEMBER_LABEL} 되기</LinkButton>
+        <LinkButton href="/payment/activate" className="w-full sm:w-auto">가입비 결제하고 {PRO_MEMBER_LABEL} 되기</LinkButton>
       </div>
     </Card>
   );

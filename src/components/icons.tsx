@@ -1,5 +1,5 @@
 /**
- * SellerClip – Simple line SVG icons (Feather/Lucide style)
+ * AdPickup – Simple line SVG icons (Feather/Lucide style)
  * All icons: fill=none, stroke=currentColor, strokeWidth=2, round caps/joins
  */
 
@@ -213,7 +213,7 @@ export function IconPlay(p: IconProps) {
 export function IconMegaphone(p: IconProps) {
   return (
     <Svg {...p}>
-      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      <path d="M3 9h4l13-5v16L7 15H3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1ZM7 9v6M5 15l1.5 6h3L8 15.4" />
     </Svg>
   );
 }
@@ -561,10 +561,10 @@ export function IconMoreVertical(p: IconProps) {
 }
 
 // ── 브랜드 로고 마크 ────────────────────────────────────────────────────────
-export function SellerClipLogoMark({ size = 28 }: { size?: number }) {
-  return <span role="img" aria-label="셀러클립 로고" style={{
+export function AdPickupLogoMark({ size = 28 }: { size?: number }) {
+  return <span role="img" aria-label="애드픽업 로고" style={{
     display: "inline-block", width: size, height: size,
-    background: "url(/images/brand/sellerclip-mark.svg) center / contain no-repeat",
+    background: "url(/images/brand/adpickup-mark.svg) center / contain no-repeat",
   }} />;
 }
 

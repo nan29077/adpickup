@@ -1,11 +1,11 @@
 "use client";
 
 import { BookOpen, Instagram } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useFormActionState } from "@/components/form";
 import { createCampaignAction } from "@/lib/actions/campaign-actions";
 import { Card, Field, Input, Textarea, Select, Button } from "@/components/ui";
-import { SubmitButton, FormMessage, FieldError, initialActionState } from "@/components/form";
+import { FieldError, initialActionState } from "@/components/form";
 import { PLATFORM_LABELS, type SocialPlatform } from "@/lib/schema";
 import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
 import { formatKRW } from "@/lib/money";
@@ -98,7 +98,7 @@ const STEP_LABELS = [
   "브랜드 정보",
   "캠페인 설정",
   "작업 가이드",
-  "크리에이터 자격",
+  "참여 자격",
   "확인 & 제출",
 ];
 
@@ -145,49 +145,15 @@ const ALL_CAMPAIGN_PLATFORMS: SocialPlatform[] = ["youtube", "instagram", "tikto
 
 function StepIndicator({ current }: { current: number }) {
   return (
-    <div className="mb-8 px-6 pb-10 sm:px-10">
-      {/* Progress bar */}
-      <div className="relative">
-        <div className="absolute top-3.5 left-0 right-0 h-0.5 bg-gray-200">
-          <div
-            className="h-full bg-brand-purple transition-all duration-500"
-            style={{ width: `${((current - 1) / (STEP_LABELS.length - 1)) * 100}%` }}
-          />
-        </div>
-        <div className="relative flex justify-between">
-          {STEP_LABELS.map((label, i) => {
-            const stepNum = i + 1;
-            const isActive = stepNum === current;
-            const isDone = stepNum < current;
-            return (
-              <div key={stepNum} aria-current={isActive ? "step" : undefined} className="relative flex flex-col items-center">
-                <div
-                  className={[
-                    "flex h-7 w-7 items-center justify-center rounded-full border-2 text-xs font-bold transition-all duration-300",
-                    isActive
-                      ? "border-brand-purple bg-brand-purple text-white shadow-md shadow-purple-200"
-                      : isDone
-                      ? "border-brand-purple bg-violet-100 text-brand-purple"
-                      : "border-gray-300 bg-white text-gray-400",
-                  ].join(" ")}
-                >
-                  {isDone ? <Check size={13} strokeWidth={2.5} /> : stepNum}
-                </div>
-                {/* 번호 원 바로 아래 가운데에 오도록 원 기준으로 배치한다 */}
-                <span
-                  className={[
-                    "absolute left-1/2 top-9 w-16 -translate-x-1/2 text-center text-[11px] leading-tight sm:w-24 sm:text-xs",
-                    isActive ? "font-semibold text-brand-purple" : isDone ? "text-brand-purple/70" : "text-gray-500",
-                  ].join(" ")}
-                >
-                  {label}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
+    <ol className="ops-steps" aria-label="일거리 등록 단계">
+      {STEP_LABELS.map((label, index) => (
+        <li key={label} aria-current={index + 1 === current ? "step" : undefined}
+          className={index < current ? "is-reached" : undefined}>
+          <span>{index + 1 < current ? <Check size={15} /> : index + 1}</span>
+          {label}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -413,16 +379,24 @@ export function NewCampaignForm({
     setKpiGoals((prev) => prev.includes(val) ? prev.filter((v) => v !== val) : [...prev, val]);
   };
 
-  const goNext = () => setStep((s) => Math.min(5, s + 1));
-  const goPrev = () => setStep((s) => Math.max(1, s - 1));
+  const steps = useRef<HTMLDivElement>(null);
+  function moveStep(next: number) {
+    setStep(next);
+    steps.current?.focus({ preventScroll: true });
+    steps.current?.scrollIntoView({ block: "start" });
+  }
+  const goNext = () => moveStep(step + 1);
+  const goPrev = () => moveStep(step - 1);
 
   const kpiGoalsJson = JSON.stringify(kpiGoals);
 
   return (
     <div>
-      <StepIndicator current={step} />
+      <div ref={steps} tabIndex={-1} className="scroll-mt-24 outline-none">
+        <StepIndicator current={step} />
+      </div>
       <Card>
-        <form action={formAction} noValidate onSubmit={e=>{if(step!==5)e.preventDefault();}} className="space-y-5">
+        <form action={formAction} noValidate onSubmit={e=>{if(step!==5)e.preventDefault();}}>
           {/* Hidden fields */}
           <input type="hidden" name="title" value={title} />
           <input type="hidden" name="description" value={description} />
@@ -551,7 +525,7 @@ export function NewCampaignForm({
                         ].join(" ")}
                       >
                         {card.badge && (
-                          <span className="absolute right-3 top-3 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-brand-purple">
+                          <span className="absolute right-3 top-3 rounded-full bg-brand-purple/10 px-2 py-0.5 text-xs font-bold text-brand-purple">
                             {card.badge}
                           </span>
                         )}
@@ -568,7 +542,7 @@ export function NewCampaignForm({
                             {card.label}
                           </span>
                         </div>
-                        <p className="text-xs leading-relaxed text-gray-500 pl-[2.625rem]">
+                        <p className="pr-4 text-sm leading-relaxed text-gray-500 sm:pl-[2.625rem]">
                           {card.description}
                         </p>
                         {isSelected && (
@@ -595,7 +569,7 @@ export function NewCampaignForm({
                         type="text"
                         inputMode="numeric"
                         pattern="[0-9]*"
-                        value={deployCount === 0 ? "" : String(deployCount)}
+                        aria-label="배포 건수" value={deployCount === 0 ? "" : String(deployCount)}
                         onChange={(e) => {
                           const digits = e.target.value.replace(/[^0-9]/g, "");
                           const v = digits === "" ? 0 : parseInt(digits, 10);
@@ -621,7 +595,7 @@ export function NewCampaignForm({
                           type="text"
                           inputMode="numeric"
                           pattern="[0-9]*"
-                          value={videoProductionCount === 0 ? "" : String(videoProductionCount)}
+                          aria-label="영상제작 건수" value={videoProductionCount === 0 ? "" : String(videoProductionCount)}
                           onChange={(e) => {
                             const digits = e.target.value.replace(/[^0-9]/g, "");
                             setVideoProductionCount(digits === "" ? 0 : parseInt(digits, 10));
@@ -687,7 +661,7 @@ export function NewCampaignForm({
                                 type="text"
                                 inputMode="numeric"
                                 pattern="[0-9]*"
-                                readOnly={isPost}
+                                aria-label={`${PLATFORM_LABELS[p]} 배포 건수`} readOnly={isPost}
                                 value={(distributions[p] ?? 0) === 0 ? "" : String(distributions[p])}
                                 onChange={(e) => {
                                   const digits = e.target.value.replace(/[^0-9]/g, "");
@@ -905,7 +879,7 @@ export function NewCampaignForm({
                     UTM 링크 포함 요청
                   </label>
                   {useUtm && (
-                    <Input value={utmLink} onChange={(e) => setUtmLink(e.target.value)} placeholder="https://example.com?utm_source=sellerclip" />
+                    <Input value={utmLink} onChange={(e) => setUtmLink(e.target.value)} placeholder="https://example.com?utm_source=adpickup" />
                   )}
                   <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
                     <input type="checkbox" checked={usePromoCode} onChange={(e) => setUsePromoCode(e.target.checked)} className="h-4 w-4 rounded border-gray-300 accent-brand-purple" />
@@ -976,13 +950,13 @@ export function NewCampaignForm({
                 <div className="text-sm font-semibold text-gray-800 mb-3">회원 예상 지급액</div>
                 <div className="space-y-2 text-sm text-gray-600">
                   {estimate.distributionCost > 0 && (
-                    <div className="flex justify-between">
+                    <div className="flex flex-wrap justify-between gap-2">
                       <span>배포 ({deployCount}건{estimate.uniformRate ? ` × ${formatKRW(estimate.perDist)}` : " · 플랫폼별 단가 합산"})</span>
                       <span className="font-medium text-gray-800">{formatKRW(estimate.distributionCost)}</span>
                     </div>
                   )}
                   {estimate.creationCost > 0 && (
-                    <div className="flex justify-between">
+                    <div className="flex flex-wrap justify-between gap-2">
                       <span>영상제작비 ({videoProductionCount}건 × {formatKRW(perCreation)})</span>
                       <span className="font-medium text-gray-800">{formatKRW(estimate.creationCost)}</span>
                     </div>
@@ -1017,10 +991,11 @@ export function NewCampaignForm({
               </div>
 
               <div className="pt-2">
+                <NavRow onPrev={goPrev} isLast />
                 <Button
                   type="submit"
                   disabled={pending || !allTermsAgreed || !distValid}
-                  className="w-full"
+                  className="mt-3 w-full"
                 >
                   일거리 등록 및 공개
                 </Button>

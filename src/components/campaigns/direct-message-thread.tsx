@@ -41,7 +41,9 @@ export function DirectMessageThread({
   const [toast, setToast] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const onMessagesRef = useRef(onMessages);
-  onMessagesRef.current = onMessages;
+  useEffect(() => {
+    onMessagesRef.current = onMessages;
+  }, [onMessages]);
 
   useEffect(() => {
     // 대화 목록만 아래로 내린다 (scrollIntoView 는 바깥 화면까지 채팅 위치로 끌고 간다)
@@ -124,7 +126,7 @@ export function DirectMessageThread({
       )}
 
       {unreadCount > 0 && (
-        <div className="mb-2 flex items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-2 text-xs font-semibold text-brand-purple border border-violet-200">
+        <div className="mb-2 flex items-center gap-1.5 rounded-xl bg-[var(--tint)] px-3 py-2 text-xs font-semibold text-[#55448b] border border-[#e2dcff]">
           <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-purple text-white text-[10px] font-bold">
             {unreadCount}
           </span>
@@ -184,12 +186,12 @@ export function DirectMessageThread({
               handleSend();
             }
           }}
-          className="min-w-0 flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple/30"
         />
         <button
           onClick={handleSend}
           disabled={isPending || !text.trim()}
-          className="rounded-xl bg-brand-purple px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50 shrink-0"
+          className="min-h-11 shrink-0 rounded-xl bg-brand-purple px-4 py-2 text-sm font-semibold text-white hover:bg-[#532bd9] disabled:opacity-50 shrink-0"
         >
           전송
         </button>

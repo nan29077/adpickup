@@ -58,7 +58,7 @@ export default async function AdminAiShortsPage() {
       <Card className={s.enabled ? "border-green-200 bg-green-50" : "border-gray-200"}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-extrabold text-gray-900">AI 숏츠 제작</h2>
               {s.enabled ? <Badge tone="green">켜짐 · {s.audience === "all" ? "전체 크리에이터" : `지정 ${s.allowed_creator_ids.length}명`}</Badge> : <Badge tone="gray">꺼짐</Badge>}
             </div>
@@ -86,11 +86,11 @@ export default async function AdminAiShortsPage() {
 
       <Card>
         <h2 className="mb-2 text-base font-bold">작업별 준비 상태</h2>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
           {AI_CAPABILITIES.map((cap) => (
             <div key={cap} className={`rounded-xl border p-3 text-sm ${caps[cap].ready ? "border-green-200 bg-green-50" : "border-gray-200 bg-gray-50"}`}>
               <div className="font-semibold">{CAPABILITY_LABELS[cap]}{cap === "video" || cap === "music" ? " (선택)" : ""}</div>
-              <div className="mt-0.5 truncate text-xs text-gray-600">{caps[cap].ready ? caps[cap].model : "준비 안 됨"}</div>
+              <div className="mt-0.5 text-xs text-gray-600">{caps[cap].ready ? caps[cap].model : "준비 안 됨"}</div>
             </div>
           ))}
         </div>

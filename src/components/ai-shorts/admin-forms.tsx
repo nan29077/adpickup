@@ -139,7 +139,7 @@ export function ProviderForms({ provider }: { provider: { id: string; name: stri
   const [testState, testAction] = useFormActionState(testProviderAction, initialActionState);
   return (
     <div className="space-y-3">
-      <form action={action} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+      <form action={action} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <input type="hidden" name="provider_id" value={provider.id} />
         <Field label="이름" htmlFor={`pv-name-${provider.id}`}><Input id={`pv-name-${provider.id}`} name="name" defaultValue={provider.name} /></Field>
         <Field label="API 주소" htmlFor={`pv-base-${provider.id}`} className="sm:col-span-2"><Input id={`pv-base-${provider.id}`} name="base_url" defaultValue={provider.base_url} /></Field>
@@ -148,7 +148,7 @@ export function ProviderForms({ provider }: { provider: { id: string; name: stri
         </Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={provider.active} className="h-4 w-4" /> 사용</label>
         {provider.cooling && <label className="flex items-center gap-2 text-sm text-orange-700"><input type="checkbox" name="clear_cooldown" className="h-4 w-4" /> 사용 중지 해제</label>}
-        <div className="flex flex-wrap items-center gap-2 sm:col-span-4">
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
           <SubmitButton size="sm" variant="outline">저장</SubmitButton>
           <FormMessage state={state} />
         </div>
@@ -175,25 +175,25 @@ export function ModelRowForm({
   const media = model.capability === "video" || model.capability === "music";
   return (
     <div className="rounded-xl border border-gray-200 p-3">
-      <form action={action} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+      <form action={action} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-12">
         <input type="hidden" name="model_id_ref" value={model.id} />
-        <div className="sm:col-span-3">
+        <div className="xl:col-span-3">
           <span className="text-[11px] font-semibold text-gray-500">{CAP_LABEL[model.capability]}</span>
           <Input aria-label="표시 이름" name="label" defaultValue={model.label} className="py-1.5" />
         </div>
-        <div className="sm:col-span-3">
+        <div className="xl:col-span-3">
           <span className="text-[11px] text-gray-500">모델 ID</span>
           <Input aria-label="모델 ID" name="model_id" defaultValue={model.model_id} className="py-1.5 text-xs" />
         </div>
-        <div className="sm:col-span-2">
+        <div className="xl:col-span-2">
           <span className="text-[11px] text-gray-500">원가 USD / {price.unit}</span>
           <Input aria-label="원가 USD" name="cost_usd" type="number" step="0.0001" min={0} defaultValue={model.cost_usd} className="py-1.5" />
         </div>
-        <div className="sm:col-span-2">
+        <div className="xl:col-span-2">
           <span className="text-[11px] text-gray-500">판매가 크레딧 / {price.unit}</span>
           <Input aria-label="판매가 크레딧" name="price_credit" type="number" step="0.01" min={0} defaultValue={model.price_credit || ""} placeholder={`자동 ${price.perUnitCredit}`} className="py-1.5" />
         </div>
-        <div className="sm:col-span-2">
+        <div className="xl:col-span-2">
           {media ? (
             <>
               <span className="text-[11px] text-gray-500">최대 초</span>
@@ -203,7 +203,7 @@ export function ModelRowForm({
             <input type="hidden" name="max_seconds" value="" />
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-3 sm:col-span-12">
+        <div className="flex flex-wrap items-center gap-3 sm:col-span-2 xl:col-span-12">
           <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="active" defaultChecked={model.active} className="h-4 w-4" /> 사용</label>
           <span className={`text-xs ${price.belowCost ? "font-bold text-red-600" : "text-gray-500"}`}>
             판매 {price.saleWon.toLocaleString()}원 / 원가 {price.costWon.toLocaleString()}원 {price.belowCost ? "· 원가보다 쌉니다!" : ""}
@@ -232,16 +232,16 @@ export function ModelRowForm({
 export function AddModelForm({ providerId, capabilities }: { providerId: string; capabilities: Cap[] }) {
   const [state, action] = useFormActionState(addModelAction, initialActionState);
   return (
-    <form action={action} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+    <form action={action} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-12">
       <input type="hidden" name="provider_id" value={providerId} />
-      <Select aria-label="작업 종류" name="capability" className="py-1.5 sm:col-span-2" defaultValue={capabilities[0]}>
+      <Select aria-label="작업 종류" name="capability" className="py-1.5 xl:col-span-2" defaultValue={capabilities[0]}>
         {capabilities.map((c) => <option key={c} value={c}>{CAP_LABEL[c]}</option>)}
       </Select>
-      <Input aria-label="모델 ID" name="model_id" placeholder="모델 ID" className="py-1.5 sm:col-span-4" required />
-      <Input aria-label="표시 이름" name="label" placeholder="표시 이름" className="py-1.5 sm:col-span-3" />
-      <Input aria-label="원가 USD" name="cost_usd" type="number" step="0.0001" min={0} placeholder="원가 USD" className="py-1.5 sm:col-span-2" required />
-      <SubmitButton size="sm" variant="outline" className="sm:col-span-1">추가</SubmitButton>
-      <div className="sm:col-span-12"><FormMessage state={state} /></div>
+      <Input aria-label="모델 ID" name="model_id" placeholder="모델 ID" className="py-1.5 xl:col-span-4" required />
+      <Input aria-label="표시 이름" name="label" placeholder="표시 이름" className="py-1.5 xl:col-span-3" />
+      <Input aria-label="원가 USD" name="cost_usd" type="number" step="0.0001" min={0} placeholder="원가 USD" className="py-1.5 xl:col-span-2" required />
+      <SubmitButton size="sm" variant="outline" className="xl:col-span-1">추가</SubmitButton>
+      <div className="sm:col-span-2 xl:col-span-12"><FormMessage state={state} /></div>
     </form>
   );
 }
@@ -250,7 +250,7 @@ export function AddModelForm({ providerId, capabilities }: { providerId: string;
 export function AdjustCreditForm() {
   const [state, action] = useFormActionState(adjustCreditAction, initialActionState);
   return (
-    <form action={action} className="grid grid-cols-1 gap-3 sm:grid-cols-5">
+    <form action={action} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
       <Field label="크리에이터 이메일" htmlFor="fa-email" className="sm:col-span-2"><Input id="fa-email" name="email" type="email" required /></Field>
       <Field label="크레딧" htmlFor="fa-amount"><Input id="fa-amount" name="amount" type="number" min={1} required /></Field>
       <Field label="구분" htmlFor="fa-mode">
@@ -259,8 +259,8 @@ export function AdjustCreditForm() {
           <option value="revoke">회수</option>
         </Select>
       </Field>
-      <Field label="사유" htmlFor="fa-memo"><Input id="fa-memo" name="memo" required minLength={2} maxLength={200} /></Field>
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-5">
+      <Field label="사유" htmlFor="fa-memo" className="sm:col-span-2 lg:col-span-1"><Input id="fa-memo" name="memo" required minLength={2} maxLength={200} /></Field>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-5">
         <SubmitButton>처리</SubmitButton>
         <FormMessage state={state} />
       </div>

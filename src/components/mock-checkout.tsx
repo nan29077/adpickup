@@ -1,68 +1,129 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Gift, Landmark, Clock } from "lucide-react";
-import { confirmPaymentAction, issueDepositAction } from "@/lib/actions/payment-actions";
-import { methodLabels, previewVoucher, type Deposit, type PaymentMethod } from "@/lib/payment/methods";
+import { ArrowRight, Clock } from "lucide-react";
+import { Input } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
+import { confirmPaymentAction, issueDepositAction } from "@/lib/actions/payment-actions";
+import { giftKinds, previewVoucher, type Deposit } from "@/lib/payment/methods";
 import { formatKRW } from "@/lib/money";
 import { formatDateTime } from "@/lib/date";
+import { ChoiceFields, defaultChoice, PaymentNotice, PaymentSelector, type PaymentChoice } from "./payment-choice";
 
-export function MockCheckout({ paymentId, amount, orderName, ready, deposit }: {
-  paymentId:string; amount:number; orderName:string; ready:boolean; deposit:Deposit|null;
+interface CheckoutProps {
+  amount: number;
+  orderName: string;
+  ready: boolean;
+  blockedReason?: string;
+}
+
+function Total({ amount, orderName }: Pick<CheckoutProps, "amount" | "orderName">) {
+  return <div className="pay-total">
+    <span>{orderName}</span>
+    <strong>{formatKRW(amount)}</strong>
+  </div>;
+}
+
+/** 가입비 결제 시작 화면. 대기 주문을 생성하거나 재사용한 뒤 주문 화면에서만 승인한다. */
+export function SignupCheckout({ amount, orderName, ready, startAction }: CheckoutProps & {
+  startAction: (data: FormData) => Promise<void>;
 }) {
-  const [method,setMethod] = useState<PaymentMethod>("virtual_account");
-  const [expired,setExpired] = useState(false);
-  const [voucher,setVoucher] = useState("");
-  const waiting = deposit && !expired;
+  const [choice, setChoice] = useState(defaultChoice);
+  return (
+    <section className="pay-checkout">
+      <Total amount={amount} orderName={orderName} />
+      <PaymentSelector choice={choice} onChange={setChoice} />
+      <PaymentNotice ready={ready} />
+      <form action={ready ? startAction : undefined}>
+        <ChoiceFields choice={choice} />
+        <SubmitButton disabled={!ready} className="w-full" size="lg">
+          {ready ? <>가입비 결제 시작하기 <ArrowRight size={17} /></> : "온라인 결제를 준비 중입니다"}
+        </SubmitButton>
+      </form>
+    </section>
+  );
+}
+
+function TestPin({ paymentId, ready }: { paymentId: string; ready: boolean }) {
+  const [voucher, setVoucher] = useState("");
   const code = previewVoucher(paymentId);
-  useEffect(()=>{
+  const valid = ready && voucher === code;
+
+  return <>
+    <label className="pay-label" htmlFor="voucher">보유 상품권 PIN 번호</label>
+    <Input id="voucher" type="text" autoComplete="off" spellCheck={false} disabled={!ready}
+      value={voucher} onChange={e => setVoucher(e.target.value.trim().toUpperCase())}
+      maxLength={code.length} required placeholder={ready ? "테스트 PIN 번호 입력" : "결제 준비 중"}
+      aria-describedby="voucher-help" aria-invalid={!!voucher && !valid} />
+    <div id="voucher-help" className="pay-hint">
+      {ready ? <>
+        <button type="button" className="pay-fill-pin" onClick={() => setVoucher(code)}>
+          테스트 번호 입력 <b>{code}</b>
+        </button>
+        {voucher && !valid && <p role="alert" className="text-red-700">이 주문의 테스트 PIN만 사용할 수 있어요.</p>}
+      </> : "현재는 PIN 번호를 입력할 수 없어요."}
+    </div>
+    {/* 원본 입력에는 name을 주지 않는다. 주문에 발급한 모의 번호만 서버로 보낸다. */}
+    {valid && <input type="hidden" name="voucher" value={code} />}
+    <SubmitButton disabled={!valid} size="lg" className="mt-3 w-full">테스트 상품권 사용하기</SubmitButton>
+  </>;
+}
+
+export function MockCheckout({ paymentId, amount, orderName, ready, deposit, initialChoice = defaultChoice, depositExpired = false, blockedReason }: CheckoutProps & {
+  paymentId: string;
+  deposit: Deposit | null;
+  initialChoice?: PaymentChoice;
+  depositExpired?: boolean;
+}) {
+  const [choice, setChoice] = useState<PaymentChoice>(deposit ? defaultChoice : initialChoice);
+  const [expired, setExpired] = useState(depositExpired);
+  const waiting = deposit && !expired;
+  const bank = choice.method === "virtual_account";
+  const purchase = !bank && choice.giftMode === "purchase";
+
+  useEffect(() => {
     if (!deposit) return;
-    const timer = setTimeout(()=>setExpired(true), Math.max(0, Date.parse(deposit.expiresAt)-Date.now()));
-    return ()=>clearTimeout(timer);
-  },[deposit]);
-  return <section className="rounded-3xl border border-[#e5e3f1] bg-white p-5 shadow-sm sm:p-7">
-    <div className="mb-5 flex items-center justify-between">
-      <Link href="/" className="sc-site-logo text-[19px]">SellerClip</Link>
-      <span className="rounded-md bg-violet-50 px-2 py-1 text-xs font-semibold text-violet-700">{ready?"테스트 전용":"결제 준비 중"}</span>
-    </div>
-    <p className="text-sm text-gray-500">{orderName}</p>
-    <p className="mt-1 text-3xl font-extrabold tracking-tight">{formatKRW(amount)}</p>
-    <h2 className="mt-6 border-t pt-5 text-sm font-bold">결제수단</h2>
-    <div className="mt-3 grid grid-cols-2 gap-2">
-      {(["virtual_account","gift_certificate"] as const).map(key=>{
-        const Icon=key==="virtual_account"?Landmark:Gift;
-        return <button key={key} disabled={!ready || !!waiting} type="button" aria-pressed={key===method}
-          className={"flex flex-col items-center gap-2 rounded-xl border py-4 text-sm font-bold " + (key===method?"border-violet-600 bg-violet-50 text-violet-700":"border-gray-200 text-gray-600 disabled:opacity-60")}
-          onClick={()=>setMethod(key)}><Icon size={22}/>{methodLabels[key]}</button>;
-      })}
-    </div>
-    {!ready ? <p className="mt-4 text-sm text-gray-600" role="status">온라인 결제를 준비 중입니다. 입금하거나 상품권을 보내지 마세요.</p> : <>
-      <p className="my-4 text-xs leading-5 text-gray-500">실제 금액이 청구되지 않습니다. 실제 계좌로 송금하거나 상품권 번호를 입력하지 마세요.</p>
-      {expired && <p role="status" className="mb-3 text-sm text-red-600">입금 기한이 지났습니다. 결제수단을 다시 선택하세요.</p>}
-      {method==="virtual_account" && !waiting ? <form action={issueDepositAction}>
-        <input type="hidden" name="payment_id" value={paymentId}/>
-        <SubmitButton className="w-full">테스트 가상계좌 발급</SubmitButton>
-      </form> : <form action={confirmPaymentAction} data-allow-reset>
-        <input type="hidden" name="payment_id" value={paymentId}/>
-        <input type="hidden" name="method" value={method}/>
-        {waiting ? <div className="mb-4 rounded-xl bg-slate-50 p-4 text-sm">
-          <input type="hidden" name="reference" value={deposit.reference}/>
-          <p className="flex items-center gap-1 font-bold text-violet-700"><Clock size={16}/> 입금 대기</p>
-          <p className="my-2 font-bold">모의 계좌 {deposit.reference}</p>
-          <p>입금액 {formatKRW(amount)}</p><p>기한 {formatDateTime(deposit.expiresAt)} (한국 시간)</p>
-        </div> : <div className="mb-4">
-          <label className="mb-2 block text-sm font-semibold" htmlFor="voucher">테스트 상품권 번호</label>
-          <input type="text" autoComplete="off" id="voucher" value={voucher} onChange={e=>setVoucher(e.target.value.trim().toUpperCase())} required
-            maxLength={code.length} placeholder="SC-TEST-…" className="w-full rounded-xl border px-3 py-3 text-sm" />
-          <button type="button" className="mt-2 text-xs font-semibold text-violet-700 underline" onClick={()=>setVoucher(code)}>테스트 번호 입력 · {code}</button>
-          {voucher && voucher!==code && <p role="alert" className="mt-1 text-xs text-red-600">이 주문의 테스트 번호만 사용할 수 있습니다.</p>}
-          <input type="hidden" name="voucher" value={voucher===code?code:""}/>
-        </div>}
-        <SubmitButton disabled={!waiting && voucher!==code} className="w-full">{waiting?"테스트 입금 확인":"상품권 테스트 결제"}</SubmitButton>
-      </form>}
-      <p className="mt-4 text-center text-xs text-gray-500">결제 전 <a href="/refund" className="underline" target="_blank">환불정책</a>과 <a href="/terms" className="underline" target="_blank">이용약관</a>을 확인하세요.</p>
-    </>}
-  </section>;
+    const timer = window.setTimeout(() => setExpired(true), Math.max(0, Date.parse(deposit.expiresAt) - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [deposit]);
+
+  return (
+    <section className="pay-checkout">
+      <Total amount={amount} orderName={orderName} />
+      <PaymentSelector choice={choice} onChange={setChoice} locked={!!waiting && ready} />
+      <PaymentNotice ready={ready} blockedReason={blockedReason} />
+      {expired && <p role="status" className="text-sm text-red-700">입금 기한이 지났습니다. 결제 수단을 다시 선택하세요.</p>}
+
+      {bank && !waiting ? (
+        <form action={ready ? issueDepositAction : undefined}>
+          <input type="hidden" name="payment_id" value={paymentId} />
+          <SubmitButton disabled={!ready} className="w-full" size="lg">
+            {ready ? "테스트 가상계좌 발급" : "가상계좌 발급 준비 중"} <ArrowRight size={17} />
+          </SubmitButton>
+        </form>
+      ) : (
+        <form action={ready ? confirmPaymentAction : undefined} data-allow-reset>
+          <input type="hidden" name="payment_id" value={paymentId} />
+          <ChoiceFields choice={choice} />
+          {bank && waiting ? <>
+            <input type="hidden" name="reference" value={deposit.reference} />
+            <div className="pay-waiting">
+              <p><Clock size={16} />입금 대기</p>
+              <strong>모의 계좌 {deposit.reference}</strong>
+              <p>입금액 {formatKRW(amount)}</p>
+              <p>기한 {formatDateTime(deposit.expiresAt)} (한국 시간)</p>
+            </div>
+            <SubmitButton className="w-full" size="lg" disabled={!ready}>테스트 입금 확인</SubmitButton>
+          </> : purchase ? (
+            <SubmitButton disabled={!ready} size="lg" className="w-full"
+              confirmMessage={`${giftKinds[choice.giftKind]} ${formatKRW(amount)}을 모의 구매해 이 주문을 결제할까요? 실제 금액이 청구되거나 상품권이 발급되지는 않아요.`}
+              confirmLabel="테스트 구매 확인">
+              {ready ? "테스트 상품권 구매하기" : "상품권 구매 준비 중"} <ArrowRight size={17} />
+            </SubmitButton>
+          ) : <TestPin key={choice.giftKind} paymentId={paymentId} ready={ready} />}
+        </form>
+      )}
+      <p className="pay-hint text-center">결제 전 <a href="/refund" target="_blank" rel="noreferrer">환불정책</a>과 <a href="/terms" target="_blank" rel="noreferrer">이용약관</a>을 확인하세요.</p>
+    </section>
+  );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormActionState } from "@/components/form";
-import { Card, Field, Input, Select } from "@/components/ui";
+import { Card, Field, Input } from "@/components/ui";
 import { SubmitButton, FormMessage, initialActionState } from "@/components/form";
 import { saveCafe24SettingsAction } from "@/lib/actions/commerce-actions";
 import type { Cafe24Settings } from "@/lib/schema";
@@ -86,8 +86,8 @@ export function Cafe24SettingsForm({
         </Field>
       </Card>
 
-      <div className="flex items-center gap-3">
-        <SubmitButton size="lg">설정 저장</SubmitButton>
+      <div className="flex flex-wrap items-center gap-3">
+        <SubmitButton className="w-full sm:w-auto" size="lg">설정 저장</SubmitButton>
         <FormMessage state={state} />
       </div>
     </form>

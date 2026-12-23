@@ -2,11 +2,12 @@ import { requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { PageHeader, Card, StatCard, Badge, Table, Th, Td, EmptyState } from "@/components/ui";
 import { formatKRW } from "@/lib/money";
-import { IconUsers, IconZap, IconClock } from "@/components/icons";
+import { IconUsers, IconClock } from "@/components/icons";
+import { ReferralLink } from "@/components/referral-card";
+import { ProOnlyNotice } from "@/components/membership/pro-only-notice";
 import { displayName, maskEmail } from "@/lib/schema";
 import { config } from "@/lib/config";
 import { canBeMentor, isProMember, GENERAL_MEMBER_LABEL, PRO_MEMBER_LABEL } from "@/lib/membership";
-import { LinkButton } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +70,6 @@ export default async function CreatorReferralsPage() {
         new Date(b.rel.created_at).getTime() - new Date(a.rel.created_at).getTime()
     );
 
-  const referralUrl = `${config.app.url}/signup?role=creator&ref=${user.referral_code}`;
   // 멘토 자격: 프로회원(가입비 결제 완료)만 추천 코드로 멘티를 받을 수 있다
   const mentor = canBeMentor(db, user);
   // 가입비를 실제로 결제한 멘티 (관리자 면제로 프로회원이 된 멘티와 구분)
@@ -85,17 +85,9 @@ export default async function CreatorReferralsPage() {
         description="내 추천 코드로 가입한 멘티의 가입비 결제 여부와 수당 현황입니다."
       />
 
-      {myMentor && <Card><span className="mr-3 text-sm text-gray-500">나의 멘토</span><strong>{myMentor.role==="admin" ? "셀러클립 운영팀" : myMentor.nickname || myMentor.name}</strong></Card>}
+      {myMentor && <Card><span className="mr-3 text-sm text-gray-500">나의 멘토</span><strong>{myMentor.role==="admin" ? "애드픽업 운영팀" : myMentor.nickname || myMentor.name}</strong></Card>}
       {!mentor && (
-        <Card className="border-amber-200 bg-amber-50">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="font-bold text-amber-900">지금은 {GENERAL_MEMBER_LABEL}입니다</div>
-              <div className="text-sm text-amber-800">가입비를 결제해 {PRO_MEMBER_LABEL}이 되면 내 추천 코드로 멘티를 받을 수 있습니다.</div>
-            </div>
-            <LinkButton href="/payment/activate" size="sm">가입비 결제하기</LinkButton>
-          </div>
-        </Card>
+        <ProOnlyNotice feature="멘티 초대" signupFee={db.settings.fees.creator.signup_fee_amount} compact />
       )}
       {mentor && !referralEnabled && (
         <div className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">
@@ -105,20 +97,11 @@ export default async function CreatorReferralsPage() {
 
       {/* 내 추천 링크 (프로회원만) */}
       {mentor && <Card>
-        <h2 className="mb-3 font-bold text-gray-900 flex items-center gap-2">
-          <IconZap size={15} className="text-purple-600" />
-          내 추천 링크
-        </h2>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex flex-1 items-center gap-2 rounded-xl bg-purple-50 px-4 py-2.5 min-w-0">
-            <span className="truncate font-mono text-sm text-purple-700">{referralUrl}</span>
-          </div>
-          <div className="rounded-xl bg-purple-100 px-4 py-2.5">
-            <span className="font-bold text-purple-700">{user.referral_code}</span>
-          </div>
-        </div>
-        <p className="mt-2 text-xs text-gray-400">
-          이 링크(또는 코드)로 가입하면 내 멘티로 등록됩니다. 멘티가 가입비를 결제해 {PRO_MEMBER_LABEL}이 되면 추천 수당이 적립됩니다.
+        <h2 className="mb-3 text-lg font-bold">내 추천 링크</h2>
+        <ReferralLink referralCode={user.referral_code} origin={config.app.url} />
+        <p className="mt-3 text-[13px] text-[var(--muted)]">
+          이 링크나 추천 코드로 가입한 크리에이터는 내 멘티로 등록돼요.
+          {referralEnabled && ` 멘티가 가입비를 결제해 ${PRO_MEMBER_LABEL}이 되면 추천 수당이 적립돼요.`}
         </p>
       </Card>}
 
@@ -132,8 +115,8 @@ export default async function CreatorReferralsPage() {
 
       {/* 추천인 목록 */}
       <Card>
-        <h2 className="mb-4 font-bold text-gray-900 flex items-center gap-2">
-          <IconUsers size={15} className="text-purple-600" />
+        <h2 className="mb-4 flex items-center gap-2 text-lg font-bold">
+          <IconUsers size={18} className="text-brand-purple" />
           멘티 목록
           {totalCount > 0 && (
             <span className="ml-1 rounded-full bg-purple-100 px-2 py-0.5 text-xs font-bold text-purple-700">

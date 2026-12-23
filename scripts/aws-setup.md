@@ -1,4 +1,4 @@
-# SellerClip — AWS 배포 설정 가이드
+# AdPickup — AWS 배포 설정 가이드
 
 ## 아키텍처 개요
 
@@ -87,8 +87,8 @@ DATABASE_URL=postgresql://user:password@host:5432/sellerclip
 ### 앱
 
 ```env
-NEXT_PUBLIC_APP_URL=https://sellerclip.example
-NEXT_PUBLIC_SITE_URL=https://sellerclip.example
+NEXT_PUBLIC_APP_URL=https://adpickup.example
+NEXT_PUBLIC_SITE_URL=https://adpickup.example
 NODE_ENV=production
 PAYMENT_PROVIDER=toss   # 운영 시 toss로 변경 (현재 mock)
 SELLERCLIP_NEXT_DIST_DIR=.next  # Docker 빌드 시 반드시 설정
@@ -101,8 +101,8 @@ SELLERCLIP_NEXT_DIST_DIR=.next  # Docker 빌드 시 반드시 설정
 ```bash
 # 이미지 빌드
 docker build \
-  --build-arg NEXT_PUBLIC_APP_URL=https://sellerclip.example \
-  --build-arg NEXT_PUBLIC_SITE_URL=https://sellerclip.example \
+  --build-arg NEXT_PUBLIC_APP_URL=https://adpickup.example \
+  --build-arg NEXT_PUBLIC_SITE_URL=https://adpickup.example \
   -t sellerclip:latest .
 
 # ECR 푸시

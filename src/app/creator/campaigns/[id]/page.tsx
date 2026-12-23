@@ -1,4 +1,6 @@
 import { requireRole } from "@/lib/auth";
+import Image from "next/image";
+import { campaignCover } from "@/lib/public-campaigns";
 import { getDb } from "@/lib/db";
 import { notFound, redirect } from "next/navigation";
 import { Card, PageHeader, StatusBadge, Badge, Field, Input, Textarea } from "@/components/ui";
@@ -93,16 +95,21 @@ export default async function CreatorCampaignDetailPage({
       )}
 
       <Card>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <Image
+            src={campaignCover(campaign.cover_key, (campaign.video_production_count ?? 0) > 0)}
+            alt="" width={96} height={116} unoptimized
+            className="h-24 w-20 rounded-xl object-cover sm:h-28 sm:w-24"
+          />
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2 [&>span]:whitespace-normal">
               <StatusBadge status={campaign.status} />
               {campaign.brand_name && <Badge tone="blue">{campaign.brand_name}</Badge>}
               {campaign.industry && <Badge tone="gray">{campaign.industry}</Badge>}
             </div>
             {campaign.description && <p className="text-sm text-gray-600 mt-2">{campaign.description}</p>}
           </div>
-          <div className="text-right">
+          <div className="flex w-full items-center gap-2 rounded-xl bg-violet-50 px-3 py-2 sm:block sm:w-auto sm:text-right">
             <div className="text-xs text-gray-400">예상 보상</div>
             <div className="text-lg font-bold text-brand-purple">
               {formatKRW(
@@ -114,7 +121,7 @@ export default async function CreatorCampaignDetailPage({
             <div className="text-xs text-gray-400">/ 건</div>
           </div>
         </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 text-sm">
+        <div className="mt-4 grid gap-3 border-t border-gray-100 pt-4 sm:grid-cols-2 text-sm">
           <div><span className="text-gray-500">캠페인 유형</span><div className="font-medium">{CAMPAIGN_TYPE_LABELS[campaign.campaign_type]}</div></div>
           {campaign.platforms.length > 0 && <div><span className="text-gray-500">플랫폼</span><div className="font-medium">{campaign.platforms.map((pl) => PLATFORM_LABELS[pl]).join(", ")}</div></div>}
           {campaign.distribution_count > 0 && <div><span className="text-gray-500">배포 건수</span><div className="font-medium">{campaign.distribution_count}건</div></div>}

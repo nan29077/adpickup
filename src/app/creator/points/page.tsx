@@ -1,7 +1,8 @@
 import { requireRole } from "@/lib/auth";
 import { formatDate } from "@/lib/date";
 import { getDb } from "@/lib/db";
-import { Card, PageHeader, StatCard, Table, Th, Td, EmptyState, Badge } from "@/components/ui";
+import { Card, LinkButton, PageHeader, StatCard, Table, Th, Td, EmptyState, Badge } from "@/components/ui";
+import { Wallet } from "lucide-react";
 import { formatKRW } from "@/lib/money";
 import { walletTxStatusLabel } from "@/lib/labels";
 
@@ -35,7 +36,11 @@ export default async function CreatorPointsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="캠페인 수익" description="캠페인 참여로 적립된 수익 내역" />
+      <PageHeader
+        title="캠페인 수익"
+        description="캠페인별 수익을 확인하고 지갑에서 출금을 신청하세요."
+        action={<LinkButton href="/creator/wallet"><Wallet size={17} />수익 / 출금</LinkButton>}
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard label="누적 캠페인 수익" value={formatKRW(totalEarned)} accent="yellow" />
@@ -44,18 +49,13 @@ export default async function CreatorPointsPage() {
       </div>
 
       <Card>
-        <h2 className="mb-1 text-base font-bold">출금 신청</h2>
-        <p className="text-sm text-gray-500">
-          출금은{" "}
-          <a href="/creator/wallet" className="font-semibold text-brand-purple underline">수익 / 출금</a>{" "}
-          메뉴에서 신청할 수 있습니다.
-        </p>
-      </Card>
-
-      <Card>
         <h2 className="mb-3 text-base font-bold">캠페인 수익 내역</h2>
         {campaignTxs.length === 0 ? (
-          <EmptyState title="캠페인 수익 내역이 없습니다" description="캠페인에 참여하고 배포 승인을 받으면 수익이 적립됩니다." />
+          <EmptyState
+            title="아직 캠페인 수익이 없어요"
+            description="참여한 캠페인의 작업물이 승인되면 수익이 적립돼요."
+            action={<LinkButton href="/creator/campaigns">캠페인 둘러보기</LinkButton>}
+          />
         ) : (
           <Table>
             <thead>
@@ -74,8 +74,8 @@ export default async function CreatorPointsPage() {
                     <Td className="text-sm text-gray-700">
                       {campaignTitle ?? t.memo ?? "-"}
                     </Td>
-                    <Td className="font-semibold text-green-600">
-                      +{formatKRW(t.amount)}
+                    <Td className="font-semibold text-brand-purple">
+                      {t.amount > 0 ? "+" : ""}{formatKRW(t.amount)}
                     </Td>
                     <Td>
                       <Badge tone={walletTxStatusLabel(t.status).tone}>{walletTxStatusLabel(t.status).label}</Badge>
@@ -91,13 +91,6 @@ export default async function CreatorPointsPage() {
         )}
       </Card>
 
-      <div className="text-center text-sm text-gray-400">
-        전체 수익/출금 내역은{" "}
-        <a href="/creator/wallet" className="text-brand-purple underline font-semibold">
-          수익 / 출금 페이지
-        </a>
-        에서 확인할 수 있습니다.
-      </div>
     </div>
   );
 }

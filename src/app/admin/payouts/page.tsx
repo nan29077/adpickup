@@ -18,9 +18,13 @@ function PayoutTax({ payout }: { payout: PayoutRequest }) {
   if (payout.status === "paid" && !saved) return <span className="text-gray-400">기록 없음</span>;
   const tax = saved ?? calcWithholding(payout.amount);
   return (
-    <div className="whitespace-nowrap leading-5">
-      <div>소득세 {formatKRW(tax.income_tax)} · 지방소득세 {formatKRW(tax.local_tax)}</div>
-      <div><b className="text-gray-900">{formatKRW(tax.net_amount)}</b> {saved ? (tax.income_tax_rate ? `지급 (${totalRateLabel(tax.income_tax_rate)})` : "지급 (원천징수 안 함)") : `예상 (오늘 지급 시 ${totalRateLabel(tax.income_tax_rate)})`}</div>
+    <div className="space-y-1 leading-5 md:min-w-[162px]">
+      <p className="flex flex-wrap justify-between gap-x-2">소득세 <span>{formatKRW(tax.income_tax)}</span></p>
+      <p className="flex flex-wrap justify-between gap-x-2">지방소득세 <span>{formatKRW(tax.local_tax)}</span></p>
+      <p className="border-t border-gray-100 pt-1">
+        <b className="block text-sm text-brand-purple">{formatKRW(tax.net_amount)}</b>
+        {saved ? (tax.income_tax_rate ? `지급 (${totalRateLabel(tax.income_tax_rate)})` : "지급 (원천징수 안 함)") : `예상 (오늘 지급 시 ${totalRateLabel(tax.income_tax_rate)})`}
+      </p>
     </div>
   );
 }
@@ -115,7 +119,7 @@ export default async function AdminPayoutsPage({
                       )}
                   </Td>
                   <Td>
-                    <div className="flex gap-1">
+                    <div className="ops-member-actions flex flex-wrap gap-2">
                       {p.status === "requested" && (
                         <>
                           <form action={processPayoutAction}>
@@ -134,8 +138,8 @@ export default async function AdminPayoutsPage({
                         <form action={processPayoutAction}>
                           <input type="hidden" name="id" value={p.id} />
                           <input type="hidden" name="decision" value="paid" />
-                          <div className="flex min-w-[150px] flex-col gap-1.5">
-                            <Select name="withholding" aria-label="원천징수 방식" defaultValue="auto" className="h-9 py-1 text-xs">
+                          <div className="flex min-w-0 flex-col gap-2 md:min-w-[168px]">
+                            <Select name="withholding" aria-label="원천징수 방식" defaultValue="auto">
                               <option value="auto">원천징수 {totalRateLabel(incomeTaxRateOn(new Date()))}</option>
                               <option value="none">안 함 (세금계산서)</option>
                             </Select>

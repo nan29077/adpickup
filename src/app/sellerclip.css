@@ -1,11 +1,11 @@
-/* 셀러클립 공개 홈 */
+/* 애드픽업 공개 홈 */
 .sellerclip {
-  --sub:#656679; --tone:#6941f5;
-  background:#fff; color:var(--ink); letter-spacing:-.025em; word-break:keep-all;
+  --sub:var(--muted); --tone:var(--primary);
+  background:#fff; color:var(--ink); letter-spacing:-.025em; word-break:keep-all; overflow-wrap:anywhere;
 }
 .sellerclip .wrap { width:min(1200px,88%); margin-inline:auto; }
 .sellerclip main section[id] { scroll-margin-top:78px; }
-.sellerclip :is(button,a):focus-visible { outline:3px solid #8769ff; outline-offset:3px; }
+.sellerclip :is(button,a,summary):focus-visible { outline:3px solid #8769ff; outline-offset:3px; }
 .sellerclip .sc-site-logo { font-size:27px; color:#151528; }
 .clip-header { position:sticky; top:0; z-index:70; background:#fff; box-shadow:0 1px #27224b09; }
 .clip-header .wrap,.header-account,.public-menu nav,.public-menu nav a { display:flex; align-items:center; }
@@ -14,14 +14,15 @@
 .public-menu nav a { gap:3px; padding-block:15px; }
 .public-menu nav svg { color:#858499; }
 .public-menu nav a:hover,.header-account > :not(.join):hover,.all-campaigns:hover,.clip-footer a:hover { color:var(--tone); }
-.menu-toggle { display:none; }
+.menu-toggle,.public-menu form { display:none; }
 .header-account { gap:24px; font-size:15px; font-weight:620; }
+.header-account > a,.header-account > form > button { display:flex; align-items:center; min-height:42px; }
 .header-account .join { padding:11px 22px; border-radius:12px; color:white; background:var(--tone); font-weight:660; }
 .header-account .join:hover,.clip-button.primary:hover { background:#532bd9; }
 .announcement { text-align:center; font-weight:600; font-size:15px; padding:12px; color:white; background:#382c64; }
 
 .clip-hero {
-  position:relative; isolation:isolate; overflow:hidden;
+  position:relative; isolation:isolate; overflow:hidden; touch-action:pan-y pinch-zoom;
   background:radial-gradient(ellipse 48% 120% at 98% 100%,#f8e3ff 0%,transparent 76%),
     radial-gradient(ellipse 48% 94% at 79% 45%,#c9baff 0%,transparent 85%),linear-gradient(112deg,#f5f5ff 3%,#efecff 46%,#e3dbff 82%);
 }
@@ -49,14 +50,14 @@
   height:54px; padding:0 26px; border-radius:14px; font-size:16px; font-weight:690; transition:background .2s,transform .2s;
 }
 .clip-button:hover { transform:translateY(-2px); }
-.clip-button.primary { background:#6741f5; color:#fff; box-shadow:0 6px 16px #693aea20; }
+.clip-button.primary { background:var(--tone); color:#fff; box-shadow:0 6px 16px #693aea20; }
 .clip-button.secondary { color:#252338; background:white; border:1px solid #25224812; }
 .clip-button.secondary:hover { background:#faf8ff; }
 .slide-controls { position:absolute; bottom:31px; left:0; display:flex; align-items:center; gap:10px; font-size:13px; font-weight:690; font-variant-numeric:tabular-nums; z-index:4; }
 .slide-track { width:90px; background:#d6d1e9; height:3px; border-radius:3px; overflow:hidden; }
 .slide-track span { display:block; height:100%; background:#5842db; transition:width .4s; }
 .slide-controls .total { color:#88879e; margin-right:8px; }
-.slide-controls button { height:30px; min-width:28px; display:grid; place-items:center; border-radius:50%; margin-right:-7px; }
+.slide-controls button { height:40px; min-width:40px; display:grid; place-items:center; border-radius:50%; margin-right:-7px; }
 .slide-controls button:hover { background:white; }
 
 /* 기울어진 세 장의 세로 숏폼과 채널 아이콘 */
@@ -106,7 +107,7 @@
 .section-title { display:flex; align-items:center; gap:14px; justify-content:space-between; margin-bottom:26px; }
 .all-campaigns { display:inline-flex; align-items:center; gap:4px; color:#676878; font-weight:570; font-size:16px; padding:6px 0 6px 10px; }
 .campaign-filter { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 20px; }
-.campaign-filter button { border-radius:22px; padding:8px 18px; font-weight:620; font-size:15px; background:#f5f5fa; }
+.campaign-filter button { border-radius:22px; padding:8px 18px; min-height:40px; font-weight:620; font-size:15px; background:#f5f5fa; }
 .campaign-filter button[aria-pressed=true] { color:#fff; background:#27253c; }
 .campaign-grid,.program-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:38px 22px; }
 .campaign-card { text-align:left; align-self:start; min-width:0; letter-spacing:inherit; }
@@ -116,7 +117,8 @@
 .campaign-card:hover img { transform:scale(1.055); }
 .campaign-card:hover h3 { color:var(--tone); }
 .deadline { position:absolute; top:14px; left:14px; padding:6px 10px; font-size:13px; line-height:1.15; font-weight:670; border-radius:8px; color:white; background:#121222c9; backdrop-filter:blur(8px); }
-.brand-line { display:flex; gap:6px; color:var(--sub); font-size:14px; font-weight:550; margin:17px 0 4px; }
+.brand-line { color:var(--sub); font-size:14px; font-weight:550; margin:17px 0 4px; }
+.campaign-card .brand-line { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .campaign-card h3,.program-grid h3,.guide h3 { font-size:20px; font-weight:710; letter-spacing:-.035em; line-height:1.4; overflow-wrap:anywhere; }
 .campaign-terms,.campaign-terms span { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .campaign-terms { font-size:14px; font-weight:560; gap:12px; color:#636378; margin-top:12px; }
@@ -124,15 +126,15 @@
 .campaign-terms b { font-weight:720; }
 .no-campaigns { background:#f7f6ff; padding:36px; text-align:center; border-radius:20px; }
 .no-campaigns a { color:var(--tone); font-weight:650; }
-.campaign-detail { width:min(92vw,440px); max-height:88dvh; margin:auto; border-radius:24px; color:var(--ink); }
+.campaign-detail { width:min(92vw,440px); max-height:92dvh; margin:auto; border-radius:24px; color:var(--ink); overflow:hidden; padding:0; border:none; }
 .campaign-detail::backdrop { background:#1110287a; }
 body:has(.campaign-detail[open]) { overflow:hidden; }
-.campaign-detail article { position:relative; }
-.campaign-detail button { position:absolute; top:16px; right:16px; z-index:1; width:36px; height:36px; display:grid; place-items:center; background:white; border-radius:50%; }
+.campaign-detail article { max-height:inherit; overflow-y:auto; overscroll-behavior:contain; }
+.campaign-detail button { position:absolute; top:12px; right:12px; z-index:1; width:42px; height:42px; display:grid; place-items:center; background:white; border-radius:50%; box-shadow:0 3px 14px #21184724; }
 .campaign-detail .cover { aspect-ratio:1.75; }
 .detail-content { padding:24px; }
 .detail-content .brand-line { margin-top:0; }
-.detail-content h2 { font-size:24px; }
+.campaign-detail .detail-content h2 { font-size:24px; }
 .detail-content p:not(.brand-line),.detail-content small { font-size:14px; line-height:1.55; color:var(--sub); margin-top:12px; display:block; }
 .detail-content .clip-button { width:100%; margin-top:20px; }
 .programs { padding:90px 0; background:#f7f7fc; }
@@ -141,9 +143,6 @@ body:has(.campaign-detail[open]) { overflow:hidden; }
 .program-grid a { position:relative; padding:30px 26px; background:#fff; border-radius:22px; transition:transform .2s; }
 .program-grid a:hover { transform:translateY(-5px); }
 .program-grid a > span { width:50px; height:50px; display:grid; place-items:center; color:#7141ed; background:#f0ebff; border-radius:16px; margin-bottom:28px; }
-.program-grid a:nth-child(2) span { color:#167bea; background:#eaf4ff; }
-.program-grid a:nth-child(3) span { color:#f14b67; background:#ffeff1; }
-.program-grid a:nth-child(4) span { color:#039e88; background:#e4fcf5; }
 .program-grid .more { position:absolute; top:32px; right:28px; color:#808094; }
 .program-grid p,.guide li p,.questions details p { color:var(--sub); font-size:16px; line-height:1.62; margin-top:8px; }
 .site-stats { display:flex; flex-wrap:wrap; text-align:center; justify-content:space-around; gap:24px; padding-top:54px; }
@@ -155,7 +154,7 @@ body:has(.campaign-detail[open]) { overflow:hidden; }
 .guide li { display:flex; gap:15px; }
 .guide li > span { background:#f0ecff; color:var(--tone); width:30px; height:30px; display:grid; place-items:center; font-size:15px; font-weight:720; border-radius:50%; flex-shrink:0; }
 .guide li p { margin-top:4px; }
-.text-link { font-size:16px; display:inline-flex; gap:10px; align-items:center; font-weight:690; }
+.text-link { font-size:16px; display:inline-flex; gap:10px; align-items:center; font-weight:690; min-height:40px; }
 .brand-box { display:flex; align-items:center; justify-content:space-between; padding:55px 5%; gap:30px; border-radius:30px; color:white; background:radial-gradient(ellipse 35% 200% at 80% 10%,#8662ff 0%,transparent 95%),linear-gradient(115deg,#4022a8,#6335de); }
 .brand-box h2 { font-size:clamp(23px,2.1vw,32px); margin-block:9px; }
 .brand-box p { color:#efeaff; font-size:16px; }
@@ -174,6 +173,31 @@ body:has(.campaign-detail[open]) { overflow:hidden; }
 .footer-main nav { font-weight:590; font-size:14px; }
 .clip-footer p { margin-top:14px; font-size:13px; }
 
+/* 수익 안내와 정책의 문서 탐색 */
+.guide-links { display:flex; flex-wrap:wrap; gap:8px; padding:32px 0; }
+.guide-links a {
+  display:flex; align-items:center; justify-content:center; min-height:44px; padding:8px 18px;
+  text-align:center; border-radius:28px; border:1px solid var(--line); font-size:15px; font-weight:640;
+}
+.guide-links a:hover { background:var(--tint); color:var(--primary); }
+.guide-links a[aria-current] { background:var(--primary); color:white; border-color:var(--primary); }
+.sellerclip .legal-page { max-width:860px; min-height:70svh; padding-bottom:72px; }
+.legal-page header { padding:32px; border-radius:22px; background:linear-gradient(115deg,#f6f5ff,#eae4ff); }
+.legal-page h1 { font-size:clamp(26px,3vw,36px); font-weight:800; letter-spacing:-.045em; }
+.legal-page header p { margin-top:4px; font-size:14px; color:var(--muted); }
+.legal-page article { padding:36px 16px 0; white-space:pre-line; color:#47475d; line-height:1.8; }
+.legal-page article > * + * { margin-top:28px; }
+.legal-page article h2 { color:var(--ink); font-size:19px; margin-bottom:10px; letter-spacing:-.03em; }
+@media(max-width:860px) {
+  .guide-links { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:18px 0; }
+  .guide-links a { font-size:clamp(13px,3.6vw,15px); line-height:1.25; padding:6px 2px; }
+  .legal-page .guide-links { grid-template-columns:1fr 1.45fr 1fr; }
+  .sellerclip .legal-page { padding-bottom:44px; }
+  .legal-page header { padding:22px; border-radius:18px; }
+  .legal-page article { padding:26px 2px 0; font-size:15px; }
+  .legal-page article h2 { font-size:18px; }
+}
+
 @media (max-width:1150px) {
   .sellerclip .wrap { width:91%; }
   .clip-header .wrap { gap:16px; }
@@ -189,9 +213,10 @@ body:has(.campaign-detail[open]) { overflow:hidden; }
 @media(max-width:940px) {
   .public-menu { order:3; }
   .header-account { margin-left:auto; }
-  .menu-toggle { display:grid; place-items:center; width:32px; height:40px; }
+  .menu-toggle { display:grid; place-items:center; width:44px; height:44px; margin-right:-8px; }
   .public-menu nav { display:none; }
-  .public-menu nav.shown { position:absolute; display:grid; top:100%; inset-inline:0; background:white; border-top:1px solid #eee; box-shadow:0 14px 24px #21184710; padding:12px 5% 20px; gap:0; font-size:16px; }
+  .public-menu nav.shown { position:absolute; display:grid; top:100%; inset-inline:0; max-height:calc(100dvh - 100%); overflow-y:auto; overscroll-behavior:contain; background:white; border-top:1px solid var(--line); box-shadow:0 14px 24px #21184710; padding:10px 5% max(18px, env(safe-area-inset-bottom)); gap:0; font-size:16px; }
+  .public-menu nav a { min-height:48px; }
   .hero-grid { min-height:440px; }
   .hero-copy h1 { font-size:4.9vw; }
   .hero-summary { font-size:15px; }
@@ -203,12 +228,13 @@ body:has(.campaign-detail[open]) { overflow:hidden; }
 }
 @media(max-width:760px) {
   .sellerclip .wrap { width:90%; }
+  .sellerclip main section[id] { scroll-margin-top:64px; }
   .clip-header .wrap { height:64px; gap:9px; }
   .sellerclip .sc-site-logo { font-size:22px; }
   .header-account { gap:13px; font-size:14px; }
   .header-account .join { padding:9px 13px; border-radius:10px; }
-  .header-account:has(form) { gap:8px; font-size:13px; }
-  .header-account:has(form) .join { padding-inline:9px; }
+  .header-account:has(form) { gap:12px; }
+  .header-account:has(form) .join { padding-inline:11px; }
   .hero-grid { display:flex; flex-direction:column; min-height:0; padding:42px 0 24px; }
   .hero-copy { width:100%; text-align:center; }
   .eyebrow,.hero-actions { justify-content:center; }
@@ -222,13 +248,14 @@ body:has(.campaign-detail[open]) { overflow:hidden; }
   .hero-art { width:min(94%,445px); transform:none; margin:32px 0 17px; }
   .clip-reel { border-width:3px; box-shadow:0 9px 17px #4736853b; }
   .social-tt { bottom:-2%; }
-  .slide-controls { position:static; font-size:12px; gap:8px; }
+  .slide-controls { position:static; font-size:13px; gap:8px; }
+  .slide-controls button { height:44px; min-width:44px; }
   .slide-controls .total { margin-right:4px; }
   .slide-track { width:65px; }
   .campaigns { padding:38px 0 55px; }
-  .section-title { margin-bottom:18px; gap:0; }
+  .section-title { margin-bottom:12px; gap:6px; }
   .sellerclip h2 { font-size:clamp(22px,5.6vw,28px); }
-  .all-campaigns { font-size:14px; gap:0; padding-left:4px; }
+  .all-campaigns { font-size:14px; gap:0; padding-left:4px; min-height:44px; flex-shrink:0; }
   .all-campaigns svg { width:16px; }
   .campaign-grid { gap:24px 12px; }
   .campaign-card .cover { border-radius:14px; aspect-ratio:1.12; }
@@ -236,6 +263,8 @@ body:has(.campaign-detail[open]) { overflow:hidden; }
   .brand-line { font-size:12px; margin:12px 0 4px; }
   .campaign-card h3 { font-size:16px; }
   .campaign-terms { font-size:13px; margin-top:7px; gap:4px; }
+  .campaign-filter { gap:6px; }
+  .campaign-filter button { padding:7px 12px; font-size:14px; }
   .programs { padding:52px 0; }
   .kicker { font-size:14px; }
   .program-grid { gap:12px; margin-top:24px; }
@@ -252,13 +281,25 @@ body:has(.campaign-detail[open]) { overflow:hidden; }
   .brand-box { padding:32px 7%; gap:24px; border-radius:22px; }
   .questions { gap:12px; }
   .questions summary { font-size:16px; padding:18px 0; }
-  .clip-footer { padding:36px 0 70px; }
+  .clip-footer { padding:36px 0 calc(70px + env(safe-area-inset-bottom)); }
+  .footer-main { gap:12px; padding-bottom:16px; margin-bottom:16px; }
   .footer-main nav { gap:12px; font-size:13px; }
+  .footer-main nav a { display:flex; align-items:center; min-height:40px; }
+}
+@media(max-width:520px) {
+  .header-account > form { display:none; }
+  .public-menu form { display:block; border-top:1px solid var(--line); }
+  .public-menu form button { width:100%; min-height:48px; text-align:left; color:var(--muted); }
+  .campaign-detail { width:100%; max-width:none; margin:auto 0 0; border-radius:24px 24px 0 0; }
+  .campaign-detail .cover { aspect-ratio:2; max-height:32dvh; width:100%; }
+  .detail-content { padding:20px 20px calc(20px + env(safe-area-inset-bottom)); }
+  .campaign-detail .detail-content h2 { font-size:21px; }
+  .detail-content .campaign-terms { margin-top:12px; gap:12px; font-size:15px; }
 }
 @media(max-width:380px) {
   .sellerclip .sc-site-logo { font-size:19px; }
   .header-account { font-size:13px; gap:10px; }
-  .header-account:has(form) form { display:none; }
+  .header-account:has(form) { gap:8px; }
   .hero-actions .clip-button { padding-inline:11px; }
   .clip-header .wrap { gap:6px; }
   .campaign-card h3 { font-size:15px; }
@@ -272,7 +313,7 @@ body:has(.campaign-detail[open]) { overflow:hidden; }
 .work-filters { display:flex; flex-wrap:wrap; gap:9px; margin:0 0 24px; }
 .work-filters button { padding:10px 19px; font-size:15px; font-weight:650; line-height:1.3; color:#55536b; border-radius:28px; border:1px solid #e4e4ed; }
 .work-filters button:hover { background:#f6f4ff; color:#6143ee; }
-.work-filters button[aria-pressed=true] { background:#6843fa; color:white; border-color:#6843fa; }
+.work-filters button[aria-pressed=true] { background:var(--tone); color:white; border-color:var(--tone); }
 .program-grid a:first-child span { color:#059862; background:#ddfaec; }
 .program-grid a:nth-child(2) span { color:#db3073; background:#fff0f6; }
 .program-grid a:nth-child(3) span { color:#6b4bfa; background:#f2edff; }
@@ -285,6 +326,10 @@ body:has(.campaign-detail[open]) { overflow:hidden; }
 }
 @media (max-width:700px) {
   .work-filters { gap:6px; margin-bottom:17px; }
-  .work-filters button { padding:8px 12px; font-size:13px; }
+  .work-filters button { min-height:42px; padding:8px 12px; font-size:14px; }
   .program-grid h3 { overflow-wrap:anywhere; }
+}
+@media (max-width:520px) {
+  .work-filters button { flex:1 0 auto; padding-inline:10px; }
+  .work-filters button:nth-last-child(-n+2) { flex-basis:45%; }
 }

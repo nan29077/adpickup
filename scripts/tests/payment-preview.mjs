@@ -1,0 +1,221 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { compileFunction } from "node:vm";
+import ts from "typescript";
+
+// 실제 액션, 정책, 승인 및 원장 코드를 메모리에서 실행한다. 앱의 DB와 환경 설정은 불러오지 않는다.
+const compiled = new Map();
+function fixture() {
+  const db = {
+    profiles: [{ id: "creator", role: "creator", status: "active", pro_member_at: "2026-01-01" }],
+    settings: {
+      fees: { creator: { signup_fee_enabled: true, signup_fee_amount: 50_000 } },
+      ai_shorts: { enabled: true, charge_products: [{ id: "pack", won: 30_000, bonus: 150 }] },
+    },
+    audit_logs: [], payments: [], credit_transactions: [],
+  };
+  let sequence = 0;
+  const env = { NODE_ENV: "development", PAYMENT_PROVIDER: "mock" };
+  const user = () => db.profiles[0];
+  const imports = {
+    "node:crypto": { randomUUID: () => "abcdef01-0000" },
+    "next/cache": { revalidatePath() {} },
+    "next/navigation": { redirect(path) { throw new Error(path); } },
+    "../db": {
+      getDb: () => structuredClone(db),
+      tx(fn) {
+        const copy = structuredClone(db);
+        const result = fn(copy);
+        Object.assign(db, copy);
+        return result;
+      },
+    },
+    "../auth": { getCurrentUser: user, requireRole: user },
+    "../campaign-workflow": { notifyAdmins() {} },
+    "./crypto": { genId: () => "id-" + String(++sequence).padStart(8, "0") },
+    "./readiness": { resolveModel: () => true },
+  };
+  function load(name) {
+    if (!compiled.has(name)) {
+      const source = readFileSync("src/lib/" + name + ".ts", "utf8");
+      const { outputText } = ts.transpileModule(source, {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+      });
+      compiled.set(name, compileFunction(outputText, ["exports", "require", "process"], { filename: name }));
+    }
+    const exports = {};
+    compiled.get(name)(exports, (key) => {
+      assert.ok(Object.hasOwn(imports, key), "예상하지 않은 모듈 " + key);
+      return imports[key];
+    }, { env });
+    return exports;
+  }
+  imports["./membership"] = imports["../membership"] = load("membership");
+  imports["../services"] = load("services");
+  imports["../credit"] = load("credit");
+  imports["../ai/settings"] = load("ai/settings");
+  imports["../payment/methods"] = load("payment/methods");
+  imports["../payment/provider"] = load("payment/provider");
+  imports["../payment/effects"] = load("payment/effects");
+  return {
+    db, env, effects: imports["../payment/effects"], ...imports["../payment/methods"],
+    ...load("actions/payment-actions"), ...load("actions/credit-actions"),
+  };
+}
+
+function form(values) {
+  const fd = new FormData();
+  for (const [key, value] of Object.entries(values)) fd.append(key, value);
+  return fd;
+}
+const bank = { method: "virtual_account" };
+const purchase = { method: "gift_certificate", gift_kind: "lotte", gift_mode: "purchase" };
+const pin = { ...purchase, gift_kind: "emart", gift_mode: "pin" };
+const order = { payment_id: "id-00000001" };
+const creditPath = "/payment/id-00000001?next=/creator/credit&method=";
+
+test("상품권 구매는 서버 상품 가격과 보너스로 한 번만 충전한다", async () => {
+  const { db, chargeCreditAction, confirmPaymentAction, paymentMethodLabel } = fixture();
+  await assert.rejects(chargeCreditAction(form({ ...purchase, product_id: "pack", bonus: "9000", amount: "1" })),
+    { message: creditPath + "gift_certificate&gift_mode=purchase&gift_kind=lotte" });
+  assert.equal(db.payments[0].amount, 30_000);
+  assert.equal(db.credit_transactions.length, 0);
+  const fd = form({ ...order, ...purchase });
+  await Promise.all([confirmPaymentAction(fd), confirmPaymentAction(fd)]);
+  await confirmPaymentAction(fd);
+  assert.equal(db.payments[0].status, "paid");
+  assert.equal(paymentMethodLabel(db.payments[0]), "롯데상품권 · 구매 후 충전");
+  assert.deepEqual(db.credit_transactions.map(t => [t.paid_delta, t.bonus_delta]), [[3000, 0], [0, 150]]);
+  assert.equal(db.audit_logs.filter(a => a.action === "payment_paid").length, 1);
+});
+
+test("보유 상품권은 주문별 모의 PIN만 받고 입력값은 승인 내역과 로그에 남기지 않는다", async () => {
+  const { db, chargeCreditAction, confirmPaymentAction, previewVoucher, paymentMethodLabel } = fixture();
+  const voucher = previewVoucher(order.payment_id);
+  assert.match(voucher, /^AP-TEST-/);
+  await assert.rejects(chargeCreditAction(form({ ...pin, custom_won: "1000" })),
+    { message: creditPath + "gift_certificate&gift_mode=pin&gift_kind=emart" });
+  for (const fields of [pin, { ...pin, voucher: "123456789000" }, { ...pin, voucher: previewVoucher("different") },
+    { ...purchase, voucher }, { ...pin, gift_kind: "__proto__", voucher }]) {
+    await confirmPaymentAction(form({ ...order, ...fields }));
+  }
+  assert.equal(db.payments[0].status, "pending");
+  await confirmPaymentAction(form({ ...order, ...pin, voucher }));
+  assert.equal(paymentMethodLabel(db.payments[0]), "이마트상품권 · 보유 PIN 등록");
+  assert.equal(db.credit_wallets[0].paid_balance, 100);
+  assert.doesNotMatch(JSON.stringify(db), /123456789000|AP-TEST-/);
+});
+
+test("가상계좌 대기 중 중복 발급·수단 변경을 차단하고 유효한 입금 참조값만 승인한다", async () => {
+  const { db, issueDepositAction, chargeCreditAction, confirmPaymentAction } = fixture();
+  await assert.rejects(chargeCreditAction(form({ ...bank, custom_won: "1500" })), { message: creditPath + "virtual_account" });
+  await issueDepositAction(form(order));
+  await issueDepositAction(form(order));
+  assert.equal(db.audit_logs.filter(a => a.action === "preview_deposit_issued").length, 1);
+  const { reference } = db.payments[0].deposit;
+  await confirmPaymentAction(form({ ...order, ...purchase }));
+  await confirmPaymentAction(form({ ...order, ...bank, reference: "wrong" }));
+  assert.equal(db.credit_transactions.length, 0);
+  await confirmPaymentAction(form({ ...order, ...bank, reference }));
+  assert.equal(db.credit_wallets[0].paid_balance, 150);
+});
+
+test("승인된 주문만 새 계좌나 PIN 없이 반영을 다시 시도할 수 있다", async () => {
+  for (const selection of [bank, pin, purchase]) {
+    const { db, effects, chargeCreditAction, confirmPaymentAction, issueDepositAction, previewVoucher } = fixture();
+    await assert.rejects(chargeCreditAction(form({ ...selection, custom_won: "1000" })), /payment\/id-/);
+    const retry = { ...order, retry_apply: "1" };
+    await confirmPaymentAction(form(retry));
+    assert.equal(db.payments[0].status, "pending");
+    const apply = effects.applyPaymentEffects;
+    effects.applyPaymentEffects = () => { throw new Error("반영 오류"); };
+    const fields = { ...order, ...selection };
+    if (selection === bank) {
+      await issueDepositAction(form(order));
+      fields.reference = db.payments[0].deposit.reference;
+    }
+    if (selection === pin) fields.voucher = previewVoucher(order.payment_id);
+    await assert.rejects(confirmPaymentAction(form(fields)), /반영 오류/);
+    if (selection === bank) db.payments[0].deposit.expiresAt = "2000-01-01T00:00:00Z";
+    const approved = db.payments[0].metadata_json.provider_payment_id_pending;
+    assert.ok(approved);
+    effects.applyPaymentEffects = apply;
+    await confirmPaymentAction(form(retry));
+    await confirmPaymentAction(form(retry));
+    assert.equal(db.payments[0].provider_payment_id, approved);
+    assert.equal(db.credit_transactions.length, 1);
+  }
+});
+
+test("결제 승인 후 반영에 실패해도 재시도할 때 수단·상품권 종류를 바꾸거나 두 번 승인할 수 없다", async () => {
+  const { db, effects, chargeCreditAction, confirmPaymentAction, issueDepositAction, paymentMethodLabel } = fixture();
+  await assert.rejects(chargeCreditAction(form({ ...bank, custom_won: "1000" })), { message: creditPath + "virtual_account" });
+  await issueDepositAction(form(order));
+  db.payments[0].deposit.expiresAt = "2000-01-01T00:00:00Z";
+  await confirmPaymentAction(form({ ...order, ...bank, reference: db.payments[0].deposit.reference }));
+  assert.equal(db.payments[0].status, "pending");
+  const apply = effects.applyPaymentEffects;
+  effects.applyPaymentEffects = () => { throw new Error("반영 오류"); };
+  const fields = { ...order, ...purchase, gift_kind: "partner" };
+  await assert.rejects(confirmPaymentAction(form(fields)), /반영 오류/);
+  assert.equal(db.payments[0].deposit, undefined);
+  const approved = db.payments[0].metadata_json.provider_payment_id_pending;
+  assert.ok(approved);
+  effects.applyPaymentEffects = apply;
+  await confirmPaymentAction(form({ ...order, ...purchase }));
+  assert.equal(db.payments[0].status, "pending");
+  await confirmPaymentAction(form({ ...fields, force_fail: "1" }));
+  assert.equal(db.payments[0].provider_payment_id, approved);
+  assert.equal(paymentMethodLabel(db.payments[0]), "기타 제휴 상품권 · 구매 후 충전");
+  assert.equal(db.credit_transactions.length, 1);
+});
+
+test("크레딧 주문은 수단·금액을 확인하며 모의 PG와 이용 정책을 승인 전에도 검사한다", async () => {
+  const { db, env, chargeCreditAction, issueDepositAction, confirmPaymentAction } = fixture();
+  for (const fields of [{}, { ...bank, gift_mode: "pin" }, { ...pin, voucher: "any" },
+    { ...pin, gift_mode: "other" }, { ...pin, gift_kind: "constructor" }]) {
+    await assert.rejects(chargeCreditAction(form({ ...fields, custom_won: "1000" })), { message: "/creator/credit?error=method" });
+  }
+  for (const custom_won of ["900", "1000.1", "1001", "1000100"]) {
+    await assert.rejects(chargeCreditAction(form({ ...bank, custom_won })), { message: "/creator/credit?error=amount" });
+  }
+  const fd = form({ ...bank, custom_won: "1000" });
+  await assert.rejects(chargeCreditAction(fd), { message: creditPath + "virtual_account" });
+  for (const [mode, provider] of [["production", "mock"], ["development", "unavailable"]]) {
+    env.NODE_ENV = mode;
+    env.PAYMENT_PROVIDER = provider;
+    await assert.rejects(chargeCreditAction(fd), { message: "/creator/credit?error=unavailable" });
+    await issueDepositAction(form(order));
+    await confirmPaymentAction(form({ ...order, ...purchase }));
+  }
+  env.PAYMENT_PROVIDER = "mock";
+  db.payments[0].user_id = "different";
+  await issueDepositAction(form(order));
+  await confirmPaymentAction(form({ ...order, ...purchase }));
+  assert.equal(db.payments[0].method, undefined);
+  db.payments[0].user_id = "creator";
+  db.settings.ai_shorts.enabled = false;
+  await assert.rejects(chargeCreditAction(fd), { message: "/creator/credit?error=closed" });
+  await issueDepositAction(form(order));
+  assert.equal(db.payments[0].deposit, undefined);
+  await confirmPaymentAction(form({ ...order, ...purchase }));
+  assert.equal(db.payments.length, 1);
+  assert.equal(db.payments[0].status, "cancelled");
+  assert.equal(db.credit_transactions.length, 0);
+});
+
+test("가입비 결제는 같은 주문을 재사용하며 결제수단을 이어가고 요금 변경을 확인한다", async () => {
+  const { db, retrySignupPaymentAction, confirmPaymentAction } = fixture();
+  db.profiles[0].pro_member_at = null;
+  const path = "/payment/id-00000001?next=/payment/activate&method=";
+  await assert.rejects(retrySignupPaymentAction(form(pin)),
+    { message: path + "gift_certificate&gift_mode=pin&gift_kind=emart" });
+  await assert.rejects(retrySignupPaymentAction(form(bank)), { message: path + "virtual_account" });
+  assert.equal(db.payments.length, 1);
+  db.settings.fees.creator.signup_fee_amount = 0;
+  await assert.rejects(confirmPaymentAction(form({ ...order, ...purchase })), { message: "/payment/activate" });
+  assert.equal(db.payments[0].metadata_json.cancel_reason, "fee_changed");
+  await assert.rejects(retrySignupPaymentAction(), { message: "/payment/activate" });
+  assert.ok(db.profiles[0].pro_member_at);
+});

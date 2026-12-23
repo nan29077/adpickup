@@ -22,7 +22,7 @@ export default async function AdminProductCategoriesPage() {
 
       <Card>
         <h2 className="mb-3 text-base font-bold">카테고리 추가</h2>
-        <form action={addProductCategoryAction} className="flex flex-wrap items-end gap-3">
+        <form action={addProductCategoryAction} className="ops-compact-form flex flex-wrap items-end gap-3">
           <Field label="상위 분류" hint="비우면 대분류로 추가됩니다">
             <Select name="parent_id" defaultValue="">
               <option value="">— 대분류로 추가 —</option>
@@ -45,7 +45,7 @@ export default async function AdminProductCategoriesPage() {
               <h3 className="text-base font-bold">{major.name}</h3>
               <form action={toggleProductCategoryAction}>
                 <input type="hidden" name="id" value={major.id} />
-                <button className="transition hover:opacity-80">
+                <button className="ops-category transition hover:opacity-80" aria-pressed={major.is_active}>
                   <Badge tone={major.is_active ? "purple" : "gray"}>
                     {major.is_active ? "활성" : "비활성"}
                   </Badge>
@@ -56,7 +56,7 @@ export default async function AdminProductCategoriesPage() {
               {major.children.map((sub) => (
                 <form key={sub.id} action={toggleProductCategoryAction}>
                   <input type="hidden" name="id" value={sub.id} />
-                  <button className="transition hover:opacity-80">
+                  <button className="ops-category transition hover:opacity-80" aria-pressed={sub.is_active}>
                     <Badge tone={sub.is_active ? "blue" : "gray"}>
                       {sub.name}{sub.is_active ? "" : " (비활성)"}
                     </Badge>

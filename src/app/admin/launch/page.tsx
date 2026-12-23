@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { Badge, Card, LinkButton, PageHeader } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { launchReadiness, type ReadinessItem } from "@/lib/launch-readiness";
@@ -24,13 +23,13 @@ export default async function LaunchPage() {
       <Card className="p-0">
         <ul className="divide-y divide-gray-100">
           {items.map((item) => (
-            <li key={item.title} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:gap-5">
+            <li key={item.title} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:gap-5 sm:px-5">
               <div className="w-20 shrink-0"><Badge tone={BADGE[item.state].tone}>{BADGE[item.state].label}</Badge></div>
               <div className="min-w-0 flex-1">
-                <h2 className="text-sm font-bold text-gray-900">{item.title}</h2>
+                <h2 className="text-base font-bold">{item.title}</h2>
                 <p className="mt-0.5 break-keep text-sm leading-6 text-gray-600">{item.detail}</p>
               </div>
-              {item.link && <Link href={item.link.href} className="shrink-0 text-sm font-semibold text-brand-purple hover:underline">{item.link.label}</Link>}
+              {item.link && <LinkButton href={item.link.href} variant="outline" size="sm" className="mt-1 w-full shrink-0 sm:mt-0 sm:w-auto">{item.link.label}</LinkButton>}
             </li>
           ))}
         </ul>

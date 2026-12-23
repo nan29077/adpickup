@@ -171,7 +171,7 @@ export function RequestDetailModal({
       label={request.title}
       panelClassName="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl"
       before={toast && (
-        <div className="fixed top-4 left-1/2 z-[200] -translate-x-1/2 rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg" role="status">
+        <div className="fixed top-4 left-1/2 z-[200] w-max max-w-[90vw] -translate-x-1/2 rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white shadow-lg" role="status">
           {toast}
         </div>
       )}
@@ -200,15 +200,15 @@ export function RequestDetailModal({
         <div className="px-6 py-4 space-y-5">
           {/* Info grid */}
           <div className="rounded-xl bg-gray-50 p-4 space-y-2 text-sm">
-            <div className="flex justify-between">
+            <div className="flex flex-wrap justify-between gap-2">
               <span className="text-gray-500">제작비</span>
               <span className="font-bold text-brand-purple">{formatKRW(request.budget)}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex flex-wrap justify-between gap-2">
               <span className="text-gray-500">플랫폼</span>
               <span className="font-medium text-gray-800">{PLATFORM_LABELS[request.platform]}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex flex-wrap justify-between gap-2">
               <span className="text-gray-500">영상 길이</span>
               <span className="font-medium text-gray-800">{request.duration_seconds}초 이내</span>
             </div>
@@ -308,8 +308,8 @@ export function RequestDetailModal({
             </div>
           )}
           {canApply && (
-            <div className="space-y-3 rounded-xl border border-violet-200 bg-violet-50 p-4">
-              <div className="text-sm font-semibold text-violet-800">이 의뢰에 참여 신청</div>
+            <div className="space-y-3 rounded-xl border border-[#e2dcff] bg-[var(--tint)] p-4">
+              <div className="text-sm font-semibold text-[#514776]">이 의뢰에 참여 신청</div>
               <div>
                 <label htmlFor="req-proposal" className="mb-1 block text-xs font-medium text-gray-600">제안 내용 (경력·작업 계획 등)</label>
                 <textarea
@@ -317,7 +317,7 @@ export function RequestDetailModal({
                   value={proposal}
                   maxLength={2000}
                   onChange={(e) => setProposal(e.target.value)}
-                  className="min-h-[70px] w-full resize-none rounded-xl border border-violet-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  className="min-h-[70px] w-full resize-none rounded-xl border border-[#d9d2fa] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple/30"
                 />
               </div>
               <div>
@@ -330,14 +330,14 @@ export function RequestDetailModal({
                   max={request.budget}
                   value={proposedPrice}
                   onChange={(e) => setProposedPrice(e.target.value)}
-                  className="w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  className="w-full rounded-xl border border-[#d9d2fa] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple/30"
                 />
               </div>
               <button
                 type="button"
                 onClick={handleApply}
                 disabled={isPending}
-                className="w-full rounded-xl bg-brand-purple py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
+                className="w-full rounded-xl bg-brand-purple py-2.5 text-sm font-semibold text-white hover:bg-[#532bd9] disabled:opacity-50"
               >
                 {isPending ? "신청 중..." : "참여 신청하기"}
               </button>
@@ -346,8 +346,8 @@ export function RequestDetailModal({
 
           {/* 결과물 제출 폼 */}
           {canSubmit && (
-            <div className="rounded-xl border border-violet-200 bg-violet-50 p-4 space-y-3">
-              <div className="text-sm font-semibold text-violet-800">결과물 제출</div>
+            <div className="rounded-xl border border-[#e2dcff] bg-[var(--tint)] p-4 space-y-3">
+              <div className="text-sm font-semibold text-[#514776]">결과물 제출</div>
 
               {/* File upload */}
               <div>
@@ -355,7 +355,7 @@ export function RequestDetailModal({
                   영상 파일 업로드 (mp4, mov)
                 </label>
                 <div
-                  className="flex items-center gap-3 cursor-pointer rounded-xl border-2 border-dashed border-violet-300 bg-white p-3 hover:border-violet-500 transition-colors"
+                  className="flex items-center gap-3 cursor-pointer rounded-xl border-2 border-dashed border-[#d9d2fa] bg-white p-3 hover:border-brand-purple transition-colors"
                   onClick={() => fileRef.current?.click()}
                 >
                   <input
@@ -389,7 +389,7 @@ export function RequestDetailModal({
                 value={videoFile ? "" : videoUrl}
                 disabled={!!videoFile}
                 onChange={(e) => setVideoUrl(e.target.value)}
-                className="w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400 disabled:opacity-50"
+                className="w-full rounded-xl border border-[#d9d2fa] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple/30 disabled:opacity-50"
               />
 
               <textarea
@@ -397,13 +397,13 @@ export function RequestDetailModal({
                 placeholder="메모 또는 작업 설명 (선택)"
                 value={submitMessage}
                 onChange={(e) => setSubmitMessage(e.target.value)}
-                className="w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400 min-h-[60px] resize-none"
+                className="w-full rounded-xl border border-[#d9d2fa] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple/30 min-h-[60px] resize-none"
               />
 
               <button
                 onClick={handleUploadAndSubmit}
                 disabled={isPending || uploading || (!videoFile && !videoUrl.trim())}
-                className="w-full rounded-xl bg-brand-purple py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full rounded-xl bg-brand-purple py-2.5 text-sm font-semibold text-white hover:bg-[#532bd9] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {uploading ? "업로드 중..." : isPending ? "제출 중..." : "결과물 제출하기"}
               </button>

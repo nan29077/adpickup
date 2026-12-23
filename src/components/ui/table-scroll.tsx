@@ -21,16 +21,17 @@ export function TableScroll({ children }: { children: React.ReactNode }) {
     el.addEventListener("scroll", update, { passive: true });
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
     ro?.observe(el);
+    if (el.firstElementChild) ro?.observe(el.firstElementChild);
     return () => { el.removeEventListener("scroll", update); ro?.disconnect(); };
   }, []);
   return (
-    <div className="relative">
+    <div className="relative min-w-0 max-w-full">
       {overflow && (
-        <p className="mb-1 text-right text-[11px] text-gray-400" aria-hidden>
+        <p className="mb-1 text-right text-xs text-[var(--muted)]" aria-hidden>
           ← 옆으로 밀어서 더 보기 →
         </p>
       )}
-      <div ref={ref} className="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
+      <div ref={ref} className="ui-table-scroll" tabIndex={overflow ? 0 : undefined}>
         {children}
       </div>
       {overflow && !atEnd && (

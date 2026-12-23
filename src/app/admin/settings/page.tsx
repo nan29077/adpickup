@@ -35,23 +35,23 @@ export default async function AdminSettingsPage({ searchParams: searchParamsP }:
         <a href="#withdrawal">출금</a>
       </nav>
       <Card>
-        <div className="flex items-center gap-3 mb-5">
+        <div className="mb-5 grid grid-cols-[40px_1fr_auto] items-center gap-2 sm:flex sm:gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-100">
             <IconUsers size={18} className="text-brand-purple" />
           </div>
-          <div>
+          <div className="contents sm:block">
             <h2 className="text-lg font-bold text-gray-900">추천인 제도 설정</h2>
-            <p className="text-sm text-gray-500">
+            <p className="col-span-full row-start-2 text-sm text-gray-500">
               멘티가 가입비를 결제할 때 멘토에게 추천 수당을 적립할지 설정합니다.
             </p>
           </div>
           {s.referral_system_enabled ? (
-            <span className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
+            <span className="sm:ml-auto flex shrink-0 items-center gap-1.5 rounded-full bg-green-100 px-2 py-1 text-xs font-bold text-green-700">
               <IconCheckCircle size={12} />
               사용 중
             </span>
           ) : (
-            <span className="ml-auto shrink-0 whitespace-nowrap rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-500">
+            <span className="sm:ml-auto shrink-0 rounded-full bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-500">
               비활성
             </span>
           )}

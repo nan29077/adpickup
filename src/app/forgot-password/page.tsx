@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { Card, Field, Input } from "@/components/ui";
+import { Field, Input, LinkButton } from "@/components/ui";
+import { AccountPage } from "@/components/marketing/account-page";
 import { SubmitButton, FormMessage, FieldError, useFormActionState } from "@/components/form";
 import { requestPasswordResetAction, resetPasswordAction, type PasswordResetState } from "@/lib/actions/password-reset-actions";
 
@@ -21,17 +21,11 @@ export default function ForgotPasswordPage() {
   useEffect(() => { if (resetState.message) setLast("reset"); }, [resetState]);
 
   return (
-    <main className="sc-auth-page mx-auto flex min-h-screen max-w-lg flex-col justify-center px-5 py-10">
-      <Link href="/" className="sc-auth-brand mb-6 justify-center text-center text-2xl font-black tracking-tight" aria-label="셀러클립 메인으로">
-        <Image src="/images/brand/sellerclip-mark.svg" alt="SellerClip" width={52} height={52} priority className="sc-auth-brand-image" />
-        <span>Seller</span><b>Clip</b>
-      </Link>
-      <Card>
-        <h1 className="text-lg font-bold text-gray-900">비밀번호 재설정</h1>
+    <AccountPage title="비밀번호 재설정">
         {done ? (
           <div className="mt-4 space-y-4">
             <FormMessage state={resetState} />
-            <Link href="/login" className="block rounded-xl bg-brand-purple px-4 py-3 text-center text-sm font-bold text-white">로그인하러 가기</Link>
+            <LinkButton href="/login" size="lg" className="w-full">로그인하러 가기</LinkButton>
           </div>
         ) : !codeStep ? (
           <form action={requestAction} className="mt-4 space-y-4">
@@ -41,7 +35,7 @@ export default function ForgotPasswordPage() {
               <FieldError state={requestState} name="email" />
             </Field>
             <FormMessage state={requestState} />
-            <SubmitButton className="w-full">인증번호 받기</SubmitButton>
+            <SubmitButton size="lg" className="w-full">인증번호 받기</SubmitButton>
           </form>
         ) : (
           <form action={resetAction} className="mt-4 space-y-4">
@@ -60,20 +54,19 @@ export default function ForgotPasswordPage() {
               <Input name="password_confirm" type="password" autoComplete="new-password" required />
               <FieldError state={resetState} name="password_confirm" />
             </Field>
-            <SubmitButton className="w-full">비밀번호 변경</SubmitButton>
+            <SubmitButton size="lg" className="w-full">비밀번호 변경</SubmitButton>
           </form>
         )}
         {codeStep && (
           <form action={requestAction} className="mt-3 text-center">
             <input type="hidden" name="email" value={email} />
-            <button type="submit" className="text-xs font-semibold text-gray-500 underline">인증번호 다시 받기</button>
+            <button type="submit" className="min-h-10 text-sm font-semibold text-gray-500 underline">인증번호 다시 받기</button>
           </form>
         )}
-        <p className="mt-5 text-center text-sm text-gray-500">
-          <Link href="/login" className="font-semibold text-brand-purple hover:underline">로그인으로 돌아가기</Link>
-        </p>
-        <p className="mt-2 text-center text-xs text-gray-400">메일이 오지 않으면 스팸함을 확인한 뒤 <Link href="/contact" className="font-semibold text-brand-purple underline">문의하기</Link>로 알려 주세요.</p>
-      </Card>
-    </main>
+        {!done && <>
+          <div className="sc-auth-links"><Link href="/login">로그인으로 돌아가기</Link></div>
+          <p className="mt-2 text-center text-[13px] text-gray-500">메일이 오지 않으면 스팸함을 확인한 뒤 <Link href="/contact">문의하기</Link>로 알려 주세요.</p>
+        </>}
+    </AccountPage>
   );
 }

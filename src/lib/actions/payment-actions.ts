@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { activeDeposit, isPaymentMethod, previewVoucher } from "../payment/methods";
+import { activeDeposit, approvedSelection, checkoutPath, paymentSelection, previewVoucher } from "../payment/methods";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb, tx } from "../db";
@@ -15,18 +15,23 @@ import { notifyAdmins } from "../campaign-workflow";
 const now = () => new Date().toISOString();
 
 // 테스트 식별자는 실제 계좌 형식과 구별한다. 발급만으로 결제 효과를 적용하지 않는다.
-export async function issueDepositAction(fd:FormData):Promise<void> {
-  if (!paymentProviderReady() || process.env.NODE_ENV !== "development") return;
+export async function issueDepositAction(fd: FormData): Promise<void> {
+  if (!paymentProviderReady() || fd.has("voucher")) return;
   const user = await getCurrentUser();
   if (user?.role !== "creator" || user.status !== "active") return;
-  const id=String(fd.get("payment_id") || "");
-  tx(db=>{
-    const p=db.payments.find(row=>row.id===id && row.user_id===user.id);
-    if (!p || p.provider!=="mock" || p.status!=="pending" || p.payment_type==="point_charge" || activeDeposit(p) ||
-      p.metadata_json.provider_payment_id_pending || Number(p.metadata_json.confirm_lock_at)>Date.now()-600000) return;
-    p.method="virtual_account";
-    p.deposit={reference:"TEST-"+randomUUID().slice(0,8).toUpperCase(),expiresAt:new Date(Date.now()+24*3600000).toISOString()};
-    audit(db,{actorId:user.id,action:"preview_deposit_issued",targetTable:"payments",targetId:p.id});
+  const id = fd.get("payment_id");
+  if (typeof id !== "string" || !id || fd.getAll("payment_id").length !== 1) return;
+  tx((db) => {
+    const p = db.payments.find((row) => row.id === id && row.user_id === user.id);
+    if (!p || p.provider !== "mock" || p.status !== "pending" || p.payment_type === "point_charge" || activeDeposit(p) ||
+        !Number.isSafeInteger(p.amount) || p.amount <= 0 || p.metadata_json.provider_payment_id_pending ||
+        Number(p.metadata_json.confirm_lock_at) > Date.now() - 600000) return;
+    if (p.payment_type === "credit_charge" && !creditChargeAllowed(db, user).ok) return;
+    p.method = "virtual_account";
+    delete p.metadata_json.gift_kind;
+    delete p.metadata_json.gift_mode;
+    p.deposit = { reference: "TEST-" + randomUUID().slice(0, 8).toUpperCase(), expiresAt: new Date(Date.now() + 24 * 3600000).toISOString() };
+    audit(db, { actorId: user.id, action: "preview_deposit_issued", targetTable: "payments", targetId: p.id });
   });
   revalidatePath("/", "layout");
 }
@@ -37,9 +42,8 @@ export async function issueDepositAction(fd:FormData):Promise<void> {
  * 동일 결제 중복 처리 방지를 위해 pending 상태에서만 동작한다.
  */
 export async function confirmPaymentAction(formData: FormData): Promise<void> {
-  const paymentId = String(formData.get("payment_id") || "");
-  const method = String(formData.get("method") || "");
-  if (!isPaymentMethod(method) || process.env.NODE_ENV !== "development") return;
+  const paymentId = formData.get("payment_id");
+  if (typeof paymentId !== "string" || !paymentId || formData.getAll("payment_id").length !== 1) return;
   const forceFail = formData.get("force_fail") === "1";
 
   const user = await getCurrentUser();
@@ -51,8 +55,15 @@ export async function confirmPaymentAction(formData: FormData): Promise<void> {
   const payment0 = db0.payments.find((p) => p.id === paymentId);
   if (!payment0) return;
   if (payment0.user_id !== user.id || payment0.provider !== "mock" || payment0.payment_type === "point_charge") return;
-  if (method==="gift_certificate" && formData.get("voucher")!==previewVoucher(paymentId)) return;
-  if (payment0.status !== "pending") return;
+  if (payment0.status !== "pending" || !Number.isSafeInteger(payment0.amount) || payment0.amount <= 0) return;
+  const retry = formData.get("retry_apply") === "1";
+  const selection = retry ? approvedSelection(payment0) : paymentSelection(formData);
+  if (!selection) return;
+  const { method } = selection;
+  // 주문별로 화면에서 발급한 모의 PIN만 비교한다. 입력값은 저장·기록하거나 PG에 전달하지 않는다.
+  if (!retry && method === "gift_certificate" && selection.gift_mode === "pin") {
+    if (formData.getAll("voucher").length !== 1 || formData.get("voucher") !== previewVoucher(paymentId)) return;
+  } else if (formData.has("voucher")) return;
 
   // 크레딧 충전: AI 숏츠 스위치가 꺼졌거나(또는 대상이 아니거나) AI 준비가 안 됐으면 실제 결제 승인 전에 취소한다
   const owner = db0.profiles.find((p) => p.id === payment0.user_id) ?? null;
@@ -90,19 +101,34 @@ export async function confirmPaymentAction(formData: FormData): Promise<void> {
   const claimed = tx((db) => {
     const payment = db.payments.find((p) => p.id === paymentId);
     if (!payment || payment.status !== "pending") return false;
-    if (payment.user_id !== user.id || payment.provider !== "mock" || payment.amount !== payment0.amount) return false;
+    if (payment.user_id !== user.id || payment.provider !== "mock" || payment.amount !== payment0.amount ||
+        payment.payment_type !== payment0.payment_type) return false;
     const deposit = activeDeposit(payment);
-    if (payment.metadata_json.provider_payment_id_pending) {
+    const approvedBefore = payment.metadata_json.provider_payment_id_pending;
+    if (retry && (!approvedBefore || approvedBefore !== payment0.metadata_json.provider_payment_id_pending)) return false;
+    if (approvedBefore != null && typeof approvedBefore !== "string") return false;
+    if (approvedBefore) {
       if (payment.method !== method) return false;
+      // 승인 후 반영을 재시도하는 동안 다른 상품권으로 변경할 수 없다. 구버전은 보유 PIN 방식만 지원했다.
+      if (method === "gift_certificate") {
+        const { gift_mode, gift_kind } = payment.metadata_json;
+        if (gift_mode == null && gift_kind == null) {
+          if (selection.gift_mode !== "pin") return false;
+        } else if (gift_mode !== selection.gift_mode || gift_kind !== selection.gift_kind) return false;
+      }
     } else if (method === "virtual_account") {
-      if (!deposit || deposit.reference !== formData.get("reference")) return false;
+      if (!deposit || formData.getAll("reference").length !== 1 || deposit.reference !== formData.get("reference")) return false;
     } else if (deposit) return false;
     const lockAt = Number(payment.metadata_json?.confirm_lock_at ?? 0);
     if (lockAt && Date.now() - lockAt < 10 * 60 * 1000) return false;
     payment.method = method;
-    if (method === "gift_certificate") delete payment.deposit;
+    if (method === "gift_certificate" && !approvedBefore) {
+      delete payment.deposit;
+      payment.metadata_json.gift_kind = selection.gift_kind;
+      payment.metadata_json.gift_mode = selection.gift_mode;
+    }
     payment.metadata_json = { ...payment.metadata_json, confirm_lock_at: Date.now(), confirm_lock: lockToken };
-    return true;
+    return { approvedBefore };
   });
   if (!claimed) return;
 
@@ -110,10 +136,10 @@ export async function confirmPaymentAction(formData: FormData): Promise<void> {
   const provider = getPaymentProvider();
   let result: Awaited<ReturnType<typeof provider.confirm>>;
   // 이전 시도에서 PG 승인은 됐지만 반영(tx)이 실패한 건: 승인을 다시 부르지 않고 반영만 다시 한다 (이중 승인·실패 처리 방지)
-  const approvedBefore = typeof payment0.metadata_json?.provider_payment_id_pending === "string" ? String(payment0.metadata_json.provider_payment_id_pending) : "";
+  const { approvedBefore } = claimed;
   try {
     result = approvedBefore ? { providerPaymentId: approvedBefore, success: true } : await provider.confirm(
-      { method, paymentId, amount: payment0.amount, orderName: payment0.payment_type },
+      { ...selection, paymentId, amount: payment0.amount, orderName: payment0.payment_type },
       { forceFail }
     );
   } catch (error) {
@@ -133,6 +159,8 @@ export async function confirmPaymentAction(formData: FormData): Promise<void> {
     const payment = db.payments.find((p) => p.id === paymentId);
     if (!payment || payment.status !== "pending") return; // 멱등성 보장
     if (payment.metadata_json?.confirm_lock !== lockToken) return; // 다른 요청이 승인 표시를 가져감
+    if (payment.user_id !== user.id || payment.provider !== "mock" || payment.amount !== payment0.amount ||
+        payment.payment_type !== payment0.payment_type || payment.method !== method) return;
     const { confirm_lock: _lock, confirm_lock_at: _lockAt, provider_payment_id_pending: _pending, ...restMeta } = payment.metadata_json ?? {};
     void _lock; void _lockAt; void _pending;
     payment.metadata_json = restMeta;
@@ -165,7 +193,7 @@ export async function confirmPaymentAction(formData: FormData): Promise<void> {
       action: payment.status === "paid" ? "payment_paid" : "payment_confirmed_but_cancelled",
       targetTable: "payments",
       targetId: payment.id,
-      after: { method, type: payment.payment_type, amount: payment.amount, status: payment.status },
+      after: { ...selection, type: payment.payment_type, amount: payment.amount, status: payment.status },
     });
   });
   } catch (error) {
@@ -194,10 +222,14 @@ export async function confirmPaymentAction(formData: FormData): Promise<void> {
  * - 대기 중인 결제가 있고 금액이 현재 가입비와 같으면 그대로 쓰고, 금액이 바뀌었으면 취소 후 새로 만든다.
  * - 관리자가 그 사이 가입비를 껐다면(0원 포함) 결제 없이 바로 활성화(크리에이터는 프로회원)한다.
  */
-export async function retrySignupPaymentAction(): Promise<void> {
+export async function retrySignupPaymentAction(fd?: FormData): Promise<void> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  tx((db) => {
+  const selection = fd ? paymentSelection(fd) : null;
+  if (fd && (fd.has("voucher") || (!selection && (fd.has("method") || fd.has("gift_kind") || fd.has("gift_mode"))))) {
+    redirect("/payment/activate");
+  }
+  const paymentId = tx((db) => {
     const profile = db.profiles.find((p) => p.id === user.id);
     if (!profile) return;
     const isCreator = profile.role === "creator";
@@ -213,17 +245,20 @@ export async function retrySignupPaymentAction(): Promise<void> {
       audit(db, { actorId: profile.id, action: "signup_activated_without_fee", targetTable: "profiles", targetId: profile.id });
       return;
     }
+    if (!paymentProviderReady() || !isCreator || !Number.isSafeInteger(fee.signup_fee_amount)) return;
     // 이미 가입비를 낸 기록이 있으면(관리자가 일반회원으로 바꾼 경우 등) 다시 결제시키지 않는다 — 이중 결제 방지
     if (db.payments.some((p) => p.user_id === profile.id && p.payment_type === "signup_fee" && p.status === "paid")) return;
     const pending = db.payments.find((p) => p.user_id === profile.id && p.payment_type === "signup_fee" && p.status === "pending");
-    if (pending && pending.amount === fee.signup_fee_amount) return;
+    if (pending && pending.amount === fee.signup_fee_amount) return pending.id;
     if (pending) {
       pending.status = "cancelled";
       pending.metadata_json = { ...pending.metadata_json, cancel_reason: "fee_amount_changed" };
     }
     const payment = createPayment(db, { userId: profile.id, paymentType: "signup_fee", amount: fee.signup_fee_amount });
     audit(db, { actorId: profile.id, action: "signup_payment_start", targetTable: "payments", targetId: payment.id });
+    return payment.id;
   });
   revalidatePath("/payment/activate");
+  if (paymentId && selection) redirect(checkoutPath(paymentId, "/payment/activate", selection));
   redirect("/payment/activate");
 }

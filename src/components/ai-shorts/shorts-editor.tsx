@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { openModalFlag } from "@/lib/modal-flag";
+import { ModalShell } from "@/components/modal-shell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
@@ -117,28 +117,6 @@ export function ShortsEditor({
     const t = setTimeout(() => setNotice(null), 4000);
     return () => clearTimeout(t);
   }, [notice]);
-
-  // 저장 막대가 떠 있는 동안: 오른쪽 아래 "문의하기" 버튼이 저장 버튼을 가리지 않도록 숨긴다
-  const saveBarOpen = dirty && !readOnly;
-  useEffect(() => {
-    if (!saveBarOpen) return;
-    return openModalFlag();
-  }, [saveBarOpen]);
-
-  // 확인 창이 열려 있는 동안: 떠 있는 상담 버튼 등이 가리지 않도록 표시 + Esc 로 닫기
-  const modalOpen = !!confirm;
-  useEffect(() => {
-    if (!modalOpen) return;
-    const closeFlag = openModalFlag();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setConfirm(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      closeFlag();
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [modalOpen]);
 
   function shotError(shotIds: string[] | undefined, text: string) {
     if (shotIds?.length !== 1) return;
@@ -378,7 +356,7 @@ export function ShortsEditor({
           <h2 className="text-base font-bold">1. 주제와 대본</h2>
           <JobState job={view.scriptJob} label="대본" />
         </div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-4">
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <label className="sm:col-span-4">
             <span className="mb-1 block text-sm font-medium text-gray-700">주제</span>
             <Textarea value={draft.topic} onChange={(e) => edit("topic", e.target.value)} disabled={readOnly} maxLength={300} className="min-h-[60px]" />
@@ -677,10 +655,9 @@ export function ShortsEditor({
 
       {/* 저장 막대 */}
       {dirty && !readOnly && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {/* PC 에서는 사이드바(왼쪽/오른쪽, 폭 16rem) 아래에 깔리지 않도록 양쪽 여백을 둔다 */}
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 lg:px-64 lg:max-w-none">
-            <span className="text-sm text-gray-600">저장하지 않은 변경이 있습니다.</span>
+        <div className="sc-editor-save">
+          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2">
+            <span className="flex-1 text-[13px] text-[var(--muted)]">저장하지 않은 변경이 있습니다.</span>
             <div className="flex gap-2">
               <Button variant="ghost" size="sm" onClick={() => { setDraft(toDraft(view)); setDirty(false); }}>되돌리기</Button>
               <Button size="sm" disabled={saving} onClick={() => void save()}>{saving ? "저장 중..." : "저장"}</Button>
@@ -691,8 +668,7 @@ export function ShortsEditor({
 
       {/* 크레딧 확인 창 */}
       {confirm && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="credit-confirm-title">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+        <ModalShell label={confirm.title} onClose={() => { if (!busy) setConfirm(null); }} panelClassName="rounded-2xl bg-white p-5 shadow-xl">
             <h3 id="credit-confirm-title" className="text-lg font-bold">{confirm.title}</h3>
             {confirm.estimate.total === 0 ? (
               <p className="mt-2 text-sm text-gray-600">이 작업은 크레딧이 들지 않습니다.</p>
@@ -711,7 +687,7 @@ export function ShortsEditor({
             {confirm.estimate.total > confirm.estimate.wallet.available ? (
               <div className="mt-4 flex gap-2">
                 <Button variant="ghost" className="flex-1" onClick={() => setConfirm(null)}>닫기</Button>
-                <Link href="/creator/credit" className="flex h-10 flex-1 items-center justify-center rounded-xl bg-gradient-to-r from-brand-purple to-brand-pink text-sm font-semibold text-white">크레딧 충전하기</Link>
+                <Link href="/creator/credit" className="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-brand-purple text-sm font-semibold text-white">크레딧 충전하기</Link>
               </div>
             ) : (
               <div className="mt-4 flex gap-2">
@@ -719,8 +695,7 @@ export function ShortsEditor({
                 <Button className="flex-1" onClick={() => void run()} disabled={busy}>{busy ? "시작 중..." : confirm.estimate.total ? `${credit(confirm.estimate.total)} 사용하기` : "시작하기"}</Button>
               </div>
             )}
-          </div>
-        </div>
+        </ModalShell>
       )}
     </div>
   );

@@ -80,7 +80,7 @@ async function sendEmail(params: {
       "Idempotency-Key": params.idempotencyKey,
     },
     body: JSON.stringify({
-      from: `SellerClip <${params.senderEmail}>`,
+      from: `애드픽업 <${params.senderEmail}>`,
       to: [params.to],
       subject: params.subject,
       text: params.text,
@@ -105,7 +105,7 @@ async function sendCodeEmail(params: {
   await sendEmail({
     ...params,
     text: `${params.lead} 인증번호는 ${params.code}입니다. 인증번호는 10분 동안 유효합니다.`,
-    html: `<h1 style="font-size:22px">${params.title}</h1><p>${params.lead}</p><p style="font-size:32px;font-weight:800;letter-spacing:8px;color:#6040ed">${params.code}</p><p style="color:#777">인증번호는 10분 동안 유효합니다. 본인이 요청하지 않았다면 이 메일을 무시하세요.</p>`,
+    html: `<h1 style="font-size:22px">${params.title}</h1><p>${params.lead}</p><p style="font-size:32px;font-weight:800;letter-spacing:8px;color:#6941f5">${params.code}</p><p style="color:#777">인증번호는 10분 동안 유효합니다. 본인이 요청하지 않았다면 이 메일을 무시하세요.</p>`,
   });
 }
 
@@ -121,7 +121,7 @@ export async function sendInquiryReplyEmail(params: {
   const block = (value: string) => `<p style="white-space:pre-wrap;line-height:1.7">${escapeHtml(value)}</p>`;
   await sendEmail({
     ...params,
-    subject: "[SellerClip] 문의하신 내용에 답변드립니다",
+    subject: "[애드픽업] 문의하신 내용에 답변드립니다",
     text: `${params.name}님, 안녕하세요.\n\n${params.reply}\n\n--- 문의하신 내용 ---\n${params.question}`,
     html: `<h1 style="font-size:20px">${escapeHtml(params.name)}님, 문의에 답변드립니다</h1>${block(params.reply)}<hr style="border:0;border-top:1px solid #e4dfff"><p style="color:#777;font-size:13px">문의하신 내용</p><div style="color:#777;font-size:13px">${block(params.question)}</div>`,
   });
@@ -135,8 +135,8 @@ export async function sendVerificationEmail(params: {
 }): Promise<void> {
   await sendCodeEmail({
     ...params,
-    subject: "[SellerClip] 회원가입 이메일 인증번호",
-    title: "SellerClip 이메일 인증",
+    subject: "[애드픽업] 회원가입 이메일 인증번호",
+    title: "애드픽업 이메일 인증",
     lead: "아래 인증번호를 회원가입 화면에 입력해 주세요.",
   });
 }
@@ -149,8 +149,8 @@ export async function sendPasswordResetEmail(params: {
 }): Promise<void> {
   await sendCodeEmail({
     ...params,
-    subject: "[SellerClip] 비밀번호 재설정 인증번호",
-    title: "SellerClip 비밀번호 재설정",
+    subject: "[애드픽업] 비밀번호 재설정 인증번호",
+    title: "애드픽업 비밀번호 재설정",
     lead: "아래 인증번호를 비밀번호 재설정 화면에 입력해 주세요.",
   });
 }

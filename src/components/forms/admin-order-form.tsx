@@ -52,11 +52,11 @@ export function AdminOrderForm({ products, creators }: { products: OrderProductO
             <FieldError state={state} name="creator_id" />
           </Field>
           <Field label="수량" required>
-            <Input type="number" name="quantity" min={1} max={product?.stock} value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
+            <Input type="number" name="quantity" inputMode="numeric" min={1} max={product?.stock} value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
             <FieldError state={state} name="quantity" />
           </Field>
           <Field label="실제 판매 단가(원)" required hint="할인해서 팔았다면 할인된 가격">
-            <Input type="number" name="unit_price" min={0} value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} required />
+            <Input type="number" name="unit_price" inputMode="numeric" min={0} value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} required />
             <FieldError state={state} name="unit_price" />
           </Field>
           <Field label="카페24 주문번호" hint="입력하면 같은 주문을 두 번 등록하지 않도록 확인합니다">
@@ -65,9 +65,9 @@ export function AdminOrderForm({ products, creators }: { products: OrderProductO
           </Field>
         </div>
         {product && (
-          <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-2 rounded-xl bg-violet-50 px-4 py-3 text-sm" aria-live="polite">
-            <div className="flex gap-2"><dt className="text-gray-600">결제 금액</dt><dd className="font-bold text-gray-900">{formatKRW(amount)}</dd></div>
-            <div className="flex gap-2"><dt className="text-gray-600">크리에이터 수수료 {product.commissionRate}%</dt><dd className="font-bold text-brand-purple">{formatKRW(Math.floor((amount * product.commissionRate) / 100))}</dd></div>
+          <dl className="mt-5 grid gap-3 rounded-xl bg-[var(--tint)] p-4 text-sm sm:grid-cols-2" aria-live="polite">
+            <div><dt className="text-gray-600">결제 금액</dt><dd className="mt-1 text-lg font-bold">{formatKRW(amount)}</dd></div>
+            <div><dt className="text-gray-600">크리에이터 수수료 {product.commissionRate}%</dt><dd className="mt-1 text-lg font-bold text-brand-purple">{formatKRW(Math.floor((amount * product.commissionRate) / 100))}</dd></div>
           </dl>
         )}
       </Card>
@@ -99,7 +99,7 @@ export function AdminOrderForm({ products, creators }: { products: OrderProductO
       </Card>
 
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton size="lg">주문 등록</SubmitButton>
+        <SubmitButton size="lg" className="w-full sm:w-auto">주문 등록</SubmitButton>
         <FormMessage state={state} />
       </div>
     </form>

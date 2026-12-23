@@ -98,7 +98,7 @@ export async function RevenueGuide({slug}: {slug:keyof typeof guides}) {
   return <div className="sellerclip">
     <SiteHeader user={user} db={db}/>
     <main className="wrap revenue-guide">
-      <nav aria-label="수익 가이드">
+      <nav className="guide-links" aria-label="수익 가이드">
         {Object.entries(guides).map(([key,item]) => <Link key={key} href={`/revenue/${key}`} aria-current={key === slug ? "page":undefined}>{item.title}</Link>)}
       </nav>
       <section className="intro">
@@ -126,7 +126,7 @@ export async function RevenueGuide({slug}: {slug:keyof typeof guides}) {
         </aside>
       </section>
     </main>
-    <footer className="clip-footer"><div className="wrap"><LegalFooter tone="light"/><p>© SellerClip. All rights reserved.</p></div></footer>
+    <footer className="clip-footer"><div className="wrap"><LegalFooter tone="light"/><p>© AdPickup. All rights reserved.</p></div></footer>
     <SupportWidget isAuthenticated={!!user}/>
   </div>;
 }

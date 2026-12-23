@@ -31,12 +31,7 @@ export default async function AdminProductsPage() {
         title="상품 관리"
         description="최고관리자가 상품을 등록하면 카페24에 연동되고, 크리에이터가 쇼츠에 연동할 수 있습니다."
         action={
-          <div className="flex gap-2">
-            <LinkButton href="/admin/products/orders" variant="outline" size="sm">판매/발주</LinkButton>
-            <LinkButton href="/admin/products/categories" variant="outline" size="sm">카테고리</LinkButton>
-            <LinkButton href="/admin/products/cafe24" variant="outline" size="sm">카페24 설정</LinkButton>
-            <LinkButton href="/admin/products/new" size="sm">+ 상품 등록</LinkButton>
-          </div>
+          <LinkButton href="/admin/products/new">＋ 상품 등록</LinkButton>
         }
       />
 
@@ -65,7 +60,7 @@ export default async function AdminProductsPage() {
             {products.map((p) => (
               <tr key={p.id}>
                 <Td>
-                  <div className="flex items-center gap-3">
+                  <div className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-3 whitespace-normal md:min-w-[192px] md:max-w-[265px]">
                     {p.main_image_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={p.main_image_url} alt="" className="h-10 w-10 rounded-lg object-cover" />
@@ -83,7 +78,7 @@ export default async function AdminProductsPage() {
                 <Td>{p.stock.toLocaleString("ko-KR")}</Td>
                 <Td>{p.commission_rate}%</Td>
                 <Td>
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-start gap-1 md:flex-col">
                     <Badge tone={p.display_status === "displayed" ? "green" : "gray"}>
                       {PRODUCT_DISPLAY_LABELS[p.display_status]}
                     </Badge>
@@ -110,7 +105,7 @@ export default async function AdminProductsPage() {
                   )}
                 </Td>
                 <Td>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="ops-member-actions flex flex-wrap gap-1.5">
                     <LinkButton href={`/admin/products/${p.id}/edit`} size="sm" variant="outline">수정</LinkButton>
                     <form action={syncProductToCafe24Action}>
                       <input type="hidden" name="product_id" value={p.id} />

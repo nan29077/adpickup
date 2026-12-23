@@ -143,7 +143,7 @@ function PoolRow({
           <button
             type="button"
             onClick={onRemove}
-            className="text-gray-400 hover:text-red-500"
+            className="grid h-11 w-11 place-items-center text-gray-400 hover:text-red-500"
             aria-label="영상 제거"
           >
             <IconX size={14} />
@@ -153,6 +153,7 @@ function PoolRow({
 
       <input
         type="url"
+        aria-label={`영상 ${index + 1} URL`}
         value={item.url}
         onChange={(e) => onChange({ url: e.target.value })}
         placeholder="https://.../video.mp4 (영상 URL)"
@@ -165,7 +166,7 @@ function PoolRow({
           <span className="flex-1 truncate text-sm text-gray-700">{item.fileName}</span>
           {loading && <span className="text-xs text-gray-400">업로드 중...</span>}
           {!loading && (
-            <button type="button" onClick={clearFile} className="text-gray-400 hover:text-red-500" aria-label="파일 제거">
+            <button type="button" onClick={clearFile} className="grid h-11 w-11 place-items-center text-gray-400 hover:text-red-500" aria-label="파일 제거">
               <IconX size={14} />
             </button>
           )}

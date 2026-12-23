@@ -23,17 +23,18 @@ export function PayoutForm({ available, minPayout = 1, incomeTaxRate }: {
 
   return (
     <form action={formAction} className="space-y-4">
-      <p className="text-sm text-gray-500">
-        출금 가능 금액: <span className="font-bold text-brand-purple">{formatKRW(available)}</span>
-        {minPayout > 1 && <span className="ml-2 text-xs text-gray-400">(최소 출금액 {formatKRW(minPayout)})</span>}
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-[var(--muted)]">
+        출금 가능 금액 <span className="text-lg font-bold text-brand-purple">{formatKRW(available)}</span>
+        {minPayout > 1 && <span className="text-xs">최소 출금액 {formatKRW(minPayout)}</span>}
       </p>
       <Field label="출금액(원)" required>
-        <Input type="number" name="amount" min={minPayout} max={available} value={amount} onChange={(e) => setAmount(e.target.value)} required />
+        <Input type="number" inputMode="numeric" name="amount" min={minPayout} max={available} value={amount} onChange={(e) => setAmount(e.target.value)} required />
         <FieldError state={state} name="amount" />
         {tax && (
-          <p className="mt-1.5 text-xs text-gray-500" aria-live="polite">
-            세금 {formatKRW(tax.income_tax + tax.local_tax)}을 빼고 <b className="text-gray-900">{formatKRW(tax.net_amount)}</b>을 받습니다. (지급일 세율 {rate} 기준 예상)
-          </p>
+          <dl className="mt-3 space-y-2 rounded-xl bg-[var(--tint)] p-3 text-sm" aria-live="polite">
+            <div className="flex flex-wrap justify-between gap-1 text-[var(--muted)]"><dt>예상 원천징수액 ({rate})</dt><dd>{formatKRW(tax.income_tax + tax.local_tax)}</dd></div>
+            <div className="flex flex-wrap justify-between gap-1 font-bold"><dt>예상 실수령액</dt><dd className="text-brand-purple">{formatKRW(tax.net_amount)}</dd></div>
+          </dl>
         )}
       </Field>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -69,12 +70,12 @@ export function PayoutForm({ available, minPayout = 1, incomeTaxRate }: {
         </div>
 
         <div className="mt-3">
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-gray-700">
             <input
               type="checkbox"
               checked={showRrn}
               onChange={(e) => setShowRrn(e.target.checked)}
-              className="h-4 w-4 rounded border-gray-300"
+              className="h-4 w-4 shrink-0 rounded border-gray-300 accent-brand-purple"
             />
             주민등록번호를 입력하겠습니다 (선택)
           </label>
@@ -101,7 +102,7 @@ export function PayoutForm({ available, minPayout = 1, incomeTaxRate }: {
       </div>
 
       <FormMessage state={state} />
-      <SubmitButton>출금 신청</SubmitButton>
+      <SubmitButton className="w-full sm:w-auto">출금 신청</SubmitButton>
     </form>
   );
 }

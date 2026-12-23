@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { IconMessageSquare, IconSend } from "@/components/icons";
+import { Button, EmptyState, Input } from "@/components/ui";
 
 type Thread = {
   id: string;
@@ -45,9 +46,10 @@ export function AdminInquiries() {
     return () => window.clearInterval(timer);
   }, [selectedId]);
 
+  const lastMessage = messages.at(-1)?.id;
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages]);
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+  }, [lastMessage]);
 
   const selectThread = (threadId: string) => {
     setSelectedId(threadId);
@@ -86,33 +88,57 @@ export function AdminInquiries() {
   const selected = threads.find((thread) => thread.id === selectedId) ?? null;
 
   if (threads.length === 0) {
-    return <div className="grid min-h-[420px] place-items-center rounded-2xl border border-violet-200 bg-white text-center"><div><IconMessageSquare size={34} className="mx-auto text-brand-purple" /><p className="mt-3 font-bold text-gray-800">접수된 회원 문의가 없습니다</p><p className="mt-1 text-sm text-gray-400">새 문의가 등록되면 이곳에 표시됩니다.</p></div></div>;
+    return <EmptyState title="접수된 회원 문의가 없습니다" description="새 문의가 등록되면 이곳에 표시됩니다." />;
   }
 
   return (
-    <div className="grid min-h-[650px] overflow-hidden rounded-2xl border border-violet-200 bg-white shadow-sm lg:grid-cols-[310px_1fr]">
-      <aside className="border-b border-violet-100 bg-violet-50/40 lg:border-b-0 lg:border-r">
-        <div className="border-b border-violet-100 p-4"><strong className="text-gray-900">회원별 문의</strong><p className="mt-1 text-xs text-gray-500">총 {threads.length}개의 대화</p></div>
-        <div className="max-h-[580px] overflow-y-auto">
+    <div className="grid overflow-hidden rounded-2xl border border-gray-200 bg-white lg:grid-cols-[310px_1fr]">
+      <aside className="flex min-h-0 flex-col border-b border-gray-200 lg:h-[650px] lg:border-b-0 lg:border-r">
+        <h2 className="border-b border-gray-100 p-4 font-bold">회원별 문의 <span className="text-brand-purple">{threads.length}</span></h2>
+        <div className="max-h-[30dvh] overflow-y-auto lg:max-h-none">
           {threads.map((thread) => (
-            <button key={thread.id} type="button" onClick={() => selectThread(thread.id)} className={`flex w-full gap-3 border-b border-violet-100/70 p-4 text-left transition ${selectedId === thread.id ? "bg-[#fff0ad]" : "hover:bg-white"}`}>
-              {thread.member?.avatar_url ? <img src={thread.member.avatar_url} alt="" className="h-11 w-11 shrink-0 rounded-full border border-violet-200 object-cover" /> : <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-violet-200">✦</span>}
-              <span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><b className="truncate text-sm text-gray-900">{thread.member?.name ?? "탈퇴 회원"}</b><em className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] not-italic font-bold ${thread.status === "waiting" ? "bg-red-100 text-red-600" : thread.status === "resolved" ? "bg-gray-100 text-gray-500" : "bg-green-100 text-green-700"}`}>{statusLabel[thread.status]}</em></span><span className="mt-1 block truncate text-xs text-gray-500">{thread.last_message}</span><span className="mt-1 block text-[10px] text-gray-400">{thread.member?.email}</span></span>
+            <button key={thread.id} type="button" onClick={() => selectThread(thread.id)}
+              aria-pressed={selectedId === thread.id}
+              className={`flex w-full gap-3 border-b border-gray-100 p-3 text-left transition sm:p-4 ${selectedId === thread.id ? "bg-[var(--tint)]" : "hover:bg-gray-50"}`}>
+              {thread.member?.avatar_url
+                ? <img src={thread.member.avatar_url} alt="" className="h-10 w-10 shrink-0 rounded-full border border-gray-200 object-cover" />
+                : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-purple/10 text-brand-purple"><IconMessageSquare size={19} /></span>}
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center justify-between gap-2">
+                  <b className="truncate text-sm">{thread.member?.name ?? "탈퇴 회원"}</b>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${thread.status === "waiting" ? "bg-red-100 text-red-700" : thread.status === "resolved" ? "bg-gray-100 text-gray-500" : "bg-green-100 text-green-700"}`}>
+                    {statusLabel[thread.status]}
+                  </span>
+                </span>
+                <span className="mt-1 block truncate text-sm text-gray-500">{thread.last_message}</span>
+                <span className="mt-1 hidden truncate text-xs text-gray-400 sm:block">{thread.member?.email}</span>
+              </span>
             </button>
           ))}
         </div>
       </aside>
-      <section className="flex min-h-[560px] flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-violet-100 px-5 py-4">
-          <div><strong className="text-gray-900">{selected?.member?.name ?? "회원 문의"}</strong><p className="text-xs text-gray-400">{selected?.member?.email}</p></div>
-          <div className="flex gap-2"><button type="button" onClick={() => void updateStatus("open")} className="rounded-lg border border-violet-300 px-3 py-1.5 text-xs font-bold text-violet-800">답변 중</button><button type="button" onClick={() => void updateStatus("resolved")} className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-bold text-white">답변 완료</button></div>
+      <section className="flex h-[min(70dvh,560px)] min-h-[340px] flex-col lg:h-[650px]">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 p-3 sm:p-4">
+          <div><strong>{selected?.member?.name ?? "회원 문의"}</strong><p className="text-xs text-gray-400">{selected?.member?.email}</p></div>
+          <div className="flex gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => void updateStatus("open")}>답변 중</Button>
+            <Button type="button" size="sm" onClick={() => void updateStatus("resolved")}>답변 완료</Button>
+          </div>
         </header>
-        <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-[#fffdf6] p-5">
+        <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-[var(--canvas)] p-3 sm:p-5">
           {messages.map((message) => (
-            <div key={message.id} className={`flex ${message.sender === "admin" ? "justify-end" : "justify-start"}`}><div className={`max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.sender === "admin" ? "rounded-br-md bg-brand-purple text-white" : message.sender === "bot" ? "rounded-bl-md border border-violet-200 bg-violet-50 text-gray-700" : "rounded-bl-md bg-white text-gray-700 shadow-sm"}`}><span className={`mb-1 block text-[10px] font-black ${message.sender === "admin" ? "text-white/80" : "text-brand-purple"}`}>{message.sender === "admin" ? "관리자" : message.sender === "bot" ? "클립 도우미" : selected?.member?.name}</span>{message.content}</div></div>
+            <div key={message.id} className={`flex ${message.sender === "admin" ? "justify-end" : "justify-start"}`}>
+              <div className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.sender === "admin" ? "rounded-br-md bg-brand-purple text-white" : message.sender === "bot" ? "rounded-bl-md bg-[var(--tint)]" : "rounded-bl-md bg-white shadow-sm"}`}>
+                <b className="mb-1 block text-xs">{message.sender === "admin" ? "관리자" : message.sender === "bot" ? "애드픽업 도우미" : selected?.member?.name}</b>
+                {message.content}
+              </div>
+            </div>
           ))}
         </div>
-        <form onSubmit={submit} className="flex gap-2 border-t border-violet-100 p-4"><input value={input} onChange={(event) => setInput(event.target.value)} maxLength={1000} placeholder="회원에게 답변을 입력하세요" className="min-w-0 flex-1 rounded-xl border border-violet-200 px-4 py-3 text-sm outline-none focus:border-violet-400" /><button type="submit" disabled={sending || !input.trim()} className="grid h-11 w-11 place-items-center rounded-xl bg-brand-purple text-white disabled:opacity-40" aria-label="답변 보내기"><IconSend size={19} /></button></form>
+        <form onSubmit={submit} className="flex items-center gap-2 border-t border-gray-100 p-3 sm:p-4">
+          <Input value={input} onChange={(event) => setInput(event.target.value)} maxLength={1000} aria-label="회원에게 보낼 답변" placeholder="답변을 입력하세요" className="flex-1" />
+          <Button type="submit" disabled={sending || !input.trim()} className="h-11 w-11 shrink-0 p-0" aria-label="답변 보내기"><IconSend size={19} /></Button>
+        </form>
       </section>
     </div>
   );

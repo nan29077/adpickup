@@ -7,12 +7,17 @@ import { requireRole } from "../auth";
 import { createPayment, audit } from "../services";
 import { CREDIT_WON } from "../credit";
 import { creditChargeAllowed, getAiShortsSettings } from "../ai/settings";
+import { checkoutPath, paymentSelection } from "../payment/methods";
+import { paymentProviderReady } from "../payment/provider";
 
 // === CREATOR: 크레딧 충전 → 결제 (스위치 OFF·AI 미준비면 충전 불가) ======================
 export async function chargeCreditAction(fd: FormData): Promise<void> {
   const user = await requireRole("creator");
+  const selection = paymentSelection(fd);
+  if (!selection || fd.has("voucher")) redirect("/creator/credit?error=method");
+  if (!paymentProviderReady()) redirect("/creator/credit?error=unavailable");
   const productId = String(fd.get("product_id") || "");
-  const custom = Math.floor(Number(fd.get("custom_won") || 0));
+  const custom = Number(fd.get("custom_won") || 0);
 
   let pid = "";
   let error = "";
@@ -31,7 +36,8 @@ export async function chargeCreditAction(fd: FormData): Promise<void> {
       bonus = Math.max(0, Math.floor(product.bonus));
     } else {
       // 직접 입력: 1,000원 ~ 1,000,000원, 100원 단위
-      if (!Number.isSafeInteger(custom) || custom < 1_000 || custom > 1_000_000 || custom % 100 !== 0) {
+      if ((productId && productId !== "custom") || !Number.isSafeInteger(custom) ||
+          custom < 1_000 || custom > 1_000_000 || custom % 100 !== 0) {
         error = "amount";
         return;
       }
@@ -50,5 +56,5 @@ export async function chargeCreditAction(fd: FormData): Promise<void> {
   });
   if (error === "closed") redirect("/creator/credit?error=closed");
   if (error === "amount") redirect("/creator/credit?error=amount");
-  redirect(`/payment/${pid}?next=/creator/credit`);
+  redirect(checkoutPath(pid, "/creator/credit", selection));
 }

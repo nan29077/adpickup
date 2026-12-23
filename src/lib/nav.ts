@@ -43,7 +43,6 @@ export function navForRole(role: Role, _advertiserType?: AdvertiserType | null, 
         ...(opts.aiShorts
           ? [
               { href: "/creator/ai-shorts", label: "AI 숏츠 만들기", icon: "IconZap", group: "콘텐츠" },
-              { href: "/creator/credit", label: "크레딧 충전·내역", icon: "IconStar" },
             ]
           : []),
         { href: "/creator/campaigns", label: "캠페인", icon: "IconMegaphone", group: "수익" },
@@ -54,6 +53,8 @@ export function navForRole(role: Role, _advertiserType?: AdvertiserType | null, 
         { href: "/creator/wallet", label: "수익 / 출금", icon: "IconWallet" },
         { href: "/creator/community", label: "크리에이터 채널", icon: "IconGlobe", group: "커뮤니티" },
         { href: "/creator/social", label: "내 SNS 계정", icon: "IconLink", group: "계정" },
+        // 충전이 일시 중단돼도 이미 발급한 계좌와 결제 내역은 확인할 수 있다.
+        { href: "/creator/credit", label: "크레딧 충전·내역", icon: "IconStar" },
         { href: "/creator/referrals", label: "내 멘티 현황", icon: "IconUsers" },
         { href: "/creator/settings", label: "설정", icon: "IconSettings" },
       ];

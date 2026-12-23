@@ -11,11 +11,13 @@ import { participationCapacity } from "@/lib/campaign-eligibility";
 import { campaignAcceptsType, hasDisputed, isPastDeadline, isBeforeStart } from "@/lib/campaign-workflow";
 import { ProOnlyNotice } from "@/components/membership/pro-only-notice";
 import { isProMember } from "@/lib/membership";
+import { campaignCover } from "@/lib/public-campaigns";
+import "./campaigns.css";
 
 export const dynamic = "force-dynamic";
 
-export default async function CreatorCampaignsPage({searchParams}: {searchParams: Promise<{work?:string}>}) {
-  const {work} = await searchParams;
+export default async function CreatorCampaignsPage({searchParams}: {searchParams: Promise<{work?:string; tab?:string}>}) {
+  const {work, tab} = await searchParams;
   const user = await requireRole("creator");
   const db = getDb();
 
@@ -184,8 +186,11 @@ export default async function CreatorCampaignsPage({searchParams}: {searchParams
         </div>
       )}
       <CreatorCampaignsUI
+        key={`${tab}-${work}`}
+        initialTab={tab === "my" ? "my" : "available"}
         campaigns={campaigns.map((c) => ({
           ...c,
+          cover: campaignCover(c.cover_key, (c.video_production_count ?? 0) > 0),
           // 광고주 집행액·정산 단가 스냅샷은 크리에이터에게 보내지 않는다 (예상 수익은 expectedRewards 로 따로 전달)
           total_cost: 0,
           point_spent: 0,

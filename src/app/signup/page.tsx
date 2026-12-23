@@ -1,13 +1,14 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useFormActionState } from "@/components/form";
 import { signupAction } from "@/lib/actions/auth-actions";
 import { FieldError, FormMessage, SubmitButton, initialActionState } from "@/components/form";
-import { Card, Field, Input } from "@/components/ui";
+import { Field, Input } from "@/components/ui";
+import { AccountPage } from "@/components/marketing/account-page";
+
 function SignupForm() {
   const searchParams = useSearchParams();
   const lockedReferralCode = (searchParams.get("ref") || "").trim();
@@ -61,14 +62,8 @@ function SignupForm() {
   }
 
   return (
-    <main className="sc-auth-page mx-auto flex min-h-screen max-w-lg flex-col justify-center px-5 py-10">
-      <Link href="/" className="sc-auth-brand mb-6 justify-center text-center text-2xl font-black tracking-tight" aria-label="셀러클립 메인으로">
-        <Image src="/images/brand/sellerclip-mark.svg" alt="SellerClip" width={52} height={52} priority className="sc-auth-brand-image" />
-        <span>Seller</span><b>Clip</b>
-      </Link>
-      <Card>
-        <h1 className="text-xl font-bold text-gray-900">회원가입</h1>
-        <p className="mt-1 text-sm text-gray-500">이메일을 인증하고 멘토의 추천 코드를 입력해 주세요.</p>
+    <AccountPage title="회원가입">
+        <p className="mt-2 text-sm text-gray-500">{referralLinkMode ? "멘토의 추천 코드가 적용됐어요. 이메일을 인증해 주세요." : "이메일을 인증하고 멘토의 추천 코드를 입력해 주세요."}</p>
 
         <form action={formAction} className="mt-6 space-y-5">
           <input type="hidden" name="role" value="creator" />
@@ -78,21 +73,21 @@ function SignupForm() {
             <FieldError state={state} name="name" />
           </Field>
 
-          <Field label="이메일">
-            <div className="flex gap-2">
-              <Input name="email" type="email" aria-label="이메일" value={email} disabled={emailVerified} onChange={(event) => { setEmail(event.target.value); setEmailVerified(false); }} placeholder="you@example.com" autoComplete="email" />
+          <Field label="이메일" htmlFor="signup-email">
+            <div className="sc-auth-code">
+              <Input name="email" type="email" id="signup-email" value={email} disabled={emailVerified} readOnly={emailBusy} onChange={(event) => { setEmail(event.target.value); setEmailVerified(false); }} placeholder="you@example.com" autoComplete="email" />
               {emailVerified && <input type="hidden" name="email" value={email} />}
-              <button type="button" onClick={requestCode} disabled={emailBusy || emailVerified} className="shrink-0 rounded-xl bg-gray-900 px-4 text-sm font-bold text-white disabled:opacity-50">인증하기</button>
+              <button type="button" onClick={requestCode} disabled={emailBusy || emailVerified}>{emailVerified ? "인증 완료" : "인증하기"}</button>
             </div>
             <FieldError state={state} name="email" />
           </Field>
 
-          <Field label="인증번호">
-            <div className="flex gap-2">
-              <Input aria-label="인증번호" value={code} disabled={emailVerified} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="6자리 인증번호" />
-              <button type="button" onClick={verifyCode} disabled={emailBusy || emailVerified || code.length !== 6} className="shrink-0 rounded-xl border border-violet-400 bg-violet-50 px-4 text-sm font-bold text-violet-800 disabled:opacity-50">확인</button>
+          <Field label="인증번호" htmlFor="signup-code">
+            <div className="sc-auth-code">
+              <Input id="signup-code" value={code} disabled={emailVerified} readOnly={emailBusy} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6자리 숫자" />
+              <button type="button" onClick={verifyCode} disabled={emailBusy || emailVerified || code.length !== 6}>확인</button>
             </div>
-            {emailMessage && <p className={`mt-2 text-xs ${emailVerified ? "text-green-600" : "text-gray-500"}`}>{emailMessage}</p>}
+            {emailMessage && <p role="status" className={`mt-2 text-sm ${emailVerified ? "text-green-700" : "text-gray-500"}`}>{emailMessage}</p>}
           </Field>
 
           <Field label="비밀번호">
@@ -105,13 +100,13 @@ function SignupForm() {
           </Field>
 
             <Field label="추천인(멘토) 코드 (필수)">
-              <Input name="referral_code" defaultValue={lockedReferralCode} readOnly={referralLinkMode} required className={referralLinkMode ? "bg-gray-100" : undefined} placeholder="프로회원에게 받은 추천인 코드를 입력하세요" />
+              <Input name="referral_code" defaultValue={lockedReferralCode} readOnly={referralLinkMode} required className={referralLinkMode ? "bg-gray-100" : undefined} placeholder="멘토의 추천인 코드" />
               {!referralLinkMode && <p className="mt-1 text-xs text-gray-500">크리에이터는 추천인 코드가 있어야 가입할 수 있습니다. 가입 후 가입비를 결제하면 프로회원이 됩니다.</p>}
               {referralLinkMode && <p className="mt-1 text-xs text-violet-700">공유받은 추천인 코드가 자동 적용되어 수정할 수 없습니다.</p>}
               <FieldError state={state} name="referral_code" />
             </Field>
           {/* 약관 동의 (필수) */}
-          <fieldset className="space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
+          <fieldset className="rounded-xl border p-3">
             <legend className="sr-only">약관 동의</legend>
             <label className="flex cursor-pointer items-center gap-2 border-b border-gray-200 pb-2 text-sm font-bold text-gray-800">
               <input
@@ -147,16 +142,15 @@ function SignupForm() {
           </fieldset>
 
           <FormMessage state={state} />
-          <SubmitButton className="w-full">회원가입 완료</SubmitButton>
+          <SubmitButton size="lg" className="w-full">회원가입 완료</SubmitButton>
           {!emailVerified && (
-            <p className={`text-center text-xs ${state.message ? "text-red-500" : "text-gray-400"}`}>
+            <p className={`text-center text-xs ${state.message ? "text-red-600" : "text-gray-500"}`}>
               이메일 인증을 완료해야 회원가입할 수 있습니다.
             </p>
           )}
         </form>
-        <p className="mt-5 text-center text-sm text-gray-500">이미 계정이 있으신가요? <Link href="/login" className="font-semibold text-violet-700 hover:underline">로그인</Link></p>
-      </Card>
-    </main>
+        <div className="sc-auth-links">이미 계정이 있으신가요? <Link href="/login">로그인</Link></div>
+    </AccountPage>
   );
 }
 

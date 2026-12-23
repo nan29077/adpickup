@@ -7,8 +7,8 @@ const config: Config = {
     extend: {
       colors: {
         brand: {
-          purple: "#6040ed",
-          pink: "#7943ef",
+          purple: "#6941f5",
+          pink: "#833af5",
           yellow: "#e6e0ff",
         },
       },

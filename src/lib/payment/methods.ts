@@ -1,18 +1,82 @@
-import type {Payment} from "../schema";
+import type { Payment } from "../schema";
 
-export const methodLabels = { virtual_account:"가상계좌", gift_certificate:"상품권" } as const;
+export const methodLabels = { virtual_account: "가상계좌", gift_certificate: "상품권" } as const;
+export const giftKinds = { lotte: "롯데상품권", emart: "이마트상품권", partner: "기타 제휴 상품권" } as const;
+export type GiftKind = keyof typeof giftKinds;
+export type GiftMode = "purchase" | "pin";
 export type PaymentMethod = keyof typeof methodLabels;
+export type PaymentSelection =
+  | { method: "virtual_account" }
+  | { method: "gift_certificate"; gift_mode: GiftMode; gift_kind: GiftKind };
 export type Deposit = { reference: string; expiresAt: string };
-export function isPaymentMethod(method: string): method is PaymentMethod {
+
+export function isPaymentMethod(method: unknown): method is PaymentMethod {
   return method === "virtual_account" || method === "gift_certificate";
 }
-export function activeDeposit(p: Payment, time=Date.now()) {
-  return p.status==="pending" && p.method==="virtual_account" && p.deposit && Date.parse(p.deposit.expiresAt)>time ? p.deposit : null;
+
+export function isGiftKind(kind: unknown): kind is GiftKind {
+  return typeof kind === "string" && Object.hasOwn(giftKinds, kind);
 }
-export function previewVoucher(id:string) {
-  return "SC-TEST-" + id.slice(-8).toUpperCase();
+
+export function isGiftMode(mode: unknown): mode is GiftMode {
+  return mode === "purchase" || mode === "pin";
 }
-export function paymentStage(p:Payment) {
-  if (p.status!=="pending" || !p.deposit) return p.status;
+
+/** 이미 승인된 주문은 새 계좌나 상품권을 받지 않고 저장된 수단으로만 반영을 재시도한다. */
+export function approvedSelection(payment: Payment): PaymentSelection | null {
+  const { provider_payment_id_pending, gift_mode, gift_kind } = payment.metadata_json;
+  if (payment.status !== "pending" || typeof provider_payment_id_pending !== "string" || !provider_payment_id_pending) return null;
+  if (payment.method === "virtual_account") return { method: payment.method };
+  if (payment.method === "gift_certificate" && isGiftMode(gift_mode) && isGiftKind(gift_kind)) {
+    return { method: payment.method, gift_mode, gift_kind };
+  }
+  return null;
+}
+
+/** 결제수단과 상품권 종류·사용 방식만 허용한다. PIN은 주문 승인 단계에서 별도로 대조한다. */
+export function paymentSelection(fd: FormData): PaymentSelection | null {
+  const method = fd.get("method");
+  if (fd.getAll("method").length !== 1 || !isPaymentMethod(method)) return null;
+  if (method === "virtual_account") {
+    return fd.has("gift_kind") || fd.has("gift_mode") ? null : { method };
+  }
+  const kind = fd.get("gift_kind");
+  const mode = fd.get("gift_mode");
+  if (fd.getAll("gift_kind").length !== 1 || fd.getAll("gift_mode").length !== 1 ||
+      !isGiftKind(kind) || !isGiftMode(mode)) return null;
+  return { method, gift_mode: mode, gift_kind: kind };
+}
+
+export function checkoutPath(id: string, next: "/creator/credit" | "/payment/activate", selection: PaymentSelection) {
+  const params = new URLSearchParams({ method: selection.method });
+  if (selection.method === "gift_certificate") {
+    params.set("gift_mode", selection.gift_mode);
+    params.set("gift_kind", selection.gift_kind);
+  }
+  return `/payment/${encodeURIComponent(id)}?next=${next}&${params}`;
+}
+
+export function paymentMethodLabel(payment: Pick<Payment, "method" | "metadata_json">) {
+  if (!isPaymentMethod(payment.method)) return "미선택";
+  if (payment.method === "gift_certificate") {
+    const { gift_kind, gift_mode } = payment.metadata_json ?? {};
+    if (isGiftKind(gift_kind) && isGiftMode(gift_mode)) {
+      return `${giftKinds[gift_kind]} · ${gift_mode === "purchase" ? "구매 후 충전" : "보유 PIN 등록"}`;
+    }
+  }
+  return methodLabels[payment.method];
+}
+
+export function activeDeposit(p: Payment, time = Date.now()) {
+  if (p.status !== "pending" || p.method !== "virtual_account" || !p.deposit) return null;
+  return Date.parse(p.deposit.expiresAt) > time ? p.deposit : null;
+}
+
+export function previewVoucher(id: string) {
+  return "AP-TEST-" + id.slice(-8).toUpperCase();
+}
+
+export function paymentStage(p: Payment) {
+  if (p.status !== "pending" || !p.deposit) return p.status;
   return activeDeposit(p) ? "waiting_deposit" : "deposit_expired";
 }

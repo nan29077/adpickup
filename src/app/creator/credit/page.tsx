@@ -2,11 +2,12 @@
 import { requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { Card, PageHeader, StatCard, Table, Th, Td, EmptyState, Badge, LinkButton } from "@/components/ui";
-import { SubmitButton } from "@/components/form";
-import { chargeCreditAction } from "@/lib/actions/credit-actions";
+import { CreditCheckout } from "@/components/credit-checkout";
+import { paymentProviderReady } from "@/lib/payment/provider";
+import { activeDeposit, paymentMethodLabel } from "@/lib/payment/methods";
+import { formatKRW } from "@/lib/money";
 import { CREDIT_TX_LABELS, CREDIT_WON, formatCredit, creditBalance } from "@/lib/credit";
 import { creditChargeAllowed, getAiShortsSettings } from "@/lib/ai/settings";
-import { formatKRW } from "@/lib/money";
 import { formatDateTime } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,13 @@ export default async function CreatorCreditPage({ searchParams: searchParamsP }:
   const chargeReason = charge.reason || "지금은 크레딧을 충전할 수 없습니다.";
   const settings = getAiShortsSettings(db);
   const bal = creditBalance(db, user.id);
+  const payments = db.payments.filter(p => p.user_id === user.id && p.payment_type === "credit_charge");
+  const paymentById = new Map(payments.map(p => [p.id, p]));
+  const uncredited = payments.filter(p => p.status === "pending" && p.metadata_json.provider_payment_id_pending);
+  const deposits = payments.flatMap(p => {
+    if (p.status !== "pending" || p.metadata_json.provider_payment_id_pending || p.method !== "virtual_account" || !p.deposit?.reference) return [];
+    return [{ payment: p, deposit: p.deposit, expired: !activeDeposit(p) }];
+  }).sort((a, b) => Number(a.expired) - Number(b.expired) || b.deposit.expiresAt.localeCompare(a.deposit.expiresAt));
   const txs = (db.credit_transactions ?? [])
     .filter((t) => t.user_id === user.id)
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
@@ -28,12 +36,17 @@ export default async function CreatorCreditPage({ searchParams: searchParamsP }:
     <div className="space-y-6">
       <PageHeader
         title="크레딧 충전·내역"
-        description="크레딧은 AI 숏츠 제작에 쓰는 크레딧입니다. 1크레딧 = 10원"
-        action={<LinkButton href="/creator/ai-shorts" variant="outline" size="sm">AI 숏츠 만들기</LinkButton>}
+        description={`AI 숏츠 제작에 사용할 크레딧을 충전하세요. 1크레딧은 ${CREDIT_WON}원이에요.`}
+        action={charge.ok && <LinkButton href="/creator/ai-shorts" variant="outline" size="sm">AI 숏츠 만들기</LinkButton>}
       />
 
       {searchParams.error === "closed" && !charge.ok && (
         <Card className="border-red-200 bg-red-50 text-sm text-red-700"><p role="alert">{chargeReason}</p></Card>
+      )}
+      {(searchParams.error === "method" || searchParams.error === "unavailable") && (
+        <Card className="border-red-200 bg-red-50 text-sm text-red-700">
+          <p role="alert">{searchParams.error === "method" ? "결제 수단과 상품권 종류를 다시 선택해 주세요." : "온라인 결제를 준비 중입니다."}</p>
+        </Card>
       )}
       {searchParams.error === "amount" && (
         <Card className="border-red-200 bg-red-50 text-sm text-red-700">충전 금액은 1,000원 ~ 1,000,000원, 100원 단위로 입력해 주세요.</Card>
@@ -45,38 +58,51 @@ export default async function CreatorCreditPage({ searchParams: searchParamsP }:
         <StatCard label="사용 가능 중 보너스" value={formatCredit(bal.bonus)} accent="gray" />
       </div>
 
+      {uncredited.map(payment => (
+        <Card key={payment.id} className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-bold">크레딧 반영 대기 · {formatKRW(payment.amount)}</h2>
+            <p className="mt-1 text-sm text-[var(--muted)]">{paymentMethodLabel(payment)} 승인이 완료되었습니다. 다시 결제하지 마세요.</p>
+          </div>
+          <LinkButton href={`/payment/${encodeURIComponent(payment.id)}?next=/creator/credit`}>승인 내역 확인</LinkButton>
+        </Card>
+      ))}
+
+      {deposits.length > 0 && (
+        <Card>
+          <h2 className="text-lg font-bold">가상계좌 입금 내역</h2>
+          <ul className="mt-3 divide-y divide-[var(--line)]">
+            {deposits.map(({ payment, deposit, expired }) => (
+              <li key={payment.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 space-y-1 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={expired ? "gray" : "purple"}>{expired ? "기한 만료" : "입금 대기"}</Badge>
+                    <strong className="text-base">{formatKRW(payment.amount)}</strong>
+                  </div>
+                  <p>{payment.provider === "mock" ? "모의 계좌" : "가상계좌"} <b className="break-all">{deposit.reference}</b></p>
+                  <p className="text-[13px] text-[var(--muted)]">
+                    입금 기한 <time dateTime={deposit.expiresAt}>{formatDateTime(deposit.expiresAt)}</time> (한국 시간)
+                  </p>
+                </div>
+                <LinkButton href={`/payment/${encodeURIComponent(payment.id)}?next=/creator/credit`}
+                  variant={expired ? "outline" : "secondary"} className="shrink-0">
+                  {expired ? "결제 수단 다시 선택" : "가상계좌 확인"}
+                </LinkButton>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <Card>
-        <h2 className="text-base font-bold">크레딧 충전</h2>
-        {!charge.ok ? (
-          <p className="mt-2 rounded-xl bg-gray-50 px-3 py-2 text-sm text-gray-600">{chargeReason} 충전이 다시 열리면 이 화면에서 충전할 수 있습니다. 남은 크레딧은 그대로 보관됩니다.</p>
-        ) : (
-          <>
-            <p className="mt-1 text-xs text-gray-500">충전한 크레딧은 AI 숏츠 제작에만 쓸 수 있으며 현금으로 출금되지 않습니다. 보너스 크레딧부터 먼저 사용됩니다.</p>
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {settings.charge_products.map((p) => (
-                <form key={p.id} action={chargeCreditAction} className="rounded-2xl border border-gray-200 p-4 text-center">
-                  <input type="hidden" name="product_id" value={p.id} />
-                  <div className="text-lg font-extrabold text-gray-900">{formatCredit(p.won / CREDIT_WON)}</div>
-                  {p.bonus > 0 ? <div className="text-xs font-semibold text-brand-purple">+ 보너스 {formatCredit(p.bonus)}</div> : <div className="text-xs text-gray-400">&nbsp;</div>}
-                  <SubmitButton size="sm" className="mt-3 w-full">{formatKRW(p.won)}</SubmitButton>
-                </form>
-              ))}
-            </div>
-            <form action={chargeCreditAction} className="mt-4 flex flex-wrap items-end gap-2">
-              <label className="text-sm text-gray-700">
-                <span className="mb-1 block font-medium">직접 입력 (원)</span>
-                <input name="custom_won" type="number" min={1000} max={1000000} step={100} required placeholder="예: 20000" className="w-40 rounded-xl border border-gray-300 px-3 py-2 text-sm" />
-              </label>
-              <SubmitButton variant="outline">충전하기</SubmitButton>
-            </form>
-          </>
-        )}
+        <CreditCheckout products={settings.charge_products} wonPerCredit={CREDIT_WON}
+          ready={charge.ok && paymentProviderReady()} blockedReason={charge.ok ? undefined : chargeReason} />
       </Card>
 
       <Card>
         <h2 className="mb-3 text-base font-bold">크레딧 내역</h2>
         {txs.length === 0 ? (
-          <EmptyState title="아직 크레딧 내역이 없습니다" description="크레딧을 충전하고 AI 숏츠를 만들어 보세요." />
+          <EmptyState title="아직 크레딧 내역이 없습니다" description="충전하거나 사용한 크레딧이 여기에 표시됩니다." />
         ) : (
           <Table>
             <thead>
@@ -85,6 +111,8 @@ export default async function CreatorCreditPage({ searchParams: searchParamsP }:
             <tbody>
               {txs.map((t) => {
                 const delta = t.paid_delta + t.bonus_delta;
+                const payment = t.payment_id && (t.type === "charge" || t.type === "charge_bonus")
+                  ? paymentById.get(t.payment_id) : undefined;
                 // 사용(spend) 행의 변동값은 "예약 중 돌려받은 몫"이라 양수지만, 사용자에게는 차감으로 보여야 한다
                 const isSpend = t.type === "spend";
                 const tone = isSpend ? "text-red-500" : t.type === "hold" ? "text-gray-600" : delta > 0 ? "text-green-600" : delta < 0 ? "text-red-500" : "text-gray-600";
@@ -95,7 +123,12 @@ export default async function CreatorCreditPage({ searchParams: searchParamsP }:
                       {isSpend ? `-${formatCredit(t.charged)} 사용` : `${delta > 0 ? "+" : ""}${formatCredit(delta)}`}
                     </Td>
                     <Td>{formatCredit(t.paid_after + t.bonus_after)}</Td>
-                    <Td className="max-w-[260px] truncate text-gray-500">{t.memo ?? "-"}</Td>
+                    <Td className="max-w-[260px] whitespace-normal text-[var(--muted)]">
+                      {t.memo ?? "-"}
+                      {payment?.method && <span className="mt-1 block text-[13px]">
+                        {paymentMethodLabel(payment)}{payment.provider === "mock" && " · 모의 결제"}
+                      </span>}
+                    </Td>
                     <Td className="text-xs text-gray-400">{formatDateTime(t.created_at)}</Td>
                   </tr>
                 );

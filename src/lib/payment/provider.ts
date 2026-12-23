@@ -6,14 +6,13 @@
 // 의존하지 않고 payments 레코드 상태(paid/failed)에만 반응한다.
 // ===========================================================================
 
-import type { PaymentMethod } from "./methods";
+import type { PaymentSelection } from "./methods";
 
-export interface PaymentInit {
-  method: PaymentMethod;
+export type PaymentInit = PaymentSelection & {
   paymentId: string; // 내부 payments.id
   amount: number;
   orderName: string;
-}
+};
 
 export interface PaymentResult {
   providerPaymentId: string;
@@ -41,16 +40,17 @@ class MockPaymentProvider implements PaymentProvider {
     init: PaymentInit,
     options?: { forceFail?: boolean }
   ): Promise<PaymentResult> {
-    // 프로덕션 환경에서 Mock 결제 차단 — 실제 PG 연동 필요
-    if (process.env.NODE_ENV === "production") {
-      console.error("[MockPaymentProvider] 프로덕션 환경에서 Mock 결제는 허용되지 않습니다. 실제 PG를 연동하세요.");
+    // 미지원 PG 설정이 기본 구현으로 연결되더라도 테스트 결제로 승인하지 않는다.
+    if (!paymentProviderReady() || !Number.isSafeInteger(init.amount) || init.amount <= 0) {
       return { providerPaymentId: `mock_blocked_${init.paymentId}`, success: false };
     }
     if (options?.forceFail) {
       return { providerPaymentId: `mock_fail_${init.paymentId}`, success: false };
     }
     return {
-      providerPaymentId: `mock_${init.method}_${init.paymentId}`,
+      providerPaymentId: init.method === "gift_certificate"
+        ? `mock_${init.method}_${init.gift_mode}_${init.paymentId}`
+        : `mock_${init.method}_${init.paymentId}`,
       success: true,
       raw: { mock: true, confirmedAt: new Date().toISOString() },
     };

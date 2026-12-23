@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { CustomVideoRequest, CustomVideoApplication } from "@/lib/schema";
 import { formatKRW } from "@/lib/money";
 import { RequestDetailModal } from "@/components/requests/request-detail-modal";
-import { IconClipboardList as ClipboardList, IconVideo as Video } from "@/components/icons";
+import { Button, Card, EmptyState } from "@/components/ui";
 
 const PLATFORM_LABELS: Record<string, string> = {
   youtube: "YouTube",
@@ -42,21 +42,21 @@ const STATUS_COLORS: Record<string, string> = {
 function DeadlineCountdown({ deadline }: { deadline: string }) {
   const now = useNow();
   const end = new Date(deadlineEndMs(deadline) ?? deadline);
-  if (!now) return <span className="text-[10px] text-gray-400">{end.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} 마감</span>;
+  if (!now) return <span className="text-xs text-[var(--muted)]">{end.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} 마감</span>;
   const diffDays = daysUntilDeadline(deadline, now.getTime()) ?? 0;
 
   if (diffDays < 0) {
-    return <span className="inline-flex items-center rounded-full bg-gray-200 px-2 py-0.5 text-[10px] font-semibold text-gray-500">마감</span>;
+    return <span className="inline-flex items-center rounded-full bg-gray-200 px-2 py-0.5 text-xs font-semibold text-gray-500">마감</span>;
   }
   if (diffDays <= 7) {
     return (
-      <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">
+      <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
         D-{diffDays} 임박
       </span>
     );
   }
   return (
-    <span className="text-[10px] text-gray-400">
+    <span className="text-xs text-[var(--muted)]">
       {end.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })} 마감
     </span>
   );
@@ -75,22 +75,18 @@ export function CreatorRequestsUI({ openRequests, myWork, myApplied, userId, can
   const [selectedRequest, setSelectedRequest] = useState<CustomVideoRequest | null>(null);
   const [tab, setTab] = useState<"available" | "my">("available");
 
-  const allRequests = [...openRequests, ...myWork];
-
-  // Deduplicate (myWork might overlap openRequests)
-  const myWorkIds = new Set(myWork.map((r) => r.id));
-
   return (
     <div>
       {/* Tab */}
-      <div className="flex gap-1 rounded-xl bg-gray-100 p-1 mb-5">
+      <div className="mb-5 grid grid-cols-[1.35fr_1fr] gap-1 rounded-2xl border border-[var(--line)] bg-white p-1 sm:max-w-md">
         {(["available", "my"] as const).map((t) => (
           <button
             key={t}
+            aria-pressed={tab === t}
             onClick={() => setTab(t)}
             className={[
-              "flex-1 rounded-lg py-2 text-sm font-semibold transition-all",
-              tab === t ? "bg-white text-brand-purple shadow-sm" : "text-gray-500 hover:text-gray-700",
+              "min-h-11 rounded-xl px-1 py-2 text-sm font-semibold transition",
+              tab === t ? "bg-[var(--tint)] text-brand-purple" : "text-gray-500 hover:text-gray-700",
             ].join(" ")}
           >
             {t === "available"
@@ -103,17 +99,13 @@ export function CreatorRequestsUI({ openRequests, myWork, myApplied, userId, can
       {tab === "available" && (
         <>
           {openRequests.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-gray-200 p-10 text-center text-gray-400">
-              <ClipboardList size={32} className="mx-auto mb-2 opacity-40" strokeWidth={1.5} />
-              <div className="font-semibold">참여 가능한 의뢰가 없습니다</div>
-            </div>
+            <EmptyState title="참여 가능한 의뢰가 없습니다" />
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {openRequests.map((r) => (
                 <RequestCard
                   key={r.id}
                   request={r}
-                  userId={userId}
                   myApplied={myApplied}
                   canAct={canAct}
                   onDetail={() => setSelectedRequest(r)}
@@ -127,17 +119,13 @@ export function CreatorRequestsUI({ openRequests, myWork, myApplied, userId, can
       {tab === "my" && (
         <>
           {myWork.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-gray-200 p-10 text-center text-gray-400">
-              <Video size={32} className="mx-auto mb-2 opacity-40" strokeWidth={1.5} />
-              <div className="font-semibold">배정된 작업이 없습니다</div>
-            </div>
+            <EmptyState title="배정된 작업이 없습니다" />
           ) : (
             <div className="space-y-3">
               {myWork.map((r) => (
                 <RequestCard
                   key={r.id}
                   request={r}
-                  userId={userId}
                   myApplied={myApplied}
                   canAct={canAct}
                   onDetail={() => setSelectedRequest(r)}
@@ -169,14 +157,12 @@ export function CreatorRequestsUI({ openRequests, myWork, myApplied, userId, can
 
 function RequestCard({
   request: r,
-  userId,
   myApplied,
   onDetail,
   isMyWork,
   canAct = true,
 }: {
   request: CustomVideoRequest;
-  userId: string;
   myApplied: CustomVideoApplication[];
   onDetail: () => void;
   isMyWork?: boolean;
@@ -194,30 +180,30 @@ function RequestCard({
   const pastDeadline = r.status === "open" && nowTs !== null && (daysUntilDeadline(deadline, nowTs.getTime()) ?? 0) < 0;
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm hover:shadow-md transition-shadow">
-      <div className="flex items-start justify-between gap-2 mb-3">
-        <div className="flex-1 min-w-0">
+    <Card className="flex flex-col">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-[1_1_150px]">
           <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
             <span className={["inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold", statusColor].join(" ")}>
               {statusLabel}
             </span>
-            <span className="text-xs text-gray-400">{PLATFORM_LABELS[r.platform]}</span>
+            <span className="text-xs text-[var(--muted)]">{PLATFORM_LABELS[r.platform]}</span>
             {deadline && <DeadlineCountdown deadline={deadline} />}
           </div>
           <h3 className="font-bold text-gray-900 leading-tight">{r.title}</h3>
         </div>
-        <div className="text-right shrink-0">
+        <div className="max-w-full text-right">
           <div className="text-base font-bold text-brand-purple">{formatKRW(r.budget)}</div>
-          <div className="text-xs text-gray-400">{r.duration_seconds}초</div>
+          <div className="text-xs text-[var(--muted)]">{r.duration_seconds}초</div>
         </div>
       </div>
 
       {/* Requester info */}
       {r.requester_company && (
-        <div className="flex items-center gap-1.5 mb-2">
+        <div className="flex flex-wrap items-center gap-1.5 mb-2">
           <span className="text-xs text-gray-500">의뢰자:</span>
           <span className="text-xs font-medium text-gray-700">{r.requester_company}</span>
-          {r.requester_name && <span className="text-xs text-gray-400">({r.requester_name})</span>}
+          {r.requester_name && <span className="text-xs text-[var(--muted)]">({r.requester_name})</span>}
         </div>
       )}
 
@@ -227,8 +213,8 @@ function RequestCard({
       {maxC != null && (
         <div className="mb-3">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[10px] font-semibold text-gray-500">참여 현황</span>
-            <span className="text-[10px] text-gray-400">{curS}/{maxC}명</span>
+            <span className="text-xs font-semibold text-gray-500">참여 현황</span>
+            <span className="text-xs text-[var(--muted)]">{curS}/{maxC}명</span>
           </div>
           <div className="w-full rounded-full bg-gray-100 h-1.5 overflow-hidden">
             <div
@@ -239,20 +225,14 @@ function RequestCard({
         </div>
       )}
 
-      <div className="flex items-center gap-2">
-        <button
-          onClick={onDetail}
-          className="flex-1 rounded-xl border border-gray-300 bg-white py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
-        >
+      <div className="mt-auto flex flex-wrap items-center gap-2">
+        <Button variant="outline" onClick={onDetail} aria-haspopup="dialog" className="flex-1">
           상세보기
-        </button>
+        </Button>
         {canAct && isMyWork && ["in_progress", "revision_requested"].includes(r.status) && (
-          <button
-            onClick={onDetail}
-            className="flex-1 rounded-xl bg-brand-purple py-2 text-sm font-semibold text-white hover:bg-violet-700 transition-colors"
-          >
+          <Button onClick={onDetail} aria-haspopup="dialog" className="flex-1">
             결과물 제출
-          </button>
+          </Button>
         )}
         {!isMyWork && !canAct && !hasApplied && (
           <span className="flex-1 cursor-default rounded-xl bg-gray-100 py-2 text-center text-xs font-semibold text-gray-500">
@@ -269,15 +249,11 @@ function RequestCard({
             신청 완료 · 선정 대기
           </span>
         ) : (
-          <button
-            type="button"
-            onClick={onDetail}
-            className="flex-1 rounded-xl bg-gradient-to-r from-brand-purple to-brand-pink py-2 text-sm font-semibold text-white"
-          >
+          <Button onClick={onDetail} aria-haspopup="dialog" className="flex-1">
             참여 신청
-          </button>
+          </Button>
         ))}
       </div>
-    </div>
+    </Card>
   );
 }

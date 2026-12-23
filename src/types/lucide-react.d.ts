@@ -9,7 +9,7 @@ declare module 'lucide-react' {
 
   export type LucideIcon = FC<LucideProps>;
 
-  // Icons used in SellerClip
+  // Icons used in AdPickup
   export const BookOpen: LucideIcon;
   export const Landmark: LucideIcon;
   export const Gift: LucideIcon;
@@ -79,5 +79,12 @@ declare module 'lucide-react' {
   export const Users: LucideIcon;
   export const Clapperboard: LucideIcon;
   export const HeartHandshake: LucideIcon;
+  export const ArrowDownLeft: LucideIcon;
+  export const BadgeCheck: LucideIcon;
+  export const CircleAlert: LucideIcon;
+  export const CircleCheck: LucideIcon;
+  export const CircleX: LucideIcon;
+  export const Clock3: LucideIcon;
+  export const ReceiptText: LucideIcon;
   export const ShieldOff: LucideIcon;
 }

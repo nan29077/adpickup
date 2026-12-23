@@ -29,13 +29,13 @@ function WithdrawalCard({ check }: { check: WithdrawalCheck }) {
             <Input type="password" name="withdraw_password" autoComplete="current-password" required />
             <FieldError state={state} name="withdraw_password" />
           </Field>
-          <label className="flex items-start gap-2 text-sm text-gray-700">
-            <input type="checkbox" name="agree_withdraw" value="1" required className="mt-0.5 h-4 w-4 rounded border-gray-300" />
+          <label className="flex min-h-11 items-start gap-2 py-1 text-sm text-gray-700">
+            <input type="checkbox" name="agree_withdraw" value="1" required className="h-5 w-5 shrink-0 rounded border-gray-300" />
             안내를 확인했으며, 개인정보 삭제와 회원 탈퇴에 동의합니다.
           </label>
           <FieldError state={state} name="agree_withdraw" />
           <FormMessage state={state} />
-          <SubmitButton variant="danger" confirmLabel="탈퇴하기" confirmMessage={"정말 탈퇴할까요?\n탈퇴 후에는 계정과 개인정보를 복구할 수 없습니다."}>회원 탈퇴</SubmitButton>
+          <SubmitButton className="w-full sm:w-auto" variant="danger" confirmLabel="탈퇴하기" confirmMessage={"정말 탈퇴할까요?\n탈퇴 후에는 계정과 개인정보를 복구할 수 없습니다."}>회원 탈퇴</SubmitButton>
         </form>
       )}
     </Card>
@@ -88,7 +88,7 @@ export function CreatorSettingsForms({
               <option value="" disabled>선택</option><option value="teens">10대</option><option value="20s">20대</option><option value="30s">30대</option><option value="40plus">40대 이상</option>
             </Select>
           </Field>
-          <div className="flex items-center gap-3 sm:col-span-2"><SubmitButton>참여 자격 저장</SubmitButton><FormMessage state={eligibilityState} /></div>
+          <div className="flex flex-wrap items-center gap-3 sm:col-span-2"><SubmitButton>참여 자격 저장</SubmitButton><FormMessage state={eligibilityState} /></div>
         </form>
       </Card>
       {/* 닉네임 설정 */}
@@ -102,7 +102,7 @@ export function CreatorSettingsForms({
           <Field label="닉네임" hint="비워두면 실제 이름으로 표시됩니다. (최대 20자)">
             <Input name="nickname" defaultValue={nickname} maxLength={20} placeholder="예: 영상장인" />
           </Field>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <SubmitButton>닉네임 저장</SubmitButton>
             <FormMessage state={nickState} />
           </div>
@@ -123,7 +123,7 @@ export function CreatorSettingsForms({
           <Field label="새 비밀번호 확인" required>
             <Input type="password" name="confirm_password" autoComplete="new-password" />
           </Field>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <SubmitButton>비밀번호 변경</SubmitButton>
             <FormMessage state={pwState} />
           </div>
@@ -135,33 +135,33 @@ export function CreatorSettingsForms({
         <h2 className="text-lg font-bold text-gray-900">계정 정보</h2>
         <p className="mt-1 mb-4 text-sm text-gray-500">실제 이름은 본인만 이 화면에서 확인할 수 있습니다.</p>
         <dl className="space-y-3 text-sm">
-          <div className="flex gap-4">
-            <dt className="w-28 shrink-0 font-medium text-gray-500">실제 이름</dt>
+          <div className="flex gap-2 sm:gap-4">
+            <dt className="w-20 shrink-0 sm:w-28 font-medium text-gray-500">실제 이름</dt>
             <dd className="text-gray-900">{name}</dd>
           </div>
-          <div className="flex gap-4">
-            <dt className="w-28 shrink-0 font-medium text-gray-500">표시 이름</dt>
-            <dd className="text-gray-900">{displayPreview} <span className="text-gray-400">({roleLabel})</span></dd>
+          <div className="flex gap-2 sm:gap-4">
+            <dt className="w-20 shrink-0 sm:w-28 font-medium text-gray-500">표시 이름</dt>
+            <dd className="text-gray-900">{displayPreview} <span className="text-[var(--muted)]">({roleLabel})</span></dd>
           </div>
-          <div className="flex gap-4">
-            <dt className="w-28 shrink-0 font-medium text-gray-500">이메일</dt>
+          <div className="flex gap-2 sm:gap-4">
+            <dt className="w-20 shrink-0 sm:w-28 font-medium text-gray-500">이메일</dt>
             <dd className="text-gray-900">{email}</dd>
           </div>
-          <div className="flex gap-4">
-            <dt className="w-28 shrink-0 font-medium text-gray-500">전화번호</dt>
+          <div className="flex gap-2 sm:gap-4">
+            <dt className="w-20 shrink-0 sm:w-28 font-medium text-gray-500">전화번호</dt>
             <dd className="text-gray-900">{phone ?? "미등록"}</dd>
           </div>
-          <div className="flex gap-4">
-            <dt className="w-28 shrink-0 font-medium text-gray-500">추천 코드</dt>
+          <div className="flex gap-2 sm:gap-4">
+            <dt className="w-20 shrink-0 sm:w-28 font-medium text-gray-500">추천 코드</dt>
             {referralCode ? (
               <dd className="font-mono font-bold text-brand-purple">{referralCode}</dd>
             ) : (
               <dd className="text-gray-500">가입비를 결제해 프로회원이 되면 추천 코드를 사용할 수 있습니다.</dd>
             )}
           </div>
-          <div className="flex gap-4">
-            <dt className="w-28 shrink-0 font-medium text-gray-500">가입일</dt>
-            <dd className="text-gray-400">{joinedAt}</dd>
+          <div className="flex gap-2 sm:gap-4">
+            <dt className="w-20 shrink-0 sm:w-28 font-medium text-gray-500">가입일</dt>
+            <dd className="text-[var(--muted)]">{joinedAt}</dd>
           </div>
         </dl>
       </Card>

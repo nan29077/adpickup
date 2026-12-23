@@ -169,7 +169,7 @@ export default async function AdminReferralsPage({ searchParams: searchParamsP }
           <div className="space-y-3">
             {creatorTree.map(({ referrer, referees, totalReward }) => (
               <details key={referrer.id} className="group rounded-xl border border-gray-200 overflow-hidden">
-                <summary className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-gray-50 list-none">
+                <summary className="flex flex-wrap cursor-pointer items-center gap-3 px-3 py-3 hover:bg-gray-50 list-none sm:px-4">
                   <IconChevronRight
                     size={14}
                     className="shrink-0 text-gray-400 transition-transform group-open:rotate-90"
@@ -178,7 +178,7 @@ export default async function AdminReferralsPage({ searchParams: searchParamsP }
                     <div className="font-semibold text-gray-800">{referrer.name}</div>
                     <div className="text-xs text-gray-400">{referrer.email}</div>
                   </div>
-                  <div className="flex items-center gap-4 text-sm">
+                  <div className="flex w-full flex-wrap items-center justify-between gap-2 text-sm sm:w-auto sm:gap-4">
                     <span className="text-gray-500">
                       직접 추천{" "}
                       <span className="font-bold text-gray-800">{referees.length}명</span>
@@ -191,7 +191,7 @@ export default async function AdminReferralsPage({ searchParams: searchParamsP }
                     </span>
                   </div>
                 </summary>
-                <div className="border-t border-gray-100 px-4 py-2">
+                <div className="border-t border-gray-100 px-2 py-2 sm:px-4">
                   {referees.length > 0 ? (
                     <Table>
                       <thead>
@@ -329,7 +329,7 @@ export default async function AdminReferralsPage({ searchParams: searchParamsP }
                       </span>
                     </Td>
                     <Td>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <form action={payReferralRewardAction}>
                           <input type="hidden" name="id" value={rw.id} />
                           <SubmitButton size="sm">

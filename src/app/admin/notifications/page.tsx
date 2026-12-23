@@ -18,8 +18,8 @@ export default async function AdminNotificationsPage() {
     {notifications.length === 0 ? <EmptyState title="알림이 없습니다" /> : <div className="space-y-3">{notifications.map((item) =>
       <Card key={item.id} className={!item.read_at ? "border-brand-purple" : ""}>
         <div className="flex items-start justify-between gap-4"><div><h2 className="font-bold">{item.title}</h2><p className="mt-1 text-sm text-gray-600">{item.message}</p><p className="mt-2 text-xs text-gray-400">{formatDate(item.created_at)}</p></div>
-        {!item.read_at && <form action={markNotificationReadAction}><input type="hidden" name="id" value={item.id}/><button className="text-xs font-semibold text-brand-purple">읽음</button></form>}</div>
-        {item.link && <Link href={item.link} className="mt-3 inline-block text-sm font-semibold text-brand-purple">바로가기</Link>}
+        {!item.read_at && <form action={markNotificationReadAction} className="shrink-0"><input type="hidden" name="id" value={item.id}/><button className="min-h-11 rounded-xl bg-brand-purple/10 px-3 text-sm font-semibold text-brand-purple">읽음</button></form>}</div>
+        {item.link && <Link href={item.link} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand-purple">바로가기</Link>}
       </Card>)}</div>}
   </div>;
 }

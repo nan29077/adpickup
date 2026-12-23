@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 274 64" role="img" aria-label="애드픽업">
+  <defs>
+    <linearGradient id="violet" x1="5%" y1="0%" x2="83%" y2="100%">
+      <stop stop-color="#9654ff"/>
+      <stop offset=".56" stop-color="#6941f5"/>
+      <stop offset="1" stop-color="#5031e9"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="17" fill="url(#violet)"/>
+  <path fill="white" fill-rule="evenodd" d="M25 14.5c2.8-6.2 11.2-6.2 14 0l15.2 32.3c1 2.3-.5 4.7-3.1 4.7h-7.4c-1.5 0-2.7-.8-3.3-2.2L38 44H26l-2.4 5.3a3.5 3.5 0 0 1-3.3 2.2h-7.4c-2.6 0-4.1-2.4-3.1-4.7zM28 25.5v12a1.6 1.6 0 0 0 2.4 1.4l10-6a1.6 1.6 0 0 0 0-2.8l-10-6a1.6 1.6 0 0 0-2.4 1.4Z"/>
+  <g fill="none" stroke="#151528" stroke-width="7.5" stroke-linejoin="round">
+    <ellipse cx="87.5" cy="31" rx="8.5" ry="15"/>
+    <path d="M106 10v42m11-43v46m-11-25h11M169 16h-34v18h34m-41 14h46"/>
+    <path d="M180 15h29m-22 0v15m15-15v14m-22 2q17 0 30-2m8-20v28m-34 5h34v13"/>
+    <ellipse cx="243" cy="21" rx="10.5" ry="8.5"/>
+    <path d="M269 9v23m-15-11h15m-31 13v18h31V34m-31 7h31"/>
+  </g>
+</svg>

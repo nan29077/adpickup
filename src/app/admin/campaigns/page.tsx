@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
-import { Card, PageHeader, StatusBadge, EmptyState, Badge, Input } from "@/components/ui";
+import { Card, PageHeader, StatusBadge, EmptyState, Badge, Input, Button } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
 import { formatKRW } from "@/lib/money";
 import { creatorDeployPayout, creatorVideoPayout, nameOf } from "@/lib/queries";
@@ -105,23 +105,23 @@ export default async function AdminCampaignsPage({
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1" aria-label="캠페인 상태">
+        <nav className="ops-filter" aria-label="캠페인 상태">
           {TABS.map((t) => (
             <Link
               key={t.key}
               href={tabHref(t.key)}
               aria-current={tab === t.key ? "page" : undefined}
-              className={`inline-flex min-h-[40px] items-center whitespace-nowrap rounded-lg px-3 text-sm font-semibold ${tab === t.key ? "bg-white text-brand-purple shadow-sm" : "text-gray-500 hover:text-gray-800"}`}
             >
-              {t.label} <span className="ml-1 text-xs text-gray-400">{counts[t.key]}</span>
+              {t.label}<span>{counts[t.key]}</span>
             </Link>
           ))}
         </nav>
-        <form action="/admin/campaigns" className="flex w-full gap-2 sm:w-auto">
+        <form action="/admin/campaigns" className="ops-lookup">
           <input type="hidden" name="tab" value={tab} />
           <label htmlFor="campaign-search" className="sr-only">캠페인 검색</label>
           <input id="campaign-search" name="q" defaultValue={searchParams?.q ?? ""} placeholder="제목 · 채널 · 브랜드 검색" className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm sm:w-64" />
-          <button type="submit" className="whitespace-nowrap rounded-xl bg-gray-900 px-4 text-sm font-semibold text-white">검색</button>
+          <button type="submit">검색</button>
+          {q && <Link href={`/admin/campaigns?tab=${tab}`}>초기화</Link>}
         </form>
       </div>
       {campaigns.length === 0 ? (
@@ -144,7 +144,7 @@ export default async function AdminCampaignsPage({
                     {unreadMemberMessages(db, c.id) > 0 && <Badge tone="purple">새 메시지 {unreadMemberMessages(db, c.id)}</Badge>}
                   </div>
                   <p className="mt-1 text-sm text-gray-500">
-                    {c.brand_name || "셀러클립"} · {CAMPAIGN_TYPE_LABELS[c.campaign_type]}
+                    {c.brand_name || "애드픽업"} · {CAMPAIGN_TYPE_LABELS[c.campaign_type]}
                     {c.platforms.length > 0 && <> · {c.platforms.map((pl) => PLATFORM_LABELS[pl]).join(", ")}</>}
                     {c.distribution_count > 0 && <> · 배포 {c.distribution_count}건</>}
                     {c.platform_distributions && Object.keys(c.platform_distributions).length > 0 && (
@@ -157,7 +157,7 @@ export default async function AdminCampaignsPage({
                     )}
                   </p>
                 </div>
-                <div className="text-right">
+                <div className="flex w-full items-center justify-between gap-2 sm:block sm:w-auto sm:text-right">
                   <div className="text-sm text-gray-500">{c.point_spent ? "집행 금액" : "예상 지급액"}</div>
                   <div className="text-lg font-bold text-brand-purple">{formatKRW(c.total_cost || (c.creator_rate_snapshot || c.point_spent ? 0 :
                     creatorDeployPayout(db, c.platforms, c) * c.distribution_count +
@@ -169,12 +169,12 @@ export default async function AdminCampaignsPage({
                 <form action={reviewCampaignAction} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl bg-gray-50 p-3">
                   <input type="hidden" name="id" value={c.id} />
                   <Input name="admin_memo" placeholder="관리자 메모 (선택)" className="max-w-xs" />
-                  <button name="decision" value="publish" className="rounded-xl bg-gradient-to-r from-brand-purple to-brand-pink px-4 py-2 text-sm font-semibold text-white">
+                  <Button name="decision" value="publish">
                     승인 및 노출
-                  </button>
-                  <button name="decision" value="reject" className="rounded-xl bg-red-500 px-4 py-2 text-sm font-semibold text-white">
+                  </Button>
+                  <Button name="decision" value="reject" variant="danger">
                     반려
-                  </button>
+                  </Button>
                 </form>
               )}
 
@@ -183,7 +183,7 @@ export default async function AdminCampaignsPage({
                   <div className="mb-1 text-sm font-semibold text-gray-700">이전 방식 참여자 ({apps.length})</div>
                   <div className="space-y-1">
                     {apps.map((a) => (
-                      <div key={a.id} className="flex items-center justify-between rounded-lg border border-gray-100 px-3 py-2 text-sm">
+                      <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-100 px-3 py-2 text-sm">
                         <span>{nameOf(db, a.creator_id)} <StatusBadge status={a.status} /></span>
                         {a.status === "applied" && <span className="whitespace-nowrap text-xs text-gray-400">이전 방식 · 처리 불필요</span>}
                       </div>
@@ -197,8 +197,8 @@ export default async function AdminCampaignsPage({
                   <div className="mb-1 text-sm font-semibold text-gray-700">이전 방식 제출 증빙 ({dels.length})</div>
                   <div className="space-y-1">
                     {dels.map((d) => (
-                      <div key={d.id} className="flex items-center justify-between rounded-lg border border-gray-100 px-3 py-2 text-sm">
-                        <span className="truncate">
+                      <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-100 px-3 py-2 text-sm">
+                        <span>
                           {nameOf(db, d.creator_id)} · {PLATFORM_LABELS[d.platform]} ·{" "}
                           <a href={safeHref(d.post_url)} target="_blank" rel="noreferrer" className="text-brand-purple underline">증빙링크</a>{" "}
                           <StatusBadge status={d.status} />
@@ -231,7 +231,7 @@ export default async function AdminCampaignsPage({
                     {pts.map((pt) => (
                       <div key={pt.id} className="rounded-lg bg-gray-50 px-3 py-2 text-sm">
                         <div className="flex items-center justify-between flex-wrap gap-1">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-medium">{nameOf(db, pt.creator_id)}</span>
                             <Badge tone={pt.participation_type === "deploy" ? "blue" : "purple"}>
                               {pt.participation_type === "deploy" ? `배포${pt.platform ? ` · ${PLATFORM_LABELS[pt.platform] ?? pt.platform}` : ""}` : "영상제작"}
@@ -264,7 +264,7 @@ export default async function AdminCampaignsPage({
                             </form>
                           )}
                           {pt.status === "disputed" && (
-                            <div className="flex gap-1">
+                            <div className="flex flex-wrap gap-2">
                               {(["restore", "complete", "cancel"] as const).map((decision) => <form action={resolveParticipationDisputeAction} key={decision}>
                                 <input type="hidden" name="participation_id" value={pt.id}/><input type="hidden" name="decision" value={decision}/>
                                 <SubmitButton size="sm" variant={decision === "complete" ? undefined : "outline"}>{decision === "restore" ? "이전 상태 복원" : decision === "complete" ? "완료·정산" : "취소"}</SubmitButton>

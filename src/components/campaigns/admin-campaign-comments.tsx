@@ -54,11 +54,12 @@ export function AdminCampaignComments({ campaignId, initialComments, authorId, a
     <div>
       <button
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-gray-900"
+        aria-expanded={open}
+        className="flex min-h-11 items-center gap-2 text-sm font-semibold text-gray-600 hover:text-gray-900"
       >
         <span>캠페인 채팅</span>
         {comments.length > 0 && (
-          <span className="inline-flex items-center rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-brand-purple">
+          <span className="inline-flex items-center rounded-full bg-brand-purple/10 px-2 py-0.5 text-xs font-semibold text-brand-purple">
             {comments.length}
           </span>
         )}
@@ -75,7 +76,7 @@ export function AdminCampaignComments({ campaignId, initialComments, authorId, a
                     {cm.author_name.charAt(0)}
                   </div>
                   <div className="flex-1">
-                    <div className="flex items-center gap-1.5 mb-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
                       <span className="text-xs font-semibold text-gray-800">{cm.author_name}</span>
                       <span className={["inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold", roleColor[cm.author_role] ?? ""].join(" ")}>
                         {roleLabel[cm.author_role] ?? cm.author_role}
@@ -102,14 +103,15 @@ export function AdminCampaignComments({ campaignId, initialComments, authorId, a
               type="text"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
-              placeholder="관리자 댓글 입력..."
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !isPending) { e.preventDefault(); handleSend(); } }}
+              aria-label="관리자 댓글"
+              placeholder="관리자 댓글 입력"
               className="flex-1 rounded-xl border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-purple/30"
             />
             <button
               onClick={handleSend}
               disabled={isPending || !text.trim()}
-              className="rounded-xl bg-gradient-to-r from-brand-purple to-brand-pink px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              className="shrink-0 rounded-xl bg-brand-purple px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
             >
               전송
             </button>

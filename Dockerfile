@@ -1,5 +1,5 @@
 # ===========================================================================
-# SellerClip — Docker 이미지 (Next.js standalone 빌드)
+# AdPickup — Docker 이미지 (Next.js standalone 빌드)
 # ---------------------------------------------------------------------------
 # 빌드:  docker build -t sellerclip .
 # 실행:  docker run -p 3071:3071 --env-file .env.production sellerclip
