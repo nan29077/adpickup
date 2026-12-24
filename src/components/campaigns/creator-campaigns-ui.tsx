@@ -572,6 +572,9 @@ export function CreatorCampaignsUI({
     const isRejected = participation.status === "video_rejected" || participation.status === "deploy_rejected";
 
     const pId = participation.id;
+    const needsWork = ["accepted", "video_rejected", "deploy_rejected"].includes(participation.status);
+    const overdue = needsWork && !!workDue[pId]?.over;
+    const canSubmit = needsWork && !overdue;
     const myDMs = directMessages[pId] ?? [];
     const unreadDMs = myDMs.filter((m) => !m.read && m.from_role !== "creator").length;
 
@@ -610,12 +613,12 @@ export function CreatorCampaignsUI({
           건당 예상 수익 <strong className="text-base text-brand-purple">{formatKRW(rewardFor(c.id, ptype))}</strong>
         </div>
         <Stepper currentStep={step} rejected={isRejected} />
-        {workDue[pId] && ["accepted", "video_rejected", "deploy_rejected"].includes(participation.status) && (
+        {workDue[pId] && needsWork && (
           <p className={`mt-2 text-sm font-semibold ${workDue[pId].over ? "text-red-700" : "text-amber-800"}`}>
             {workDue[pId].over ? `제출 기한 지남 (${workDue[pId].date})` : `제출 기한 ${workDue[pId].date}`}
           </p>
         )}
-        {statusGuidance(participation.status) && (
+        {statusGuidance(participation.status) && !overdue && (
           <div className={[
             "mt-2 rounded-lg px-3 py-1.5 text-xs font-medium",
             isRejected ? "bg-red-50 text-red-700" : "bg-violet-50 text-violet-700",
@@ -623,6 +626,9 @@ export function CreatorCampaignsUI({
             {statusGuidance(participation.status)}
           </div>
         )}
+        <Button type="button" variant={canSubmit ? "primary" : "outline"} className="relative mt-3 w-full" onClick={() => openEntry(c.id, ptype)}>
+          {!canSubmit ? "진행 내용 보기" : isRejected ? "다시 제출하기" : "작업물 제출하기"}
+        </Button>
       </div>
     );
   }

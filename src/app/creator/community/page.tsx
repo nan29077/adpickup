@@ -235,7 +235,7 @@ export default async function CreatorCommunityPage({
         채널 이름을 누르면 해당 SNS로 이동해요. 서로 구독이나 좋아요를 주고받기로 약속하는 행동은 플랫폼 정책 위반이며, 채널이 제재를 받을 수 있습니다.
       </Card>
 
-      <nav className="flex items-center gap-2 overflow-x-auto py-1 [scrollbar-width:thin]" aria-label="크리에이터 필터">
+      <nav className="flex flex-wrap items-center gap-2 py-1" aria-label="크리에이터 필터">
         <TabLink href="?tab=all" active={activeTab === "all" && !activePlatform}>
           전체 {total}
         </TabLink>

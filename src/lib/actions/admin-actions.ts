@@ -356,6 +356,11 @@ export async function processPayoutAction(fd: FormData): Promise<void> {
   const admin = await requireAdmin();
   const id = String(fd.get("id") || "");
   const decision = String(fd.get("decision") || ""); // approve | reject | paid
+  const memo = String(fd.get("memo") || "").trim().slice(0, 300);
+  // 공백만 적으면 입력칸 검사를 지나가므로 서버에서도 확인한다
+  if (decision === "reject" && memo.length < 2) {
+    redirect(`/admin/payouts?${new URLSearchParams({ notice: "반려 사유를 2자 이상 입력해 주세요. 회원에게 그대로 전달됩니다.", tone: "error" })}`);
+  }
   let missingLedger = false;
   tx((db) => {
     const pr = db.payout_requests.find((x) => x.id === id);
@@ -376,7 +381,7 @@ export async function processPayoutAction(fd: FormData): Promise<void> {
       changed = true;
     } else if (decision === "reject" && (pr.status === "requested" || pr.status === "approved")) {
       pr.status = "rejected";
-      pr.admin_memo = String(fd.get("memo") || "").trim().slice(0, 300) || null;
+      pr.admin_memo = memo;
       pr.processed_at = now();
       // 반려 시 묶었던 금액을 available 로 환원
       const w = db.wallets.find((x) => x.user_id === pr.user_id);

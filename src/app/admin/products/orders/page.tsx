@@ -96,7 +96,7 @@ export default async function AdminOrdersPage() {
                   )}
                 </Td>
                 <Td>
-                  <LinkButton href={`/admin/products/orders/${o.id}`} size="sm" variant="ghost">발주서</LinkButton>
+                  <LinkButton href={`/admin/products/orders/${o.id}`} size="sm" variant="outline">발주서</LinkButton>
                 </Td>
               </tr>
             ))}

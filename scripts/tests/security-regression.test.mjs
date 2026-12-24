@@ -1024,6 +1024,16 @@ test("화면의 요청은 통신이 끊겨도 예외 대신 안내 문구를 돌
 test("출금 반려 사유를 회원에게 전하고 승인한 신청도 이체 전에는 반려할 수 있다", () => {
   const page = read("src/app/admin/payouts/page.tsx");
   assert.match(page, /p\.status === "requested" \|\| p\.status === "approved"\) && \([\s\S]*?value="reject"[\s\S]*?name="memo" required/);
-  assert.match(read("src/lib/actions/admin-actions.ts"), /pr\.admin_memo = String\(fd\.get\("memo"\)/);
+  const actions = read("src/lib/actions/admin-actions.ts");
+  assert.match(actions, /decision === "reject" && memo\.length < 2\) \{\s*redirect/);
+  assert.match(actions, /pr\.admin_memo = memo;/);
   assert.match(read("src/app/creator/wallet/page.tsx"), /p\.status === "rejected" && p\.admin_memo/);
+});
+
+test("내 참여 카드에 안내 문구가 가리키는 제출 버튼이 있다", () => {
+  const ui = read("src/components/campaigns/creator-campaigns-ui.tsx");
+  const card = ui.slice(ui.indexOf("function renderParticipation("), ui.indexOf("function renderModal("));
+  assert.match(card, /<Button[^>]*onClick=\{\(\) => openEntry\(c\.id, ptype\)\}/);
+  assert.match(card, /"작업물 제출하기"/);
+  assert.match(card, /statusGuidance\(participation\.status\) && !overdue/);
 });

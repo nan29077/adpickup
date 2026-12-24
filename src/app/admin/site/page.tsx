@@ -242,15 +242,14 @@ export default async function SiteManagementPage() {
                     />
                   </Field>
                   <Field label="대상">
-                    <select
+                    <Select
                       name={`blocks[${i}][role]`}
                       defaultValue={b.role}
-                      className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-brand-purple focus:outline-none"
                     >
                       {ROLE_OPTIONS.map((r) => (
                         <option key={r.value} value={r.value}>{r.label}</option>
                       ))}
-                    </select>
+                    </Select>
                   </Field>
                   <Field label="제목" className="sm:col-span-2">
                     <Input name={`blocks[${i}][title]`} defaultValue={b.title} />

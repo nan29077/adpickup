@@ -120,6 +120,7 @@ body:has(.sc-auth-page) { background: radial-gradient(ellipse at top,#ece9ff,tra
     overflow: visible;
     overflow-wrap: anywhere;
   }
+  .ui-table tbody td:has(> .ui-cell-value :is(img, div:empty:first-child)) { align-items: center; }
   .ui-table td:first-child { border-top: 0; font-weight: 700; }
   .ui-cell-label {
     display: block;

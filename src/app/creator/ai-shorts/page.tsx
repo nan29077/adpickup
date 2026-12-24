@@ -55,7 +55,7 @@ export default async function CreatorAiShortsPage() {
       <Card>
         <h2 className="mb-3 text-base font-bold">내 숏츠 ({projects.length})</h2>
         {projects.length === 0 ? (
-          <EmptyState title="아직 만든 숏츠가 없습니다" description="위에서 주제를 입력하고 첫 숏츠를 만들어 보세요." />
+          <EmptyState title="아직 만든 숏츠가 없습니다" description={access.open && caps.text.ready ? "위에서 주제를 입력하고 첫 숏츠를 만들어 보세요." : "숏츠를 만들면 여기에 모아 보여 드립니다."} />
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {projects.map((p) => {

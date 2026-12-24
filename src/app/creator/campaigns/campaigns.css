@@ -7,8 +7,7 @@
 .creator-campaign-tabs button { font-size: 15px; font-weight: 620; color: var(--muted); min-height: 46px; padding: 0 5px; border-bottom: 2px solid transparent; }
 .creator-campaign-tabs button[aria-pressed=true] { color: var(--primary); border-color: currentColor; font-weight: 730; }
 .creator-filters {
-  overflow-x: auto;
-  scrollbar-width: thin;
+  flex-wrap: wrap;
   padding-block: 4px;
   margin-bottom: 14px;
 }
@@ -55,8 +54,9 @@
 }
 .creator-save[aria-pressed=true], .creator-save:hover { color: #e63479; }
 .creator-campaign-info, .creator-capacity, .creator-campaign-bottom { font-size: 13px; color: var(--muted); flex-wrap: wrap; }
-.creator-campaign-info { margin: 14px 0; gap: 5px 10px; }
-.creator-campaign-info span + span { border-left: 1px solid var(--line); padding-left: 10px; }
+/* 줄이 바뀌면 맨 앞 항목의 구분선은 왼쪽으로 밀려나 보이지 않는다 */
+.creator-campaign-info { margin: 14px 0; gap: 5px 21px; overflow: hidden; }
+.creator-campaign-info span { border-left: 1px solid var(--line); padding-left: 10px; margin-left: -11px; }
 .creator-capacity { justify-content: space-between; margin-bottom: 14px; }
 .creator-capacity progress {
   width: 100%; height: 6px; appearance: none; overflow: hidden;
@@ -93,7 +93,6 @@
 @media (max-width: 640px) {
   .creator-campaign-tabs { gap: 0; margin-bottom: 10px; }
   .creator-campaign-tabs button { flex: 1; padding-inline: 0; font-size: 14px; }
-  .creator-filters { scrollbar-width: none; }
   .creator-filters button { padding-inline: 14px; min-height: 42px; }
   .creator-campaign-grid { gap: 13px; }
   .creator-campaign { padding: 15px; border-radius: 17px; }
