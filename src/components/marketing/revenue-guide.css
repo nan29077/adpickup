@@ -2,7 +2,8 @@
 .revenue-guide .intro > div:first-child { padding:clamp(28px,4vw,62px); }
 .revenue-guide h1 { font-size:clamp(35px,3.2vw,50px); font-weight:800; letter-spacing:-.05em; line-height:1.2; text-wrap:balance; }
 .revenue-guide h1+p { font-size:18px; line-height:1.65; color:var(--sub); margin:22px 0 26px; }
-.revenue-guide .studio { border-radius:0; min-height:clamp(400px,35vw,480px); }
+.revenue-guide .studio { position:relative; overflow:hidden; border-radius:0; min-height:clamp(400px,35vw,480px); }
+.revenue-guide .studio img { object-fit:cover; }
 .revenue-guide .guide { align-items:start; padding-block:76px; }
 .revenue-guide .guide ol { margin-bottom:0; }
 .guide-actions,.guide-next { display:flex; gap:10px 22px; align-items:center; flex-wrap:wrap; }

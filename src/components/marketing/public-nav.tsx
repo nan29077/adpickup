@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 export function PublicNav({ mobileLogout }: { mobileLogout: ReactNode }) {
@@ -42,7 +42,7 @@ export function PublicNav({ mobileLogout }: { mobileLogout: ReactNode }) {
       <Link href="/#income">수익 구조</Link>
       <Link href="/#guide">이용 방법</Link>
       <Link href="/#membership">가입·결제</Link>
-      <Link href="/revenue/referral">멘토와 멘티 <ArrowUpRight size={15} strokeWidth={2.4}/></Link>
+      <Link href="/revenue/referral">멘토와 멘티</Link>
       <Link href="/#faq">자주 묻는 질문</Link>
       {mobileLogout}
     </nav>

@@ -12,7 +12,6 @@
 .clip-header .wrap { height:78px; justify-content:space-between; gap:30px; }
 .public-menu nav { gap:clamp(20px,2.35vw,38px); font-size:16px; font-weight:620; line-height:1; }
 .public-menu nav a { gap:3px; padding-block:15px; }
-.public-menu nav svg { color:#858499; }
 .public-menu nav a:hover,.header-account > :not(.join):hover,.all-campaigns:hover,.clip-footer a:hover { color:var(--tone); }
 .menu-toggle,.public-menu form { display:none; }
 .header-account { gap:24px; font-size:15px; font-weight:620; }
