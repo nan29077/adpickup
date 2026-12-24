@@ -127,16 +127,16 @@ function TestPin({ paymentId, ready }: { paymentId: string; ready: boolean }) {
     <div className="pay-pin">
       <Input id="voucher" type="text" autoComplete="off" spellCheck={false} disabled={!ready}
         value={voucher} onChange={e => setVoucher(e.target.value.trim().toUpperCase())}
-        maxLength={code.length} required placeholder={ready ? "테스트 PIN 번호 입력" : "결제 준비 중"}
+        maxLength={code.length} required placeholder={ready ? "주문 전용 PIN 입력" : "결제 준비 중"}
         aria-describedby="voucher-help" aria-invalid={!!voucher && !valid} />
       <SubmitButton disabled={!valid} size="lg" className="pay-submit">상품권 사용하기</SubmitButton>
     </div>
     <div id="voucher-help" className="pay-hint">
       {ready ? <>
         <button type="button" className="pay-fill-pin" onClick={() => setVoucher(code)}>
-          테스트 번호 입력 <b>{code}</b>
+          번호 입력 <b>{code}</b>
         </button>
-        {voucher && !valid && <p role="alert" className="text-red-700">이 주문의 테스트 PIN만 사용할 수 있어요.</p>}
+        {voucher && !valid && <p role="alert" className="text-red-700">이 주문의 PIN과 일치하지 않아요. ‘번호 입력’을 눌러 주세요.</p>}
       </> : "현재는 PIN 번호를 입력할 수 없어요."}
     </div>
     {/* 원본 입력에는 name을 주지 않는다. 주문에 발급한 모의 번호만 서버로 보낸다. */}
@@ -170,8 +170,8 @@ export function MockCheckout({ paymentId, amount, orderName, ready, deposit, can
           <div className="pay-line"><span>구매 금액</span><b>{formatKRW(amount)}</b></div>
           <SubmitButton disabled={!ready || busy} size="lg" className="pay-submit"
             confirmMessage={`${giftKinds[choice.giftKind]} ${formatKRW(amount)}을 구매해 이 주문에 사용할까요? 실제 금액이 청구되거나 상품권이 발급되지는 않아요.`}
-            confirmLabel="테스트 구매 확인">
-            {ready ? <><ShoppingCart size={19} aria-hidden />테스트 상품권 구매하기</> : "상품권 구매 준비 중"}
+            confirmLabel="구매 확인">
+            {ready ? <><ShoppingCart size={19} aria-hidden />상품권 구매하기</> : "상품권 구매 준비 중"}
           </SubmitButton>
         </>}
       </form>
@@ -203,7 +203,7 @@ export function MockCheckout({ paymentId, amount, orderName, ready, deposit, can
                   <p>기한 {formatDateTime(deposit.expiresAt)} (한국 시간)</p>
                   {canCancel && <p className="pay-hint mt-2">수단을 바꾸려면 ‘상품권 결제’를, 처음부터 다시 시작하려면 ‘결제 취소’를 선택하세요.</p>}
                 </div>
-                <SubmitButton className="pay-submit" size="lg" disabled={!ready || busy}>테스트 입금 확인</SubmitButton>
+                <SubmitButton className="pay-submit" size="lg" disabled={!ready || busy}>입금 확인</SubmitButton>
               </form>
             </PayStep>
           ) : (
@@ -212,7 +212,7 @@ export function MockCheckout({ paymentId, amount, orderName, ready, deposit, can
                 <input type="hidden" name="payment_id" value={paymentId} />
                 <BankGuide />
                 <SubmitButton disabled={!ready || busy} className="pay-submit" size="lg">
-                  {ready ? "테스트 가상계좌 발급" : "가상계좌 발급 준비 중"} <ArrowRight size={17} />
+                  {ready ? "가상계좌 발급" : "가상계좌 발급 준비 중"} <ArrowRight size={17} />
                 </SubmitButton>
               </form>
             </PayStep>

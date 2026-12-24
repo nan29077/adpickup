@@ -73,23 +73,3 @@
   .sc-support-head span { display: none; }
   .sc-support-faq { max-height: 32%; }
 }
-
-/* 홈에서는 좁은 화면의 캠페인 필터와 버튼 위에 문의 버튼이 겹치지 않게 한다. */
-@media (max-width: 767px) {
-  .questions .sc-support-launcher {
-    position: static;
-    display: inline-flex;
-    gap: 7px;
-    justify-content: center;
-    width: auto;
-    min-height: 44px;
-    padding: 0 15px;
-    margin-top: 14px;
-    border-radius: 12px;
-    font-size: 14px;
-    font-weight: 650;
-  }
-  .questions .sc-support-launcher span { display: inline; }
-  .questions .sc-support-launcher svg { width: 18px; }
-  .questions .sc-support-panel { bottom: max(12px, env(safe-area-inset-bottom)); height: min(640px, calc(100dvh - 30px - env(safe-area-inset-bottom))); }
-}

@@ -11,6 +11,8 @@ declare module 'lucide-react' {
 
   // Icons used in AdPickup
   export const BookOpen: LucideIcon;
+  export const Download: LucideIcon;
+  export const Mail: LucideIcon;
   export const CircleHelp: LucideIcon;
   export const ShoppingCart: LucideIcon;
   export const Landmark: LucideIcon;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Download, Mail } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { roleHome } from "@/lib/routes";
@@ -35,9 +35,9 @@ export default async function HomePage({searchParams}: { searchParams: Promise<{
   const stats = settings.site_revenue_stats?.filter(s => String(s.value ?? "").trim());
   const minimum = settings.min_payout_amount ?? DEFAULT_MIN_PAYOUT;
   const faqs = [
-    ["크리에이터로 시작하려면 무엇이 필요한가요?", "프로회원이나 운영자에게 받은 추천인 코드로 가입하세요. 가입 후에는 ‘내 SNS 계정’에서 활동할 채널을 등록하고 인증을 요청할 수 있어요."],
+    ["크리에이터 가입 조건이 있나요?", "프로회원이나 운영자에게 받은 추천인 코드로 가입하세요. 가입 후에는 ‘내 SNS 계정’에서 활동할 채널을 등록하고 인증을 요청할 수 있어요."],
     ["캠페인마다 비용을 내야 하나요?", fee ? `프로회원 가입비는 1회 ${won(fee)}원입니다. 이후 캠페인에 지원할 때마다 참가비를 내지 않아요. AI 숏츠 제작용 크레딧은 필요한 경우에만 별도로 충전합니다.` : "현재 크리에이터 가입비와 캠페인 참가비는 없습니다. AI 제작 크레딧은 별도입니다."],
-    ...(fee ? [["가입비 결제 화면은 어디에서 다시 열 수 있나요?", "일반회원으로 로그인한 뒤 메뉴 맨 아래의 ‘프로 업그레이드 결제’를 누르세요. 입금 대기 중이라면 ‘기존 가상계좌 확인’으로 이어서 진행하거나 ‘상품권 결제’로 바꿀 수 있어요. 처음부터 다시 시작하려면 ‘결제 취소’를 누르고 ‘취소하고 다시 선택’을 확인하세요."]] : []),
+    ...(fee ? [["가입비 결제는 어디서 이어가나요?", "일반회원으로 로그인한 뒤 메뉴 맨 아래의 ‘프로 업그레이드 결제’를 누르세요. 입금 대기 중이라면 ‘기존 가상계좌 확인’으로 이어서 진행하거나 ‘상품권 결제’로 바꿀 수 있어요. 처음부터 다시 시작하려면 ‘결제 취소’를 누르고 ‘취소하고 다시 선택’을 확인하세요."]] : []),
     ["제작과 배포는 어떻게 다른가요?", "제작에 참여하면 브랜드의 요청에 따라 새 영상을 만들어 제출합니다. 배포는 인증된 블로그에 글을 쓰거나 Instagram 피드 또는 숏폼 채널에 게시한 뒤 공개 링크를 제출합니다."],
     ["영상 없이도 참여할 수 있나요?", "블로그와 Instagram 피드 배포는 영상 파일이 필요 없어요. 내 SNS 계정에 채널을 등록하고 인증을 받은 후 사진, 문구와 키워드 조건을 확인하세요."],
     ["수익은 언제 받을 수 있나요?", `작업이 승인되면 지갑에 수익이 적립돼요. 지급 가능 잔액이 ${won(minimum)}원 이상이면 ‘수익 / 출금’에서 신청할 수 있어요. 신청 후에는 같은 화면에서 승인과 지급 상태를 확인하세요.`],
@@ -73,14 +73,16 @@ export default async function HomePage({searchParams}: { searchParams: Promise<{
         </div>
       </section>
       <section className="wrap guide" id="guide">
-        <div className="studio"><Image fill unoptimized src={studio.src} alt={studio.id === "default" ? "라벤더색 제품을 카메라로 촬영하는 크리에이터" : studio.label}/></div>
+        <Image className="studio" unoptimized src={studio.src}
+          width={studio.id === "default" ? 1200 : 2172} height={studio.id === "default" ? 800 : 724}
+          alt={studio.id === "default" ? "라벤더색 제품을 카메라로 촬영하는 크리에이터" : studio.label}/>
         <div>
           <p className="kicker">이용 방법</p>
           <h2>첫 캠페인, 이렇게 시작하세요</h2>
           <ol>{steps.map((step,i) => <li key={i}>
             <span>{i+1}</span><div><h3>{step.title}</h3><p>{step.description}</p></div>
           </li>)}</ol>
-          <a className="text-link" href="/adpickup-guide-creator.pdf" download>크리에이터 가이드 받기 <ArrowRight size={17}/></a>
+          <a className="text-link" href="/adpickup-guide-creator.pdf" download>크리에이터 가이드 받기 <Download size={17} aria-hidden/></a>
         </div>
       </section>
       <MembershipGuide db={db} user={user}/>
@@ -100,16 +102,30 @@ export default async function HomePage({searchParams}: { searchParams: Promise<{
           <li><b>정산</b><span>완료되지 않은 분량은 포인트로 돌려받습니다.</span></li>
         </ol>
       </section>
-      <section className="wrap questions" id="faq">
-        <div><p className="kicker">FAQ</p><h2>자주 묻는 질문</h2>
-          <Link className="question-contact" href="/contact">
-            <Image width={600} height={400} unoptimized src="/images/site-presets/talk.webp" alt=""/>
-            <span>이메일로 문의하기 <ArrowUpRight size={18}/></span>
-          </Link>
-          <SupportWidget isAuthenticated={!!user} audience={user?.role === "advertiser" ? "agency" : user?.role === "creator" ? "creator" : undefined}/>
+      <section className="wrap questions" id="faq" aria-labelledby="faq-title">
+        <div className="question-intro">
+          <p className="kicker">FAQ</p>
+          <h2 id="faq-title">자주 묻는 질문</h2>
+          <div className="question-help">
+            <Image width={1200} height={800} unoptimized src="/images/site-presets/talk.webp" alt=""/>
+            <div className="question-actions">
+              <Link className="question-contact" href="/contact">
+                <Mail size={20} aria-hidden/>
+                <span><small>찾는 답변이 없으신가요?</small>이메일로 문의하기</span>
+                <ArrowUpRight size={19} aria-hidden/>
+              </Link>
+              <SupportWidget launcherLabel="채팅으로 문의하기" isAuthenticated={!!user}
+                audience={user?.role === "advertiser" ? "agency" : user?.role === "creator" ? "creator" : undefined}/>
+            </div>
+          </div>
         </div>
-        <div>{faqs.map(([q,a]) => <details name="faq" key={q}>
-          <summary>{q}<ChevronDown size={20}/></summary><p>{a}</p>
+        <div className="question-list">{faqs.map(([q,a]) => <details name="faq" key={q}>
+          <summary>
+            <span className="question-mark" aria-hidden>Q</span>
+            {q}
+            <span className="question-toggle" aria-hidden/>
+          </summary>
+          <p>{a}</p>
         </details>)}</div>
       </section>
     </main>

@@ -163,7 +163,11 @@ function FaqNavigator({
 
 // ─── 메인 위젯 ────────────────────────────────────────────────────────────────
 
-export function SupportWidget({ isAuthenticated, audience }: { isAuthenticated: boolean; audience?: FaqAudience }) {
+export function SupportWidget({ isAuthenticated, audience, launcherLabel = "문의하기" }: {
+  isAuthenticated: boolean;
+  audience?: FaqAudience;
+  launcherLabel?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([greeting]);
   const [input, setInput] = useState("");
@@ -406,10 +410,10 @@ export function SupportWidget({ isAuthenticated, audience }: { isAuthenticated: 
         aria-haspopup="dialog"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        aria-label="문의하기"
+        aria-label={open ? "문의 닫기" : launcherLabel}
       >
         {open ? <IconX size={23} /> : <IconMessageSquare size={23} />}
-        <span>{open ? "문의 닫기" : "문의하기"}</span>
+        <span>{open ? "문의 닫기" : launcherLabel}</span>
       </button>
     </div>
   );
