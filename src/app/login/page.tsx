@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { Suspense } from "react";
 import { ArrowUpRight, Building2, Film, ShieldCheck, UserRound } from "lucide-react";
 import { testLoginAdmin, testLoginAgency, testLoginCreator, testLoginStarter } from "@/lib/actions/auth-actions";
-import { isLocalPreview } from "@/lib/preview-host";
+import { testLoginMode } from "@/lib/preview-host";
 import { AccountPage } from "@/components/marketing/account-page";
 import { CampaignInput, LoginForm, TestNotice } from "./login-form";
 
@@ -15,35 +15,36 @@ const accounts = [
 ];
 
 export default async function LoginPage() {
-  const showTestLogin = process.env.NODE_ENV === "development" && isLocalPreview(await headers());
+  const showTestLogin = testLoginMode(await headers()) !== null;
   return (
     <AccountPage title="로그인">
-        <LoginForm />
-        <div className="sc-auth-links">
-          <Link href="/forgot-password">비밀번호 찾기</Link>
-          <Link href="/contact">문의하기</Link>
-          <Link href="/signup">회원가입</Link>
-        </div>
-        {showTestLogin && (
-          <div className="mt-4 border-t border-slate-100 pt-5">
-            <h2 className="text-base font-bold">계정별 테스트 로그인</h2>
-            <Suspense><TestNotice /></Suspense>
-            <div className="mt-3 grid gap-2 min-[400px]:grid-cols-2">
-              {accounts.map(({label,hint,action,Icon}) => (
-                <form key={label} action={action}>
-                  <Suspense><CampaignInput/></Suspense>
-                  <button type="submit" className="group h-full w-full rounded-xl border border-[#eceaf9] bg-[#f9f8ff] p-3 text-left transition hover:border-violet-400 hover:bg-violet-50">
-                    <span className="flex items-center gap-1.5 text-[13px] font-bold tracking-tight text-slate-800 sm:text-sm">
-                      <Icon size={16} className="shrink-0 text-brand-purple" />{label}
-                      <ArrowUpRight size={14} className="ml-auto shrink-0 text-slate-400 group-hover:text-brand-purple" />
-                    </span>
-                    <span className="mt-1 block break-keep text-xs text-slate-500">{hint}</span>
-                  </button>
-                </form>
-              ))}
-            </div>
+      {showTestLogin && (
+        <section className="mt-3 border-b border-slate-100 pb-5" aria-labelledby="test-login-title">
+          <h2 id="test-login-title" className="text-[15px] font-bold">계정별 테스트 로그인</h2>
+          <Suspense><TestNotice /></Suspense>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {accounts.map(({ label, hint, action, Icon }) => (
+              <form key={label} action={action}>
+                <Suspense><CampaignInput /></Suspense>
+                <button type="submit"
+                  className="group h-full min-h-12 w-full rounded-xl border border-[#e6e1fc] bg-[#f9f8ff] px-2 py-3 text-left transition hover:border-violet-400 hover:bg-violet-50 min-[440px]:px-3">
+                  <span className="flex items-center gap-1.5 text-[13px] font-bold tracking-tight text-slate-800 min-[440px]:text-sm">
+                    <Icon size={16} className="shrink-0 text-brand-purple" />{label}
+                    <ArrowUpRight size={14} className="ml-auto hidden shrink-0 text-slate-400 group-hover:text-brand-purple min-[440px]:block" />
+                  </span>
+                  <span className="mt-1 hidden text-xs text-slate-500 min-[440px]:block">{hint}</span>
+                </button>
+              </form>
+            ))}
           </div>
-        )}
+        </section>
+      )}
+      <LoginForm />
+      <div className="sc-auth-links">
+        <Link href="/forgot-password">비밀번호 찾기</Link>
+        <Link href="/contact">문의하기</Link>
+        <Link href="/signup">회원가입</Link>
+      </div>
     </AccountPage>
   );
 }

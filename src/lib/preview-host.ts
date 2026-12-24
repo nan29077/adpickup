@@ -3,7 +3,7 @@ type RequestHeaders = Pick<Headers, "get">;
 const loopback = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i;
 const quickTunnel = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com(?::443)?$/i;
 
-/** 브라우저에서 직접 접속한 로컬 미리보기에서만 테스트 계정을 사용한다. */
+/** 터널을 거친 요청은 로컬에서 직접 접속한 것으로 취급하지 않는다. */
 export function isLocalPreview(requestHeaders: RequestHeaders): boolean {
   const host = requestHeaders.get("host") ?? "";
   const forwardedFor = requestHeaders.get("x-forwarded-for");
@@ -19,4 +19,10 @@ export function quickTunnelOrigin(requestHeaders: RequestHeaders): string | unde
   const host = requestHeaders.get("host") ?? "";
   const candidate = !host || loopback.test(host) ? requestHeaders.get("x-forwarded-host") : host;
   if (candidate && quickTunnel.test(candidate)) return new URL(`https://${candidate}`).origin;
+}
+
+export function testLoginMode(requestHeaders: RequestHeaders) {
+  if (process.env.NODE_ENV !== "development") return null;
+  if (isLocalPreview(requestHeaders)) return "local";
+  return quickTunnelOrigin(requestHeaders) ? "tunnel" : null;
 }

@@ -25,7 +25,7 @@ export function MembershipGuide({ db, user }: { db: Database; user: Profile | nu
           : "추천 코드로 가입하고 내 채널에 맞는 캠페인을 골라보세요."}</p>
         <Link className="clip-button primary" href={cta[1]}>{cta[0]} <ArrowRight size={18}/></Link>
         {fee > 0 && <small>{paymentProviderReady()
-          ? "미리보기에서는 모의 결제만 가능해요. 실제 송금이나 상품권 번호 입력은 하지 마세요."
+          ? "미리보기에서는 결제 금액이 청구되지 않아요. 실제 송금이나 상품권 번호 입력은 하지 마세요."
           : "온라인 결제를 준비 중입니다. 지금은 결제 화면만 확인할 수 있어요."}</small>}
       </div>
       <div className="membership-options">

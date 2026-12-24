@@ -59,7 +59,7 @@ export default async function CreatorCreditPage({ searchParams: searchParamsP }:
                 <Td className="max-w-[260px] whitespace-normal text-[var(--muted)]">
                   {t.memo ?? "-"}
                   {payment?.method && <span className="mt-1 block text-[13px]">
-                    {paymentMethodLabel(payment)}{payment.provider === "mock" && " · 모의 결제"}
+                    {paymentMethodLabel(payment)}
                   </span>}
                 </Td>
                 <Td className="text-xs text-gray-400">{formatDateTime(t.created_at)}</Td>
@@ -120,7 +120,7 @@ export default async function CreatorCreditPage({ searchParams: searchParamsP }:
                     <Badge tone={expired ? "gray" : "purple"}>{expired ? "기한 만료" : "입금 대기"}</Badge>
                     <strong className="text-base">{formatKRW(payment.amount)}</strong>
                   </div>
-                  <p>{payment.provider === "mock" ? "모의 계좌" : "가상계좌"} <b className="break-all">{deposit.reference}</b></p>
+                  <p>가상계좌 <b className="break-all">{deposit.reference}</b></p>
                   <p className="text-[13px] text-[var(--muted)]">
                     입금 기한 <time dateTime={deposit.expiresAt}>{formatDateTime(deposit.expiresAt)}</time> (한국 시간)
                   </p>

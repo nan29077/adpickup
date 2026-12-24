@@ -4,7 +4,7 @@ import { setTimeout as wait } from "node:timers/promises";
 
 // 미리보기 시작과 분리해 사용자가 외부 공유를 선택했을 때만 실행한다.
 const local = "http://127.0.0.1:3071";
-console.log("외부 미리보기는 링크를 아는 누구나 열 수 있습니다. 공유를 마치면 이 창에서 Ctrl+C를 누르세요.");
+console.log("외부 미리보기 링크를 아는 사람은 누구나 최고관리자로 테스트 로그인할 수 있습니다. 공유를 마치면 이 창에서 Ctrl+C를 누르세요.");
 const tunnel = spawn("cloudflared.exe", ["tunnel", "--url", local], {
   stdio: ["ignore", "inherit", "pipe"],
 });

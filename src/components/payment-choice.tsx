@@ -114,7 +114,7 @@ export function BankGuide() {
 export function PaymentNotice({ ready, blockedReason, notes = [] }: { ready: boolean; blockedReason?: string; notes?: string[] }) {
   return (
     <ul className="pay-notice">
-      <li><b>{blockedReason || (ready ? "모의 결제입니다." : "온라인 결제를 준비 중입니다.")}</b> 실제 송금이나 상품권 번호 입력은 하지 마세요.</li>
+      <li><b>{blockedReason || (ready ? "실제 금액은 청구되지 않아요." : "온라인 결제를 준비 중입니다.")}</b> 실제 송금이나 상품권 번호 입력은 하지 마세요.</li>
       {notes.map(note => <li key={note}>{note}</li>)}
     </ul>
   );

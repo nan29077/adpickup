@@ -124,7 +124,8 @@ export default async function CheckoutPage({
   return (
     <AccountPage title={titles[payment.status]} symbol={symbol}>
       <p>{orderName} · {formatKRW(payment.amount)}</p>
-      {payment.method && <p>{paymentMethodLabel(payment)}{payment.provider === "mock" && " · 모의 결제"}</p>}
+      {payment.method && <p>{paymentMethodLabel(payment)}</p>}
+      {paid && payment.provider === "mock" && <p>실제 청구된 금액은 없습니다.</p>}
       {payment.status === "cancelled" && (
         <p>{payment.payment_type === "credit_charge" && metadata.cancel_reason === "ai_shorts_closed"
           ? "현재 AI 숏츠 제작이 운영 중이 아니어서 크레딧 충전을 진행할 수 없습니다. 청구된 금액은 없습니다."

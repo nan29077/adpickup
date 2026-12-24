@@ -13,7 +13,7 @@ const ACTIONS: Record<string, string> = {
   join_participation: "캠페인 참여 신청", cancel_participation: "캠페인 참여 취소", submit_work: "작업물 제출",
   open_participation_dispute: "분쟁 신청", resolve_participation_dispute_restore: "분쟁 처리: 이전 상태로", resolve_participation_dispute_complete: "분쟁 처리: 완료·정산", resolve_participation_dispute_cancel: "분쟁 처리: 참여 취소",
   create_request: "제작 의뢰 등록", accept_application: "제작 의뢰 작업자 선정", cancel_application: "제작 의뢰 신청 취소", cancel_request: "제작 의뢰 취소", approve_delivery: "제작 의뢰 결과물 승인", request_partial_refund: "제작 의뢰 차액 환불",
-  payment_paid: "결제 완료", payment_confirmed_but_cancelled: "결제 확인 후 취소", payment_failed: "결제 실패", payment_cancelled: "결제 취소", preview_deposit_issued: "모의 가상계좌 발급",
+  payment_paid: "결제 완료", payment_confirmed_but_cancelled: "결제 확인 후 취소", payment_failed: "결제 실패", payment_cancelled: "결제 취소", preview_deposit_issued: "가상계좌 발급",
   point_charge_request: "포인트 충전 요청", adjust_points: "포인트 조정",
   credit_charge_request: "크레딧 충전 요청", credit_charge_cancelled_at_confirm: "크레딧 충전 취소", credit_charge_blocked: "크레딧 충전 차단", credit_grant: "크레딧 지급", credit_revoke: "크레딧 회수",
   request_payout: "출금 신청", payout_approve: "출금 승인", payout_reject: "출금 반려", payout_paid: "출금 지급 완료", view_ssn: "주민등록번호 열람", clear_ssn: "주민등록번호 삭제",

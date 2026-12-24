@@ -21,7 +21,7 @@ function note(payment: Payment) {
   }
   return [
     payment.method === "gift_certificate" && paymentMethodLabel(payment),
-    payment.provider === "mock" && payment.status === "paid" && "모의 결제",
+    payment.provider === "mock" && payment.status === "paid" && "실제 청구 없음",
   ].filter(Boolean).join(" · ") || "-";
 }
 

@@ -80,7 +80,7 @@ test("캠페인은 최고관리자가 바로 공개하고 대행사는 포인트
   }
 });
 
-test("테스트 계정과 공개 예시 비밀번호는 직접 접속한 로컬 개발 화면에서만 허용한다", async () => {
+test("공개 예시 비밀번호는 직접 접속한 로컬 개발 화면에서만 허용한다", async () => {
   const { isLocalPreview } = await loadPureModule("src/lib/preview-host.ts");
   const local = { host: "localhost:3071", "x-forwarded-for": "127.0.0.1" };
   for (const host of ["localhost:3071", "127.0.0.1:3071", "[::1]:3071"]) {
@@ -94,13 +94,61 @@ test("테스트 계정과 공개 예시 비밀번호는 직접 접속한 로컬 
     { "cf-ray": "preview" },
   ]) assert.equal(isLocalPreview(new Headers({ ...local, ...external })), false);
 
-  const source = read("src/lib/actions/auth-actions.ts");
-  const guard = /process\.env\.NODE_ENV === "development" && isLocalPreview\(await headers\(\)\)/;
-  assert.match(source, guard);
-  assert.match(source, /async function loginAs[^{]+\{\s*if \(!\(await canUseTestLogin\(\)\)\) return;\s*if \(email === TEST_AGENCY_EMAIL\) ensureTestAgency\(\);/);
-  assert.match(source, /PUBLIC_DEMO_PASSWORDS\.has\(password\) && !\(await canUseTestLogin\(\)\)/);
-  assert.match(source, /p\.email === email && p\.status === "active"/);
-  assert.match(read("src/app/login/page.tsx"), guard);
+  assert.match(read("src/lib/actions/auth-actions.ts"), /PUBLIC_DEMO_PASSWORDS\.has\(password\) && testLoginMode\(await headers\(\)\) !== "local"/);
+});
+
+test("로컬과 임시 터널에서 개발 중에만 테스트 계정 버튼으로 바로 로그인한다", async () => {
+  const env = { NODE_ENV: "development" };
+  let headers;
+  const sessions = [];
+  const admin = { email: "admin@sellerclip.test", id: "test-admin", status: "active", role: "admin" };
+  const modules = {
+    "next/headers": { headers: async () => headers },
+    "next/navigation": { redirect: url => { throw new Error(url); } },
+    zod: await import("zod"),
+    "../db": { getDb: () => ({ profiles: [admin] }) },
+    "../session": { setSession: id => sessions.push(id) },
+    "../routes": { roleHome: role => "/" + role },
+  };
+  function load(file) {
+    const { outputText } = ts.transpileModule(read(file), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    });
+    const exports = {};
+    compileFunction(outputText, ["exports", "require", "process"])(exports, key => modules[key], { env });
+    return exports;
+  }
+  const preview = modules["../preview-host"] = load("src/lib/preview-host.ts");
+  const auth = load("src/lib/actions/auth-actions.ts");
+  const local = { host: "localhost:3071" };
+  const tunnel = { host: "preview.trycloudflare.com", "cf-connecting-ip": "192.0.2.1" };
+  for (const [request, mode] of [
+    [local, "local"],
+    [tunnel, "tunnel"],
+    [{ ...local, "x-forwarded-host": tunnel.host }, "tunnel"],
+  ]) {
+    headers = new Headers(request);
+    assert.equal(preview.testLoginMode(headers), mode);
+    await assert.rejects(auth.testLoginAdmin(), /^Error: \/admin$/);
+    assert.deepEqual(sessions.splice(0), [admin.id]);
+  }
+  admin.status = "suspended";
+  await assert.rejects(auth.testLoginAdmin(), /unavailable=1/);
+  admin.status = "active";
+  for (const [environment, request] of [
+    ["development", { host: "preview.trycloudflare.com.example.org" }],
+    ["development", { ...local, "cf-ray": "external" }],
+    ["production", local],
+    ["production", tunnel],
+  ]) {
+    env.NODE_ENV = environment;
+    headers = new Headers(request);
+    assert.equal(preview.testLoginMode(headers), null);
+    await auth.testLoginAdmin();
+    await auth.testLoginAgency();
+  }
+  assert.deepEqual(sessions, []);
+  assert.match(read("src/app/login/page.tsx"), /testLoginMode\(await headers\(\)\) !== null/);
 });
 
 test("임시 터널을 통해 공유한 카드만 현재 HTTPS 주소를 사용하고 운영 주소는 고정한다", async () => {

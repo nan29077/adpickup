@@ -67,7 +67,7 @@ export default async function AgencyPointsPage({ searchParams: searchParamsP }: 
                   {t.amount >= 0 ? "+" : ""}{formatPoint(t.amount)}
                 </Td>
                 <Td>{formatPoint(t.balance_after)}</Td>
-                <Td className="max-w-[320px] whitespace-normal">{detail || "-"}{payment?.provider === "mock" && " · 모의 결제"}</Td>
+                <Td className="max-w-[320px] whitespace-normal">{detail || "-"}</Td>
                 <Td>{formatDateTime(t.created_at, { dateStyle: "medium", timeStyle: "short" })}</Td>
               </tr>
             );
@@ -120,7 +120,7 @@ export default async function AgencyPointsPage({ searchParams: searchParamsP }: 
                     <Badge tone={expired ? "gray" : "purple"}>{expired ? "기한 만료" : "입금 대기"}</Badge>
                     <strong className="text-base">{formatKRW(payment.amount)}</strong>
                   </div>
-                  <p>{payment.provider === "mock" ? "모의 계좌" : "가상계좌"} <b className="break-all">{deposit.reference}</b></p>
+                  <p>가상계좌 <b className="break-all">{deposit.reference}</b></p>
                   <p className="text-[13px] text-[var(--muted)]">
                     입금 기한 <time dateTime={deposit.expiresAt}>{formatDateTime(deposit.expiresAt)}</time> (한국 시간)
                   </p>

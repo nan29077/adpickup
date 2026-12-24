@@ -169,7 +169,7 @@ export function MockCheckout({ paymentId, amount, orderName, ready, deposit, can
         {giftMode === "pin" ? <TestPin key={choice.giftKind} paymentId={paymentId} ready={ready && !busy} /> : <>
           <div className="pay-line"><span>구매 금액</span><b>{formatKRW(amount)}</b></div>
           <SubmitButton disabled={!ready || busy} size="lg" className="pay-submit"
-            confirmMessage={`${giftKinds[choice.giftKind]} ${formatKRW(amount)}을 모의 구매해 이 주문을 결제할까요? 실제 금액이 청구되거나 상품권이 발급되지는 않아요.`}
+            confirmMessage={`${giftKinds[choice.giftKind]} ${formatKRW(amount)}을 구매해 이 주문에 사용할까요? 실제 금액이 청구되거나 상품권이 발급되지는 않아요.`}
             confirmLabel="테스트 구매 확인">
             {ready ? <><ShoppingCart size={19} aria-hidden />테스트 상품권 구매하기</> : "상품권 구매 준비 중"}
           </SubmitButton>
@@ -191,14 +191,14 @@ export function MockCheckout({ paymentId, amount, orderName, ready, deposit, can
               {giftForm(mode)}
             </PayStep>
           )) : waiting ? (
-            <PayStep step={2} title="가상계좌로 입금하기" text="아래 계좌로 기한 안에 입금해 주세요.">
+            <PayStep step={2} title="가상계좌로 입금하기" text="기한 안에 아래 입금 확인 버튼을 눌러 주세요.">
               <form className="pay-box" action={ready ? confirmPaymentAction : undefined} data-allow-reset>
                 <input type="hidden" name="payment_id" value={paymentId} />
                 <ChoiceFields choice={choice} />
                 <input type="hidden" name="reference" value={deposit.reference} />
                 <div className="pay-waiting">
                   <p><Clock size={16} />입금 대기</p>
-                  <strong>모의 계좌 {deposit.reference}</strong>
+                  <strong>가상계좌 {deposit.reference}</strong>
                   <p>입금액 {formatKRW(amount)}</p>
                   <p>기한 {formatDateTime(deposit.expiresAt)} (한국 시간)</p>
                   {canCancel && <p className="pay-hint mt-2">수단을 바꾸려면 ‘상품권 결제’를, 처음부터 다시 시작하려면 ‘결제 취소’를 선택하세요.</p>}
