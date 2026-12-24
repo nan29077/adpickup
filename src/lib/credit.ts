@@ -88,7 +88,7 @@ function record(
 }
 
 function assertAmount(n: number, label: string) {
-  if (!Number.isSafeInteger(n) || n <= 0) throw new CreditError(`${label}을(를) 확인해 주세요.`);
+  if (!Number.isSafeInteger(n) || n <= 0) throw new CreditError(`${label}을 확인해 주세요.`);
 }
 
 /** 충전(결제 완료) — 결제 1건당 1회만 (멱등) */

@@ -14,6 +14,7 @@ import {
   submitParticipationWorkAction as _submitParticipationWorkAction,
 } from "@/lib/actions/campaign-actions";
 import { safeHref } from "@/lib/url";
+import { kpiLabel } from "@/lib/kpi";
 import { canCreatorViewCampaign, isBeforeStart, isCampaignActive, isPastDeadline } from "@/lib/campaign-workflow";
 import { formatDate } from "@/lib/date";
 import { kstDate, submissionDeadlineMs, workDueMs } from "@/lib/deadlines";
@@ -197,7 +198,7 @@ export default async function CreatorCampaignDetailPage({
             {campaign.utm_link && <div><span className="text-gray-500">UTM 링크</span><div className="font-medium break-all text-brand-purple">{campaign.utm_link}</div></div>}
             {campaign.promo_code && <div><span className="text-gray-500">할인코드</span><div className="font-mono font-bold text-lg text-brand-purple">{campaign.promo_code}</div></div>}
             {kpiGoals.length > 0 && (
-              <div><span className="text-gray-500">목표 KPI</span><div className="mt-1 flex flex-wrap gap-1">{kpiGoals.map((k) => <Badge key={k} tone="purple">{k}</Badge>)}</div></div>
+              <div><span className="text-gray-500">목표 KPI</span><div className="mt-1 flex flex-wrap gap-1">{kpiGoals.map((k) => <Badge key={k} tone="purple">{kpiLabel(k)}</Badge>)}</div></div>
             )}
           </div>
         </Card>

@@ -1,5 +1,5 @@
 import { getDb } from "@/lib/db";
-import { Card, PageHeader, Table, Th, Td, EmptyState, Badge, Select } from "@/components/ui";
+import { Card, PageHeader, Table, Th, Td, EmptyState, Badge, Input, Select } from "@/components/ui";
 import { SubmitButton } from "@/components/form";
 import { formatKRW } from "@/lib/money";
 import { nameOf } from "@/lib/queries";
@@ -121,18 +121,11 @@ export default async function AdminPayoutsPage({
                   <Td>
                     <div className="ops-member-actions flex flex-wrap gap-2">
                       {p.status === "requested" && (
-                        <>
-                          <form action={processPayoutAction}>
-                            <input type="hidden" name="id" value={p.id} />
-                            <input type="hidden" name="decision" value="approve" />
-                            <SubmitButton size="sm">승인</SubmitButton>
-                          </form>
-                          <form action={processPayoutAction}>
-                            <input type="hidden" name="id" value={p.id} />
-                            <input type="hidden" name="decision" value="reject" />
-                            <SubmitButton size="sm" variant="danger">반려</SubmitButton>
-                          </form>
-                        </>
+                        <form action={processPayoutAction}>
+                          <input type="hidden" name="id" value={p.id} />
+                          <input type="hidden" name="decision" value="approve" />
+                          <SubmitButton size="sm">승인</SubmitButton>
+                        </form>
                       )}
                       {p.status === "approved" && (
                         <form action={processPayoutAction}>
@@ -147,6 +140,15 @@ export default async function AdminPayoutsPage({
                           </div>
                         </form>
                       )}
+                      {(p.status === "requested" || p.status === "approved") && (
+                        <form action={processPayoutAction} className="flex min-w-0 flex-wrap items-center gap-2">
+                          <input type="hidden" name="id" value={p.id} />
+                          <input type="hidden" name="decision" value="reject" />
+                          <Input name="memo" required minLength={2} maxLength={300} aria-label="반려 사유" placeholder="반려 사유 (회원에게 전달)" className="w-44 grow" />
+                          <SubmitButton size="sm" variant="danger" confirmLabel="반려하기" confirmMessage={`${formatKRW(p.amount)} 출금 신청을 반려할까요?\n금액은 회원의 지급 가능 잔액으로 돌아갑니다. 이미 이체했다면 반려하지 마세요.`}>반려</SubmitButton>
+                        </form>
+                      )}
+                      {p.status === "rejected" && p.admin_memo && <p className="whitespace-normal text-xs text-gray-500">사유: {p.admin_memo}</p>}
                     </div>
                   </Td>
                 </tr>

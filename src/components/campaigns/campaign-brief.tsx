@@ -2,12 +2,13 @@ import type { ReactNode } from "react";
 import type { AdCampaign, CampaignVideo } from "@/lib/schema";
 import { campaignFormValues } from "@/lib/campaign-form";
 import { formatDate } from "@/lib/date";
+import { kpiLabel } from "@/lib/kpi";
 import { isHttpUrl, safeHref } from "@/lib/url";
+import { TextWithLinks } from "@/components/text-with-links";
 
 const FOLLOWERS: Record<string, string> = { none: "상관없음", "10k": "1만 이상", "50k": "5만 이상", "100k": "10만 이상", "500k": "50만 이상", "1m": "100만 이상" };
 const GENDERS: Record<string, string> = { all: "전체", female: "여성", male: "남성" };
 const AGES: Record<string, string> = { all: "전체", teens: "10대", "20s": "20대", "30s": "30대", "40plus": "40대 이상" };
-const KPIS: Record<string, string> = { views: "조회수", likes: "좋아요", comments: "댓글", shares: "공유", link_clicks: "링크 클릭", conversions: "전환수" };
 
 const link = (href: string, label = href) => (
   <a href={safeHref(href)} target="_blank" rel="noreferrer" className="text-brand-purple underline">{label}</a>
@@ -29,7 +30,7 @@ export function CampaignBrief({ campaign, videos }: { campaign: AdCampaign; vide
       ["브랜드", v.brandName], ["업종", v.industry], ["웹사이트", v.websiteUrl && link(v.websiteUrl)],
       ["설명", v.description],
       ["모집 기간", `${v.startDate ? date(v.startDate) : "공개 즉시"} ~ ${date(v.endDate)}`], ["제출 마감일", date(v.submissionDeadline)],
-      ["타겟 키워드", v.targetKeywords], ["참고 링크", v.referenceLinks && maybeLink(v.referenceLinks)],
+      ["타겟 키워드", v.targetKeywords], ["참고 링크", v.referenceLinks && <TextWithLinks text={v.referenceLinks} />],
       ["첨부 파일", v.attachment && link(v.attachment.url, v.attachment.name)],
       ["배포할 영상", pool.length > 0 && (
         <ul>{pool.map((x, i) => <li key={x.id}>{link(x.video_url || x.file_data || "", x.file_name || x.video_url || `영상 ${i + 1}`)}</li>)}</ul>
@@ -46,7 +47,7 @@ export function CampaignBrief({ campaign, videos }: { campaign: AdCampaign; vide
       ["성별", GENDERS[v.creatorGender] ?? v.creatorGender], ["연령대", AGES[v.creatorAgeGroup] ?? v.creatorAgeGroup],
       ["추가 요구사항", v.creatorRequirements], ["금지 단어", v.brandForbiddenWords], ["콘텐츠 제한", rules],
       ["UTM 링크", v.utmLink && maybeLink(v.utmLink)], ["할인코드", v.promoCode],
-      ["목표", v.kpiGoals.map((k) => KPIS[k] ?? k).join(", ")],
+      ["목표", v.kpiGoals.map(kpiLabel).join(", ")],
     ] },
   ];
   return (

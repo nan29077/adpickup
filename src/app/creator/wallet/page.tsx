@@ -85,7 +85,10 @@ export default async function CreatorWalletPage() {
                   <Td className="text-gray-500">{p.withholding ? formatKRW(p.withholding.income_tax + p.withholding.local_tax) : "-"}</Td>
                   <Td className="font-semibold">{p.withholding ? formatKRW(p.withholding.net_amount) : p.status === "requested" || p.status === "approved" ? <span className="font-normal text-gray-500">지급할 때 확정</span> : "-"}</Td>
                   <Td className="text-xs text-gray-500">{p.bank_name} {maskBankAccount(p.bank_account_number)}</Td>
-                  <Td><Badge tone={payoutStatusLabel(p.status).tone}>{payoutStatusLabel(p.status).label}</Badge></Td>
+                  <Td>
+                    <Badge tone={payoutStatusLabel(p.status).tone}>{payoutStatusLabel(p.status).label}</Badge>
+                    {p.status === "rejected" && p.admin_memo && <p className="mt-1 whitespace-normal text-xs text-red-600">사유: {p.admin_memo}</p>}
+                  </Td>
                   <Td className="text-xs text-gray-400">{formatDate(p.requested_at)}</Td>
                 </tr>
               ))}

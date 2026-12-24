@@ -22,6 +22,11 @@ import {
   IconSend as Send,
 } from "@/components/icons";
 import { safeHref } from "@/lib/url";
+import { postJson } from "@/lib/client-request";
+import { CLIENT_MAX_UPLOAD_MB, CREATOR_UPLOAD_URL, uploadPrivateFile, VIDEO_ACCEPT } from "@/lib/upload-client";
+import { kpiLabel } from "@/lib/kpi";
+import { TextWithLinks } from "@/components/text-with-links";
+import { ConfirmDialog } from "@/components/form";
 import { formatDate } from "@/lib/date";
 
 // ─── 타입 ──────────────────────────────────────────────────────────────────
@@ -275,6 +280,8 @@ export function CreatorCampaignsUI({
   const [favorites, setFavorites] = useState(() => new Set(favoriteCampaignIds));
   const [isPending, startTransition] = useTransition();
   const [toast, setToast] = useState<string | null>(null);
+  const [cancelId, setCancelId] = useState<string | null>(null);
+  const [disputeReason, setDisputeReason] = useState("");
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -284,43 +291,43 @@ export function CreatorCampaignsUI({
   /** 상세 열기 — 다른 캠페인에서 쓰다 만 제출 입력값이 따라오지 않도록 비운다 */
   const openEntry = (campaignId: string, participationType: ParticipationType) => {
     setVideoUrl(""); setVideoNote(""); setVideoFile(null);
-    setDeployLink(""); setDeployNote("");
+    setDeployLink(""); setDeployNote(""); setDisputeReason("");
     setSelectedEntry({ campaignId, participationType });
   };
 
   async function toggleFavorite(campaignId: string) {
-    const response = await fetch(`/api/creator/campaigns/${campaignId}/favorite`, { method: "POST" });
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      showToast(error.error ?? "찜 처리에 실패했습니다.");
-      return;
-    }
-    const result = await response.json() as { favorite: boolean };
+    const result = await postJson<{ favorite: boolean }>(`/api/creator/campaigns/${campaignId}/favorite`, undefined, "찜 처리에 실패했습니다.");
+    if (!result.ok) return showToast(result.error);
+    const { favorite } = result.data;
     setFavorites((current) => {
       const next = new Set(current);
-      if (result.favorite) next.add(campaignId); else next.delete(campaignId);
+      if (favorite) next.add(campaignId); else next.delete(campaignId);
       return next;
     });
-    showToast(result.favorite ? "캠페인을 찜했습니다." : "찜을 해제했습니다.");
+    showToast(favorite ? "캠페인을 찜했습니다." : "찜을 해제했습니다.");
   }
 
-  async function cancelParticipation(participationId: string) {
-    if (!window.confirm("이 참여를 취소하시겠습니까?")) return;
-    const response = await fetch(`/api/creator/participations/${participationId}/cancel`, { method: "POST" });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) return showToast(result.error ?? "참여 취소에 실패했습니다.");
-    setParticipations((current) => current.map((item) => item.id === participationId ? result : item));
-    showToast("참여가 취소되었습니다.");
+  const replaceParticipation = (next: CampaignParticipation) =>
+    setParticipations((current) => current.map((item) => item.id === next.id ? next : item));
+
+  function cancelParticipation(participationId: string) {
+    setCancelId(null);
+    startTransition(async () => {
+      const result = await postJson<CampaignParticipation>(`/api/creator/participations/${participationId}/cancel`, undefined, "참여 취소에 실패했습니다.");
+      if (!result.ok) return showToast(result.error);
+      replaceParticipation(result.data);
+      showToast("참여가 취소되었습니다.");
+    });
   }
 
-  async function openDispute(participationId: string) {
-    const reason = window.prompt("분쟁 사유를 10자 이상 입력하세요.");
-    if (!reason) return;
-    const response = await fetch(`/api/participations/${participationId}/dispute`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason }) });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) return showToast(result.error ?? "분쟁 신청에 실패했습니다.");
-    setParticipations((current) => current.map((item) => item.id === participationId ? result : item));
-    showToast("분쟁이 접수되었습니다.");
+  function sendDispute(participationId: string) {
+    startTransition(async () => {
+      const result = await postJson<CampaignParticipation>(`/api/participations/${participationId}/dispute`, { reason: disputeReason }, "분쟁 신청에 실패했습니다.");
+      if (!result.ok) return showToast(result.error);
+      replaceParticipation(result.data);
+      setDisputeReason("");
+      showToast("분쟁이 접수되었습니다.");
+    });
   }
 
   // ─── 가상 available 엔트리 계산 ─────────────────────────────────────────
@@ -399,84 +406,56 @@ export function CreatorCampaignsUI({
 
   // ─── 액션 ──────────────────────────────────────────────────────────────
 
-  async function handleJoin(campaignId: string, participationType: ParticipationType) {
+  function handleJoin(campaignId: string, participationType: ParticipationType) {
     startTransition(async () => {
-      const res = await fetch(`/api/creator/campaigns/${campaignId}/join`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ participation_type: participationType, platform: participationType === "deploy" ? chosenChannel(campaignId) : undefined }),
-      });
-      if (res.ok) {
-        const p = await res.json();
-        // 취소 후 재신청이면 같은 참여 id 가 돌아오므로 교체, 아니면 추가
-        setParticipations((prev) => (prev.some((x) => x.id === p.id) ? prev.map((x) => (x.id === p.id ? p : x)) : [...prev, p]));
-        // 배포(풀): 분배받은 영상을 즉시 클라이언트 상태에 반영
-        if (p.assigned_video) {
-          const v = p.assigned_video;
-          setAssignedVideos((prev) => ({
-            ...prev,
-            [p.id]: { id: v.id, url: v.video_url, file_data: v.file_data, file_name: v.file_name, status: v.status },
-          }));
-          showToast("배포 영상이 분배되었습니다! 영상을 퍼가 배포를 진행하세요.");
-        } else {
-          showToast(`${participationTypeLabel(participationType)} 신청했습니다!`);
-        }
+      const result = await postJson<CampaignParticipation & { assigned_video?: { id: string; video_url: string | null; file_data: string | null; file_name: string | null; status: string } }>(
+        `/api/creator/campaigns/${campaignId}/join`,
+        { participation_type: participationType, platform: participationType === "deploy" ? chosenChannel(campaignId) : undefined },
+      );
+      if (!result.ok) return showToast(result.error);
+      const p = result.data;
+      // 취소 후 재신청이면 같은 참여 id 가 돌아오므로 교체, 아니면 추가
+      setParticipations((prev) => (prev.some((x) => x.id === p.id) ? prev.map((x) => (x.id === p.id ? p : x)) : [...prev, p]));
+      // 배포(풀): 분배받은 영상을 즉시 클라이언트 상태에 반영
+      const v = p.assigned_video;
+      if (v) {
+        setAssignedVideos((prev) => ({
+          ...prev,
+          [p.id]: { id: v.id, url: v.video_url, file_data: v.file_data, file_name: v.file_name, status: v.status },
+        }));
+        showToast("배포 영상이 분배되었습니다! 영상을 퍼가 배포를 진행하세요.");
       } else {
-        const err = await res.json();
-        showToast(err.error ?? "오류가 발생했습니다");
+        showToast(`${participationTypeLabel(participationType)} 신청했습니다!`);
       }
     });
   }
 
-  async function handleVideoSubmit(campaignId: string) {
+  function handleVideoSubmit(campaignId: string) {
     if (!videoUrl.trim() && !videoFile) { showToast("영상 파일 또는 URL을 입력해주세요"); return; }
     startTransition(async () => {
       let finalUrl = videoUrl.trim();
       if (videoFile) {
-        const formData = new FormData();
-        formData.append("file", videoFile);
-        const upload = await fetch("/api/creator/requests/upload", { method: "POST", body: formData });
-        if (!upload.ok) { const error = await upload.json().catch(() => ({})); showToast(error.error ?? "파일 업로드에 실패했습니다."); return; }
-        finalUrl = (await upload.json()).url;
+        const upload = await uploadPrivateFile(videoFile, CREATOR_UPLOAD_URL);
+        if ("error" in upload) return showToast(upload.error);
+        finalUrl = upload.url;
       }
-      const res = await fetch(`/api/creator/campaigns/${campaignId}/submit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          creator_id: userId,
-          type: "video",
-          video_url: finalUrl,
-          note: videoNote,
-        }),
-      });
-      if (res.ok) {
-        const p = await res.json();
-        setParticipations((prev) => prev.map((x) => x.id === p.id ? p : x));
-        setVideoUrl(""); setVideoNote(""); setVideoFile(null);
-        showToast("영상을 제출했습니다!");
-      } else {
-        const err = await res.json();
-        showToast(err.error ?? "오류가 발생했습니다");
-      }
+      const result = await postJson<CampaignParticipation>(`/api/creator/campaigns/${campaignId}/submit`,
+        { creator_id: userId, type: "video", video_url: finalUrl, note: videoNote });
+      if (!result.ok) return showToast(result.error);
+      replaceParticipation(result.data);
+      setVideoUrl(""); setVideoNote(""); setVideoFile(null);
+      showToast("영상을 제출했습니다!");
     });
   }
 
-  async function handleDeploySubmit(campaignId: string) {
+  function handleDeploySubmit(campaignId: string) {
     startTransition(async () => {
-      const res = await fetch(`/api/creator/campaigns/${campaignId}/submit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ creator_id: userId, type: "deploy", deploy_link: deployLink, note: deployNote }),
-      });
-      if (res.ok) {
-        const p = await res.json();
-        setParticipations((prev) => prev.map((x) => x.id === p.id ? p : x));
-        setDeployLink(""); setDeployNote("");
-        showToast("배포 승인을 요청했습니다!");
-      } else {
-        const err = await res.json();
-        showToast(err.error ?? "오류가 발생했습니다");
-      }
+      const result = await postJson<CampaignParticipation>(`/api/creator/campaigns/${campaignId}/submit`,
+        { creator_id: userId, type: "deploy", deploy_link: deployLink, note: deployNote });
+      if (!result.ok) return showToast(result.error);
+      replaceParticipation(result.data);
+      setDeployLink(""); setDeployNote("");
+      showToast("배포 승인을 요청했습니다!");
     });
   }
 
@@ -764,7 +743,7 @@ export function CreatorCampaignsUI({
                   <DetailRow label="타겟 키워드" value={c.target_keywords} />
                   <DetailRow
                     label="참고 링크"
-                    value={c.reference_links ? <a href={safeHref(c.reference_links)} target="_blank" rel="noreferrer" className="text-brand-purple underline break-all">{c.reference_links}</a> : undefined}
+                    value={c.reference_links ? <TextWithLinks text={c.reference_links} /> : undefined}
                   />
                 </div>
 
@@ -836,7 +815,7 @@ export function CreatorCampaignsUI({
                     <div className="text-xs font-bold text-gray-600">성과 추적 요청</div>
                     <DetailRow label="UTM 링크" value={c.utm_link} />
                     <DetailRow label="할인 코드" value={c.promo_code} />
-                    <DetailRow label="목표 KPI" value={kpiGoals.length > 0 ? kpiGoals.join(", ") : undefined} />
+                    <DetailRow label="목표 KPI" value={kpiGoals.length > 0 ? kpiGoals.map(kpiLabel).join(", ") : undefined} />
                   </div>
                 )}
 
@@ -880,11 +859,27 @@ export function CreatorCampaignsUI({
                   </div>
                 )}
                 {["applied", "accepted", "video_rejected", "deploy_rejected"].includes(participation.status) && (
-                  <button type="button" onClick={() => void cancelParticipation(participation.id)} className="mt-3 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50">참여 취소</button>
+                  <button type="button" disabled={isPending} onClick={() => setCancelId(participation.id)} className="mt-3 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50">참여 취소</button>
                 )}
                 {/* 분쟁은 참여당 1회, 완료·정산된 작업은 고객센터로 (서버 규칙과 동일) */}
                 {["video_submitted", "deploy_submitted", "video_rejected", "deploy_rejected"].includes(participation.status) && !(participation.disputed_by ?? []).includes("creator") && (
-                  <button type="button" onClick={() => void openDispute(participation.id)} className="mt-3 ml-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50">분쟁 신청</button>
+                  <details className="mt-2 text-sm">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-gray-600 hover:text-red-600">분쟁 신청</summary>
+                    <form className="mt-1 space-y-2" onSubmit={(e) => { e.preventDefault(); sendDispute(participation.id); }}>
+                      <textarea
+                        value={disputeReason}
+                        onChange={(e) => setDisputeReason(e.target.value)}
+                        required
+                        minLength={10}
+                        maxLength={2000}
+                        rows={3}
+                        aria-label="분쟁 사유"
+                        placeholder="사유를 10자 이상 입력하세요. 분쟁은 한 번만 신청할 수 있습니다."
+                        className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm"
+                      />
+                      <Button type="submit" size="sm" variant="outline" disabled={isPending}>분쟁 접수</Button>
+                    </form>
+                  </details>
                 )}
               </div>
             )}
@@ -900,15 +895,12 @@ export function CreatorCampaignsUI({
                   className="w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
                 />
                 <div>
-                  <label className="text-xs font-medium text-violet-700 mb-1 block">영상 원본 파일 첨부 (선택)</label>
+                  <label className="text-xs font-medium text-violet-700 mb-1 block">영상 원본 파일 첨부 (선택 · mp4·mov, {CLIENT_MAX_UPLOAD_MB}MB 이하)</label>
                   <input
                     type="file"
-                    accept="video/*"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      setVideoFile(file);
-                    }}
+                    accept={VIDEO_ACCEPT}
+                    aria-label="영상 원본 파일"
+                    onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
                     className="w-full rounded-xl border border-violet-300 bg-white px-3 py-2 text-xs text-gray-600 focus:outline-none"
                   />
                   {videoFile && <p className="mt-1 text-xs text-violet-700">첨부됨: {videoFile.name}</p>}
@@ -1146,6 +1138,16 @@ export function CreatorCampaignsUI({
       </div>}
       {/* 모달 */}
       {renderModal()}
+      {cancelId && (
+        <ConfirmDialog
+          message={"이 참여를 취소할까요?\n모집 중이면 다시 신청할 수 있습니다."}
+          confirmLabel="참여 취소"
+          cancelLabel="닫기"
+          danger
+          onCancel={() => setCancelId(null)}
+          onConfirm={() => cancelParticipation(cancelId)}
+        />
+      )}
 
       {/* 탭 콘텐츠 */}
       {tab !== "my" ? (

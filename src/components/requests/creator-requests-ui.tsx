@@ -145,10 +145,6 @@ export function CreatorRequestsUI({ openRequests, myWork, myApplied, userId, can
           hasApplied={myApplied.some((a) => a.request_id === selectedRequest.id)}
           canAct={canAct}
           onClose={() => setSelectedRequest(null)}
-          onSubmitSuccess={() => {
-            // Refresh: optimistically update status label shown
-            setSelectedRequest(null);
-          }}
         />
       )}
     </div>

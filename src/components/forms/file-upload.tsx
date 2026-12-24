@@ -2,7 +2,7 @@
 
 import { useState, useRef } from "react";
 import { IconUpload, IconX, IconFile, IconFilm } from "@/components/icons";
-import { uploadPrivateFile } from "@/lib/upload-client";
+import { UPLOAD_ACCEPT, uploadPrivateFile } from "@/lib/upload-client";
 
 interface UploadedFile { url: string; name: string; type: string; }
 
@@ -24,7 +24,7 @@ interface FileUploadProps {
  */
 export function FileUpload({
   name,
-  accept = "image/*,video/*",
+  accept = UPLOAD_ACCEPT,
   label = "파일 첨부",
   hint = "이미지 또는 동영상 파일을 업로드하세요.",
   className,

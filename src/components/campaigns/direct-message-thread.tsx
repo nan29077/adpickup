@@ -2,6 +2,7 @@
 
 import { useState, useTransition, useRef, useEffect } from "react";
 import type { CampaignDirectMessage } from "@/lib/schema";
+import { postJson } from "@/lib/client-request";
 
 interface Props {
   participationId: string;
@@ -86,30 +87,22 @@ export function DirectMessageThread({
     setTimeout(() => setToast(null), 3000);
   };
 
-  async function handleSend() {
+  function handleSend() {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || isPending) return;
     startTransition(async () => {
-      const res = await fetch("/api/campaigns/direct-messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          campaign_id: campaignId,
-          participation_id: participationId,
-          creator_id: creatorId,
-          from_role: currentUserRole,
-          from_name: currentUserName,
-          content: trimmed,
-        }),
-      });
-      if (res.ok) {
-        const newMsg = await res.json();
-        setMessages((prev) => (prev.some((m) => m.id === newMsg.id) ? prev : [...prev, newMsg]));
-        setText("");
-      } else {
-        const err = await res.json().catch(() => ({}));
-        showToast(err.error ?? "메시지 전송에 실패했습니다.");
-      }
+      const result = await postJson<CampaignDirectMessage>("/api/campaigns/direct-messages", {
+        campaign_id: campaignId,
+        participation_id: participationId,
+        creator_id: creatorId,
+        from_role: currentUserRole,
+        from_name: currentUserName,
+        content: trimmed,
+      }, "메시지 전송에 실패했습니다.");
+      if (!result.ok) return showToast(result.error);
+      const newMsg = result.data;
+      setMessages((prev) => (prev.some((m) => m.id === newMsg.id) ? prev : [...prev, newMsg]));
+      setText("");
     });
   }
 

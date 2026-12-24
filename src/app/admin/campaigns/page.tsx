@@ -330,13 +330,18 @@ export default async function AdminCampaignsPage({
                             제출 영상 확인
                           </a>
                         )}
+                        {(pt.participation_type === "video_production" ? pt.video_note : pt.deploy_note) && (
+                          <p className="mt-1 whitespace-pre-wrap text-sm text-gray-600 [overflow-wrap:anywhere]">
+                            회원 메모: {pt.participation_type === "video_production" ? pt.video_note : pt.deploy_note}
+                          </p>
+                        )}
                         {(pt.status === "deploy_submitted" || pt.status === "video_submitted") && (
                           <div className="flex flex-wrap gap-2 mt-2">
                             <form action={reviewParticipationAction}>
                               <input type="hidden" name="participation_id" value={pt.id} />
                               <input type="hidden" name="expected_status" value={pt.status} />
                               <input type="hidden" name="decision" value="approve" />
-                              <SubmitButton size="sm">승인 및 수익 지급</SubmitButton>
+                              <SubmitButton size="sm" confirmMessage={`${nameOf(db, pt.creator_id)}님의 작업을 승인할까요?\n승인하면 회원에게 수익이 지급되며 되돌릴 수 없습니다.`}>승인 및 수익 지급</SubmitButton>
                             </form>
                             <form className="flex flex-wrap gap-2" action={reviewParticipationAction}>
                               <input type="text" name="reason" required minLength={2} maxLength={500} aria-label="수정 요청 사유" placeholder="수정 요청 사유" />
@@ -356,7 +361,7 @@ export default async function AdminCampaignsPage({
                               <input type="hidden" name="participation_id" value={pt.id} />
                               <input type="hidden" name="expected_status" value={pt.status} />
                               <input type="hidden" name="decision" value="approve" />
-                              <SubmitButton size="sm">완료 처리 (수익 지급)</SubmitButton>
+                              <SubmitButton size="sm" confirmMessage={`${nameOf(db, pt.creator_id)}님의 작업을 승인할까요?\n승인하면 회원에게 수익이 지급되며 되돌릴 수 없습니다.`}>완료 처리 (수익 지급)</SubmitButton>
                             </form>
                           </div>
                         )}

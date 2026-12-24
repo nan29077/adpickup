@@ -28,13 +28,18 @@ export function AdminInquiries() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
+  /** 가장 최근에 보낸 조회 번호. 늦게 도착한 이전 조회가 다른 회원의 대화로 되돌리지 않게 한다 */
+  const loadSeq = useRef(0);
 
   const load = async (threadId?: string | null) => {
     const query = threadId ? `?thread_id=${encodeURIComponent(threadId)}` : "";
-    const response = await fetch(`/api/support${query}`, { cache: "no-store" });
-    if (!response.ok) return;
+    const seq = ++loadSeq.current;
+    const response = await fetch(`/api/support${query}`, { cache: "no-store" }).catch(() => null);
+    if (!response?.ok) return;
     const data = await response.json();
+    if (seq !== loadSeq.current) return;
     setThreads(data.threads ?? []);
     setSelectedId(data.selected_thread_id ?? null);
     setMessages(data.messages ?? []);
@@ -52,23 +57,31 @@ export function AdminInquiries() {
   }, [lastMessage]);
 
   const selectThread = (threadId: string) => {
+    if (threadId === selectedId) return;
     setSelectedId(threadId);
-    void load(threadId);
+    // 새 대화를 불러오는 동안 이전 회원의 대화와 쓰던 답변이 남아 잘못 보내지 않게 비운다
+    setMessages([]);
+    setInput("");
+    setError("");
   };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!selectedId || !input.trim() || sending) return;
     setSending(true);
+    setError("");
     try {
       const response = await fetch("/api/support", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ thread_id: selectedId, content: input.trim() }),
-      });
-      if (response.ok) {
+      }).catch(() => null);
+      if (response?.ok) {
         setInput("");
         await load(selectedId);
+      } else {
+        const data = await response?.json().catch(() => null);
+        setError(data?.error ?? "답변을 보내지 못했습니다. 연결을 확인하고 다시 시도해 주세요.");
       }
     } finally {
       setSending(false);
@@ -77,11 +90,12 @@ export function AdminInquiries() {
 
   const updateStatus = async (status: Thread["status"]) => {
     if (!selectedId) return;
-    await fetch("/api/support", {
+    const response = await fetch("/api/support", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ thread_id: selectedId, status }),
-    });
+    }).catch(() => null);
+    setError(response?.ok ? "" : "상태를 바꾸지 못했습니다. 다시 시도해 주세요.");
     await load(selectedId);
   };
 
@@ -135,6 +149,7 @@ export function AdminInquiries() {
             </div>
           ))}
         </div>
+        {error && <p role="alert" className="border-t border-red-100 bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
         <form onSubmit={submit} className="flex items-center gap-2 border-t border-gray-100 p-3 sm:p-4">
           <Input value={input} onChange={(event) => setInput(event.target.value)} maxLength={1000} aria-label="회원에게 보낼 답변" placeholder="답변을 입력하세요" className="flex-1" />
           <Button type="submit" disabled={sending || !input.trim()} className="h-11 w-11 shrink-0 p-0" aria-label="답변 보내기"><IconSend size={19} /></Button>

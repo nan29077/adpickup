@@ -801,9 +801,10 @@ test("수정 요청 내용과 취소 사유가 회원에게 전달된다", () =>
 });
 
 test("AI 숏츠 결과물은 저장소와 같은 폴더에서 읽는다", () => {
-  const media = read("src/app/api/ai-shorts/media/[id]/route.ts");
-  assert.match(media, /path\.resolve\(UPLOAD_DIR\)/);
-  assert.doesNotMatch(media, /process\.cwd\(\)/);
+  assert.match(read("src/app/api/ai-shorts/media/[id]/route.ts"), /return privateFileResponse\(/);
+  const response = read("src/lib/file-response.ts");
+  assert.match(response, /path\.resolve\(UPLOAD_DIR\)/);
+  assert.doesNotMatch(response, /process\.cwd\(\)/);
 });
 
 test("출금 신청은 관리자에게 알리고 쇼츠 링크는 유튜브 도메인만 받는다", () => {
@@ -962,4 +963,67 @@ test("크레딧 금액 뒤에 받침에 맞는 조사를 쓴다", () => {
   for (const file of ["src/lib/credit.ts", "src/lib/payment/effects.ts", "src/lib/actions/ai-admin-actions.ts", "src/components/ai-shorts/shorts-editor.tsx"]) {
     assert.doesNotMatch(read(file), /redit\([^)]*\)\}(?:[^`]{0,3})?(?:가|를) /, file);
   }
+});
+
+test("업로드 감사 로그만 남은 파일은 정리하고, 쓰이는 파일과 예전 파일은 지우지 않는다", async () => {
+  const source = read("src/lib/maintenance.ts").replace(/^import (?!type).*$/gm, "");
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
+  const { findOrphanUploads } = await import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"));
+  const file = (id, created_at, source = "upload") => ({ id, created_at, source });
+  const now = Date.parse("2027-01-10T00:00:00Z");
+  const db = {
+    private_files: [
+      file("orphan-file", "2027-01-01T00:00:00.000Z"), file("used-file", "2027-01-01T00:00:00.000Z"),
+      file("recent-file", "2027-01-09T00:00:00.000Z"), file("old-file", "2026-12-20T00:00:00.000Z"),
+      file("ai-file", "2027-01-01T00:00:00.000Z", "ai_shorts"),
+    ],
+    audit_logs: ["orphan-file", "used-file", "recent-file", "old-file"].map((id) => ({ action: "upload_private_file", target_id: id })),
+    ad_campaigns: [{ attachment_file_data: "/api/files/used-file" }],
+  };
+  assert.deepEqual(findOrphanUploads(db, now).map((f) => f.id), ["orphan-file"]);
+});
+
+test("SNS 채널은 고른 플랫폼의 주소만 등록하고 블로그는 주소를 제한하지 않는다", async () => {
+  const { isPostOnPlatform } = await loadPureModule("src/lib/post-url.ts");
+  assert.equal(isPostOnPlatform("https://www.instagram.com/me", "youtube"), false);
+  assert.equal(isPostOnPlatform("https://m.youtube.com/@me", "youtube"), true);
+  assert.equal(isPostOnPlatform("https://youtube.com.evil.example/@me", "youtube"), false);
+  assert.equal(isPostOnPlatform("https://me.tistory.com", "blog"), true);
+  assert.match(read("src/lib/actions/social-actions.ts"), /if \(!isPostOnPlatform\(channelUrl, platform\)\)/);
+});
+
+test("비공개 영상은 구간 요청(Range)을 지원하고 권한 확인 뒤에만 보낸다", () => {
+  const response = read("src/lib/file-response.ts");
+  assert.match(response, /status: 206/);
+  assert.match(response, /status: 416/);
+  const route = read("src/app/api/files/[id]/route.ts");
+  assert.ok(route.indexOf("파일 접근 권한이 없습니다") < route.indexOf("return privateFileResponse("));
+  assert.match(route, /cacheControl: "private, no-store"/);
+});
+
+test("화면의 요청은 통신이 끊겨도 예외 대신 안내 문구를 돌려준다", async () => {
+  const { postJson } = await loadPureModule("src/lib/client-request.ts");
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => { throw new TypeError("offline"); };
+    assert.deepEqual(await postJson("/x", {}), { ok: false, error: "인터넷 연결을 확인하고 다시 시도해 주세요." });
+    globalThis.fetch = async () => new Response("<html>", { status: 502 });
+    assert.deepEqual(await postJson("/x", {}, "실패"), { ok: false, error: "실패" });
+    globalThis.fetch = async () => Response.json({ error: "이미 신청했습니다." }, { status: 409 });
+    assert.deepEqual(await postJson("/x"), { ok: false, error: "이미 신청했습니다." });
+    globalThis.fetch = async () => Response.json({ id: "p1" });
+    assert.deepEqual(await postJson("/x"), { ok: true, data: { id: "p1" } });
+  } finally {
+    globalThis.fetch = original;
+  }
+  for (const file of ["campaigns/creator-campaigns-ui", "campaigns/direct-message-thread", "requests/request-detail-modal"]) {
+    assert.match(read(`src/components/${file}.tsx`), /postJson/);
+  }
+});
+
+test("출금 반려 사유를 회원에게 전하고 승인한 신청도 이체 전에는 반려할 수 있다", () => {
+  const page = read("src/app/admin/payouts/page.tsx");
+  assert.match(page, /p\.status === "requested" \|\| p\.status === "approved"\) && \([\s\S]*?value="reject"[\s\S]*?name="memo" required/);
+  assert.match(read("src/lib/actions/admin-actions.ts"), /pr\.admin_memo = String\(fd\.get\("memo"\)/);
+  assert.match(read("src/app/creator/wallet/page.tsx"), /p\.status === "rejected" && p\.admin_memo/);
 });

@@ -376,6 +376,7 @@ export async function processPayoutAction(fd: FormData): Promise<void> {
       changed = true;
     } else if (decision === "reject" && (pr.status === "requested" || pr.status === "approved")) {
       pr.status = "rejected";
+      pr.admin_memo = String(fd.get("memo") || "").trim().slice(0, 300) || null;
       pr.processed_at = now();
       // 반려 시 묶었던 금액을 available 로 환원
       const w = db.wallets.find((x) => x.user_id === pr.user_id);
@@ -410,7 +411,7 @@ export async function processPayoutAction(fd: FormData): Promise<void> {
     notifyUser(db, {
       recipientId: pr.user_id,
       title: decision === "approve" ? "출금 신청이 승인되었습니다" : decision === "paid" ? "출금이 완료되었습니다" : "출금 신청이 반려되었습니다",
-      message: `${pr.amount.toLocaleString("ko-KR")}원${decision === "reject" ? " · 신청 금액은 지급가능 잔액으로 환원되었습니다." : ""}${decision === "paid" && pr.withholding ? ` · 세금 ${(pr.withholding.income_tax + pr.withholding.local_tax).toLocaleString("ko-KR")}원을 뺀 ${pr.withholding.net_amount.toLocaleString("ko-KR")}원을 보냈습니다.` : ""}`,
+      message: `${pr.amount.toLocaleString("ko-KR")}원${decision === "reject" ? `${pr.admin_memo ? ` · 사유: ${pr.admin_memo}` : ""} · 신청 금액은 지급가능 잔액으로 환원되었습니다.` : ""}${decision === "paid" && pr.withholding ? ` · 세금 ${(pr.withholding.income_tax + pr.withholding.local_tax).toLocaleString("ko-KR")}원을 뺀 ${pr.withholding.net_amount.toLocaleString("ko-KR")}원을 보냈습니다.` : ""}`,
       link: "/creator/wallet",
     });
     audit(db, {

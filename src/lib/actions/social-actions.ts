@@ -8,7 +8,7 @@ import { ALL_SOCIAL_PLATFORMS, SOCIAL_PLATFORM_LABELS, type SocialPlatform } fro
 import { isHttpUrl } from "../url";
 import { channelWorkCount } from "../campaign-eligibility";
 import { notifyAdmins } from "../campaign-workflow";
-import { channelKey } from "../post-url";
+import { channelKey, isPostOnPlatform } from "../post-url";
 import type { ActionState } from "@/components/form";
 
 const now = () => new Date().toISOString();
@@ -24,6 +24,10 @@ export async function addSocialAction(_prev: ActionState, fd: FormData): Promise
   // javascript: 등 위험 스킴 차단 — http(s) 채널 주소만 허용
   if (!isHttpUrl(channelUrl) || channelUrl.length > 500) {
     return { ok: false, message: "채널 URL을 확인하세요.", fieldErrors: { channel_url: "https:// 로 시작하는 채널 주소를 입력하세요." } };
+  }
+  if (!isPostOnPlatform(channelUrl, platform)) {
+    const label = SOCIAL_PLATFORM_LABELS[platform];
+    return { ok: false, message: "채널 URL을 확인하세요.", fieldErrors: { channel_url: `${label} 주소가 아닙니다. 플랫폼 선택과 주소를 확인하세요.` } };
   }
   if (!Number.isSafeInteger(followers) || followers < 0) {
     return { ok: false, message: "팔로워 수를 확인하세요.", fieldErrors: { follower_count: "0 이상의 숫자로 입력하세요." } };

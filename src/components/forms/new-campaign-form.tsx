@@ -12,6 +12,7 @@ import { PLATFORM_LABELS, type SocialPlatform } from "@/lib/schema";
 import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
 import { formatKRW, formatPoint } from "@/lib/money";
 import { isHttpUrl } from "@/lib/url";
+import { KPI_LABELS } from "@/lib/kpi";
 import type { CampaignFormFile, CampaignFormValues, CampaignFormVideo } from "@/lib/campaign-form";
 import { addDays, DEFAULT_SUBMISSION_DAYS, MAX_SUBMISSION_DAYS } from "@/lib/deadlines";
 import { FileUpload } from "./file-upload";
@@ -64,14 +65,7 @@ const MIN_FOLLOWERS_OPTIONS = [
   { value: "1m", label: "100만+" },
 ];
 
-const KPI_OPTIONS = [
-  { value: "views", label: "조회수" },
-  { value: "likes", label: "좋아요" },
-  { value: "comments", label: "댓글" },
-  { value: "shares", label: "공유" },
-  { value: "link_clicks", label: "링크클릭" },
-  { value: "conversions", label: "전환수" },
-];
+const KPI_OPTIONS = Object.entries(KPI_LABELS).map(([value, label]) => ({ value, label }));
 
 const STEP_LABELS = [
   "브랜드 정보",
@@ -505,6 +499,9 @@ function CampaignForm({
     : !deadlineValid ? `제출 마감일은 모집 종료일부터 ${MAX_SUBMISSION_DAYS}일 안에서 선택해 주세요.`
     : null;
   const stepProblem = countProblem ?? dateProblem;
+  const urlProblem = (value: string) => value.trim() && !isHttpUrl(value.trim()) ? "https:// 로 시작하는 전체 주소를 입력해 주세요." : null;
+  const websiteProblem = urlProblem(websiteUrl);
+  const utmProblem = useUtm ? urlProblem(utmLink) : null;
 
   const steps = useRef<HTMLDivElement>(null);
   function moveStep(next: number) {
@@ -531,7 +528,7 @@ function CampaignForm({
           <input type="hidden" name="description" value={description} />
           <input type="hidden" name="brand_name" value={brandName} />
           <input type="hidden" name="industry" value={industry} />
-          <input type="hidden" name="website_url" value={websiteUrl} />
+          <input type="hidden" name="website_url" value={websiteUrl.trim()} />
           <input type="hidden" name="campaign_type" value={type} />
           <input type="hidden" name="distribution_count" value={needsDeployment ? deployCount : 0} />
           <input type="hidden" name="video_production_count" value={needsVideoProduction ? videoProductionCount : 0} />
@@ -569,7 +566,7 @@ function CampaignForm({
           {brandNoAdult && <input type="hidden" name="brand_no_adult" value="on" />}
           {brandNoViolence && <input type="hidden" name="brand_no_violence" value="on" />}
           {brandNoPolitics && <input type="hidden" name="brand_no_politics" value="on" />}
-          {useUtm && <input type="hidden" name="utm_link" value={utmLink} />}
+          {useUtm && <input type="hidden" name="utm_link" value={utmLink.trim()} />}
           {usePromoCode && <input type="hidden" name="promo_code" value={promoCode} />}
           <input type="hidden" name="kpi_goals" value={kpiGoalsJson} />
           {allTermsAgreed && <input type="hidden" name="terms_agreed" value="on" />}
@@ -603,7 +600,9 @@ function CampaignForm({
                   value={websiteUrl}
                   onChange={(e) => setWebsiteUrl(e.target.value)}
                   placeholder="https://..."
+                  aria-invalid={!!websiteProblem}
                 />
+                {websiteProblem && <p role="status" className="mt-1 text-sm font-medium text-amber-800">{websiteProblem}</p>}
               </Field>
               <Field label={`${noun} 제목`} required>
                 <Input
@@ -621,7 +620,7 @@ function CampaignForm({
                   rows={3}
                 />
               </Field>
-              <NavRow onNext={goNext} nextDisabled={!brandName.trim() || !title.trim()} />
+              <NavRow onNext={goNext} nextDisabled={!brandName.trim() || !title.trim() || !!websiteProblem} />
             </div>
           )}
 
@@ -868,7 +867,7 @@ function CampaignForm({
               )}
               {!editing && !showVideoUpload && type !== "distribute_existing_video" && (
                 <Field label="참고 파일 첨부 (선택)" hint="이미지 또는 영상 파일을 첨부할 수 있습니다.">
-                  <FileUpload name="attachment" initial={init.attachment} onChange={setAttachment} accept="image/*,video/*" label="파일 업로드" hint="이미지 또는 동영상 (선택)" />
+                  <FileUpload name="attachment" initial={init.attachment} onChange={setAttachment} label="파일 업로드" hint="jpg·png·webp 이미지 또는 mp4·mov 영상, 25MB 이하 (선택)" />
                 </Field>
               )}
               {stepProblem && <p role="status" className="text-right text-sm font-medium text-amber-800">{stepProblem}</p>}
@@ -1006,7 +1005,10 @@ function CampaignForm({
                     UTM 링크 포함 요청
                   </label>
                   {useUtm && (
-                    <Input value={utmLink} onChange={(e) => setUtmLink(e.target.value)} placeholder="https://example.com?utm_source=adpickup" />
+                    <div>
+                      <Input value={utmLink} onChange={(e) => setUtmLink(e.target.value)} aria-label="UTM 링크" aria-invalid={!!utmProblem} placeholder="https://example.com?utm_source=adpickup" />
+                      {utmProblem && <p role="status" className="mt-1 text-sm font-medium text-amber-800">{utmProblem}</p>}
+                    </div>
                   )}
                   <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
                     <input type="checkbox" checked={usePromoCode} onChange={(e) => setUsePromoCode(e.target.checked)} className="h-4 w-4 rounded border-gray-300 accent-brand-purple" />
@@ -1037,7 +1039,7 @@ function CampaignForm({
                   </div>
                 </div>
               </SubCard>
-              <NavRow onPrev={goPrev} onNext={goNext} />
+              <NavRow onPrev={goPrev} onNext={goNext} nextDisabled={!!utmProblem} />
             </div>
           )}
 

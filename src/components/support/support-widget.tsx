@@ -169,7 +169,12 @@ export function SupportWidget({ isAuthenticated, audience, launcherLabel = "문�
   launcherLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([greeting]);
+  /** 서버에 저장된 상담 내용 */
+  const [saved, setSaved] = useState<Message[]>([]);
+  /** 이 화면에만 있는 메시지(FAQ 답변, 비회원 대화, 오류 안내). 상담 내용을 새로 불러와도 지우지 않는다 */
+  const [local, setLocal] = useState<Message[]>([]);
+  const messages = [greeting, ...[...saved, ...local].sort((a, b) => a.created_at.localeCompare(b.created_at))];
+  const lastMessageId = messages[messages.length - 1].id;
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [availability, setAvailability] = useState<SupportAvailability | null>(null);
@@ -220,19 +225,19 @@ export function SupportWidget({ isAuthenticated, audience, launcherLabel = "문�
   }, [open]);
 
   const loadAvailability = async () => {
-    const response = await fetch("/api/support?availability=1", { cache: "no-store" });
-    if (!response.ok) return;
+    const response = await fetch("/api/support?availability=1", { cache: "no-store" }).catch(() => null);
+    if (!response?.ok) return;
     const data = await response.json();
     setAvailability(data.availability ?? null);
   };
 
   const loadMessages = async () => {
     if (!isAuthenticated) return;
-    const response = await fetch("/api/support", { cache: "no-store" });
-    if (!response.ok) return;
+    const response = await fetch("/api/support", { cache: "no-store" }).catch(() => null);
+    if (!response?.ok) return;
     const data = await response.json();
     setAvailability(data.availability ?? null);
-    setMessages(data.messages?.length ? [greeting, ...data.messages] : [greeting]);
+    setSaved(data.messages ?? []);
   };
 
   useEffect(() => {
@@ -254,10 +259,10 @@ export function SupportWidget({ isAuthenticated, audience, launcherLabel = "문�
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, open]);
+  }, [lastMessageId, open]);
 
   const addBotMessage = (content: string) => {
-    setMessages((current) => [
+    setLocal((current) => [
       ...current,
       {
         id: `bot-${Date.now()}`,
@@ -269,7 +274,7 @@ export function SupportWidget({ isAuthenticated, audience, launcherLabel = "문�
   };
 
   const addUserMessage = (content: string) => {
-    setMessages((current) => [
+    setLocal((current) => [
       ...current,
       {
         id: `user-${Date.now()}`,
@@ -298,15 +303,15 @@ export function SupportWidget({ isAuthenticated, audience, launcherLabel = "문�
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: value }),
-      });
-      if (response.ok) {
+      }).catch(() => null);
+      if (response?.ok) {
         await loadMessages();
       } else {
-        const data = await response.json().catch(() => ({}));
-        if (data.availability) setAvailability(data.availability);
-        if (data.error) {
-          addBotMessage(String(data.error));
-        }
+        // 보내지 못한 글은 다시 보낼 수 있게 입력란에 되돌린다
+        setInput((current) => current || value);
+        const data = await response?.json().catch(() => null);
+        if (data?.availability) setAvailability(data.availability);
+        addBotMessage(String(data?.error ?? "문의를 보내지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요."));
       }
     } finally {
       setSending(false);

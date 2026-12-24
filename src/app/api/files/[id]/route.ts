@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { authorizeApi } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { storage } from "@/lib/storage";
+import { privateFileResponse } from "@/lib/file-response";
 
-export async function GET(_: Request, ctx: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const params = await ctx.params;
   // 로그인 + 활성 계정(가입비 미결제 pending·정지 계정 제외)만 허용
   const auth = await authorizeApi();
@@ -47,22 +47,5 @@ export async function GET(_: Request, ctx: { params: Promise<{ id: string }> }) 
   if (user.role !== "admin" && file.owner_id !== user.id && !relatedDelivery && !relatedParticipation && !relatedPoolVideo && !relatedAttachment && !relatedSubmission) {
     return NextResponse.json({ error: "파일 접근 권한이 없습니다." }, { status: 403 });
   }
-  try {
-    const buf = await storage.get(file.storage_name);
-    // Buffer → Uint8Array 캐스트: Next.js 14 BodyInit 타입과 호환
-    return new NextResponse(new Uint8Array(buf) as BodyInit, {
-      headers: {
-        "Content-Type": file.mime_type,
-        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.original_name)}`,
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === "FORBIDDEN") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-    return NextResponse.json({ error: "파일을 읽을 수 없습니다." }, { status: 404 });
-  }
+  return privateFileResponse(req, file, { download: true, cacheControl: "private, no-store" });
 }

@@ -9,6 +9,8 @@ import { applyRequestAction, cancelApplicationAction } from "@/lib/actions/reque
 import type { CustomVideoRequest } from "@/lib/schema";
 import { formatKRW } from "@/lib/money";
 import { safeHref } from "@/lib/url";
+import { postJson } from "@/lib/client-request";
+import { CLIENT_MAX_UPLOAD_MB, CREATOR_UPLOAD_URL, uploadPrivateFile, VIDEO_ACCEPT } from "@/lib/upload-client";
 
 const PLATFORM_LABELS: Record<string, string> = {
   youtube: "YouTube",
@@ -66,7 +68,6 @@ interface Props {
   /** 프로회원 여부 — 일반회원은 신청·제출 버튼을 보이지 않는다 */
   canAct?: boolean;
   onClose: () => void;
-  onSubmitSuccess?: () => void;
 }
 
 export function RequestDetailModal({
@@ -76,7 +77,6 @@ export function RequestDetailModal({
   hasApplied = false,
   canAct = true,
   onClose,
-  onSubmitSuccess,
 }: Props) {
   const router = useRouter();
   const [proposal, setProposal] = useState("");
@@ -84,7 +84,7 @@ export function RequestDetailModal({
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState(request.submitted_video_url ?? "");
   const [submitMessage, setSubmitMessage] = useState("");
-  const [uploading, setUploading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -141,38 +141,22 @@ export function RequestDetailModal({
     setTimeout(() => setToast(null), 3000);
   }
 
-  async function handleUploadAndSubmit() {
-    let finalUrl = videoUrl;
-
-    if (videoFile) {
-      setUploading(true);
-      const fd = new FormData();
-      fd.append("file", videoFile);
-      const res = await fetch("/api/creator/requests/upload", { method: "POST", body: fd }).catch(() => null);
-      const data = (await res?.json().catch(() => ({})) ?? {}) as { url?: string; error?: string };
-      setUploading(false);
-      if (!res?.ok || !data.url) { showToast(data.error ?? "업로드에 실패했습니다. 잠시 후 다시 시도해 주세요."); return; }
-      finalUrl = data.url;
-      setVideoUrl(finalUrl);
-    }
-
-    if (!finalUrl) { showToast("영상 파일 또는 URL을 입력해주세요"); return; }
-
+  function handleUploadAndSubmit() {
+    if (!videoFile && !videoUrl.trim()) { showToast("영상 파일 또는 URL을 입력해주세요"); return; }
     startTransition(async () => {
-      const res = await fetch(`/api/creator/requests/${request.id}/submit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ creator_id: userId, video_url: finalUrl, message: submitMessage }),
-      });
-      if (res.ok) {
-        showToast("결과물을 제출했습니다!");
-        router.refresh();
-        onSubmitSuccess?.();
-        setTimeout(onClose, 1500);
-      } else {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        showToast(data.error ?? "제출에 실패했습니다");
+      let finalUrl = videoUrl.trim();
+      if (videoFile) {
+        const upload = await uploadPrivateFile(videoFile, CREATOR_UPLOAD_URL);
+        if ("error" in upload) return showToast(upload.error);
+        finalUrl = upload.url;
       }
+      const result = await postJson(`/api/creator/requests/${request.id}/submit`,
+        { creator_id: userId, video_url: finalUrl, message: submitMessage }, "제출에 실패했습니다");
+      if (!result.ok) return showToast(result.error);
+      setSubmitted(true);
+      showToast("결과물을 제출했습니다!");
+      router.refresh();
+      setTimeout(onClose, 1500);
     });
   }
 
@@ -366,7 +350,7 @@ export function RequestDetailModal({
               {/* File upload */}
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
-                  영상 파일 업로드 (mp4, mov)
+                  영상 파일 업로드 (mp4·mov, {CLIENT_MAX_UPLOAD_MB}MB 이하)
                 </label>
                 <div
                   className="flex items-center gap-3 cursor-pointer rounded-xl border-2 border-dashed border-[#d9d2fa] bg-white p-3 hover:border-brand-purple transition-colors"
@@ -375,7 +359,7 @@ export function RequestDetailModal({
                   <input
                     ref={fileRef}
                     type="file"
-                    accept="video/mp4,video/quicktime"
+                    accept={VIDEO_ACCEPT}
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
@@ -416,10 +400,10 @@ export function RequestDetailModal({
 
               <button
                 onClick={handleUploadAndSubmit}
-                disabled={isPending || uploading || (!videoFile && !videoUrl.trim())}
+                disabled={isPending || submitted || (!videoFile && !videoUrl.trim())}
                 className="w-full rounded-xl bg-brand-purple py-2.5 text-sm font-semibold text-white hover:bg-[#532bd9] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {uploading ? "업로드 중..." : isPending ? "제출 중..." : "결과물 제출하기"}
+                {isPending ? "제출 중..." : submitted ? "제출 완료" : "결과물 제출하기"}
               </button>
             </div>
           )}
