@@ -564,7 +564,7 @@ export function reviewParticipation(
     }
     participation.status = "cancelled";
     participation.cancelled_by = "reviewer";
-    participation.rejection_reason = trimmedReason || "운영자가 선발을 취소했습니다.";
+    participation.rejection_reason = trimmedReason || (isAgency(actor) ? "대행사가 선발을 취소했습니다." : "운영팀이 선발을 취소했습니다.");
     releaseVideo(db, participation.id); // 배정 영상을 풀에 반납
   } else {
     return fail(409, `현재 상태(${statusLabel(participation.status)})에서는 처리할 수 없습니다.`);

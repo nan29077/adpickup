@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
 import type { ProjectView } from "@/lib/ai/projects";
+import { newClipShotIds } from "@/lib/ai/draft-sync";
 import type { AiCapability, ShortsShot } from "@/lib/schema";
 
 // ===========================================================================
@@ -71,6 +72,7 @@ export function ShortsEditor({
 }) {
   const router = useRouter();
   const [view, setView] = useState<View>(initial);
+  const viewRef = useRef<View>(initial); // 직전에 받은 서버 내용 (새로 생긴 AI 영상을 찾을 때 비교)
   const [draft, setDraft] = useState<Draft>(() => toDraft(initial));
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -100,8 +102,12 @@ export function ShortsEditor({
     if (!res.ok) return;
     const next = (await res.json()) as View;
     setView(next);
-    // 편집 중이 아니면 서버 내용으로 맞추고, 편집 중이면 새로 생긴/사라진 컷만 반영하지 않는다
+    // 편집 중이 아니면 서버 내용으로 맞추고, 편집 중이면 작성 중인 글을 유지한다.
+    // 단, 그 사이 새로 만들어진 AI 영상은 사용 여부를 맞춰 준다 (안 맞추면 다음 저장이 새 영상을 '사용 안 함'으로 덮어쓴다)
+    const newClips = newClipShotIds(viewRef.current.project.shots, next.project.shots);
+    viewRef.current = next;
     if (!dirtyRef.current) setDraft(toDraft(next));
+    else if (newClips.size) setDraft((d) => ({ ...d, shots: d.shots.map((s) => (s.id && newClips.has(s.id) ? { ...s, use_video: true } : s)) }));
   }, [p.id]);
 
   // 진행 중인 작업이 있으면 2.5초마다 새로 고침
@@ -261,7 +267,7 @@ export function ShortsEditor({
       if (!res.ok) throw new Error(data.error || "시작하지 못했습니다.");
       setConfirm(null);
       clearShotErrors(confirm.shotIds);
-      setNotice({ ok: true, text: data.held > 0 ? `${credit(data.held)}를 예약하고 시작했습니다. 완료되면 실제 사용량만 차감됩니다.` : "시작했습니다." });
+      setNotice({ ok: true, text: data.held > 0 ? `${credit(data.held)}을 예약하고 시작했습니다. 완료되면 실제 사용량만 차감됩니다.` : "시작했습니다." });
       await refresh();
     } catch (err) {
       const text = (err as Error).message;
@@ -357,7 +363,7 @@ export function ShortsEditor({
           <JobState job={view.scriptJob} label="대본" />
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <label className="sm:col-span-4">
+          <label className="sm:col-span-2 xl:col-span-4">
             <span className="mb-1 block text-sm font-medium text-gray-700">주제</span>
             <Textarea value={draft.topic} onChange={(e) => edit("topic", e.target.value)} disabled={readOnly} maxLength={300} className="min-h-[60px]" />
           </label>

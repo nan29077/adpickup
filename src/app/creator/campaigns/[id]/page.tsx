@@ -276,7 +276,7 @@ export default async function CreatorCampaignDetailPage({
                     {myDeployPt.status === "deploy_submitted" && "제출 완료. 운영자 검토 중입니다."}
                     {myDeployPt.status === "deploy_approved" && "승인 완료!"}
                     {myDeployPt.status === "completed" && "완료! 수익이 지급되었습니다."}
-                    {cancelledByReviewer(myDeployPt) && `선발이 취소되었습니다${myDeployPt.rejection_reason ? ` — ${myDeployPt.rejection_reason}` : ""}. 이 캠페인에는 다시 신청할 수 없습니다.`}
+                    {cancelledByReviewer(myDeployPt) && `선발이 취소되었습니다. 이 캠페인에는 다시 신청할 수 없습니다.${myDeployPt.rejection_reason ? ` (사유: ${myDeployPt.rejection_reason})` : ""}`}
                   </div>
                 )}
 
@@ -340,7 +340,7 @@ export default async function CreatorCampaignDetailPage({
                     {myVideoPt.status === "video_submitted" && "제출 완료. 운영자 검토 중입니다."}
                     {myVideoPt.status === "video_approved" && "영상 승인 완료!"}
                     {myVideoPt.status === "completed" && "완료! 수익이 지급되었습니다."}
-                    {cancelledByReviewer(myVideoPt) && `선발이 취소되었습니다${myVideoPt.rejection_reason ? ` — ${myVideoPt.rejection_reason}` : ""}. 이 캠페인에는 다시 신청할 수 없습니다.`}
+                    {cancelledByReviewer(myVideoPt) && `선발이 취소되었습니다. 이 캠페인에는 다시 신청할 수 없습니다.${myVideoPt.rejection_reason ? ` (사유: ${myVideoPt.rejection_reason})` : ""}`}
                   </div>
                 )}
 

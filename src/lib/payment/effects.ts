@@ -113,7 +113,7 @@ export function applyPaymentEffects(db: Database, payment: Payment): void {
       notifyUser(db, {
         recipientId: payment.user_id,
         title: "크레딧 충전 완료",
-        message: `${formatCredit(credit)}${bonus > 0 ? ` + 보너스 ${formatCredit(bonus)}` : ""}가 충전되었습니다.`,
+        message: `${formatCredit(credit)}${bonus > 0 ? ` + 보너스 ${formatCredit(bonus)}` : ""}이 충전되었습니다.`,
         link: "/creator/credit",
       });
       break;

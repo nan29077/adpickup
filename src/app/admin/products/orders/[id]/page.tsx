@@ -96,26 +96,25 @@ export default async function OrderDetailPage({ params: paramsP }: { params: Pro
       {o.status !== "cancelled" && o.status !== "delivered" && (
         <Card>
           <h2 className="mb-3 text-base font-bold">배송 처리</h2>
-          {o.status === "shipped" ? (
-            <form action={setOrderStatusAction} className="flex items-center gap-3">
+          <form action={updateOrderShippingAction} className="ops-compact-form flex flex-wrap items-end gap-3">
+            <input type="hidden" name="order_id" value={o.id} />
+            <div>
+              <label htmlFor="courier" className="mb-1 block text-sm font-medium text-gray-700">택배사</label>
+              <Select key={o.courier ?? "none"} id="courier" name="courier" defaultValue={o.courier ?? COURIERS[0]} className="w-40">
+                {(o.courier && !COURIERS.includes(o.courier) ? [o.courier, ...COURIERS] : COURIERS).map((c) => <option key={c} value={c}>{c}</option>)}
+              </Select>
+            </div>
+            <div>
+              <label htmlFor="tracking-no" className="mb-1 block text-sm font-medium text-gray-700">운송장 번호</label>
+              <Input key={o.tracking_no ?? "none"} id="tracking-no" name="tracking_no" required inputMode="numeric" placeholder="숫자만 입력" defaultValue={o.tracking_no ?? ""} className="w-48" />
+            </div>
+            <SubmitButton variant={o.status === "shipped" ? "outline" : "primary"}>{o.status === "shipped" ? "운송장 수정" : "발송 처리"}</SubmitButton>
+          </form>
+          {o.status !== "preparing" && (
+            <form action={setOrderStatusAction} className="mt-4 flex items-center gap-3">
               <input type="hidden" name="order_id" value={o.id} />
-              <input type="hidden" name="status" value="delivered" />
-              <SubmitButton>배송완료 처리</SubmitButton>
-            </form>
-          ) : (
-            <form action={updateOrderShippingAction} className="ops-compact-form flex flex-wrap items-end gap-3">
-              <input type="hidden" name="order_id" value={o.id} />
-              <div>
-                <label htmlFor="courier" className="mb-1 block text-sm font-medium text-gray-700">택배사</label>
-                <Select id="courier" name="courier" defaultValue={COURIERS[0]} className="w-40">
-                  {COURIERS.map((c) => <option key={c} value={c}>{c}</option>)}
-                </Select>
-              </div>
-              <div>
-                <label htmlFor="tracking-no" className="mb-1 block text-sm font-medium text-gray-700">운송장 번호</label>
-                <Input id="tracking-no" name="tracking_no" required inputMode="numeric" placeholder="숫자만 입력" className="w-48" />
-              </div>
-              <SubmitButton>발송 처리</SubmitButton>
+              <input type="hidden" name="status" value={o.status === "shipped" ? "delivered" : "preparing"} />
+              <SubmitButton variant={o.status === "shipped" ? "primary" : "outline"}>{o.status === "shipped" ? "배송완료 처리" : "상품준비 처리"}</SubmitButton>
             </form>
           )}
           {o.status !== "shipped" && (

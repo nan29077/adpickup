@@ -892,3 +892,26 @@ test("대행사만 로그인할 수 있고 예전 실행사 계정과 다른 대
   assert.match(points, /export async function adjustPointsAction[\s\S]*?await requireAdmin\(\)[\s\S]*?action: "adjust_points"/);
   assert.match(read("src/app/admin/points/page.tsx"), /await requireAdmin\(\)/);
 });
+
+test("편집 중에 새 AI 영상이 완성되면 다음 저장이 그 영상을 사용 안 함으로 되돌리지 않는다", async () => {
+  const { newClipShotIds } = await loadPureModule("src/lib/ai/draft-sync.ts");
+  const before = [{ id: "a", video_file_id: null, use_video: false }, { id: "b", video_file_id: "v1", use_video: false }, { id: "c", video_file_id: "v2", use_video: true }];
+  const after = [{ id: "a", video_file_id: "n1", use_video: true }, { id: "b", video_file_id: "v1", use_video: true }, { id: "c", video_file_id: "n2", use_video: true }];
+  // 새로 만든 영상(a)과 다시 만든 영상(c)만 맞추고, 그대로인 컷(b)은 편집한 선택을 유지한다
+  assert.deepEqual([...newClipShotIds(before, after)], ["a", "c"]);
+  assert.deepEqual([...newClipShotIds(after, after)], []);
+  assert.match(read("src/components/ai-shorts/shorts-editor.tsx"), /newClipShotIds\(viewRef\.current\.project\.shots, next\.project\.shots\)/);
+});
+
+test("쇼츠 주문은 상품준비 처리와 발송 후 운송장 수정을 화면에서 할 수 있다", () => {
+  const page = read("src/app/admin/products/orders/[id]/page.tsx");
+  assert.match(page, /상품준비 처리/);
+  assert.match(page, /운송장 수정/);
+  assert.match(page, /defaultValue=\{o\.tracking_no \?\? ""\}/);
+});
+
+test("크레딧 금액 뒤에 받침에 맞는 조사를 쓴다", () => {
+  for (const file of ["src/lib/credit.ts", "src/lib/payment/effects.ts", "src/lib/actions/ai-admin-actions.ts", "src/components/ai-shorts/shorts-editor.tsx"]) {
+    assert.doesNotMatch(read(file), /redit\([^)]*\)\}(?:[^`]{0,3})?(?:가|를) /, file);
+  }
+});

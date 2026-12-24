@@ -134,7 +134,7 @@ export function holdCredit(db: Database, params: { userId: string; amount: numbe
   const total = w.paid_balance + w.bonus_balance;
   if (total < params.amount) {
     throw new CreditError(
-      `크레딧이 부족합니다. ${formatCredit(params.amount)}가 필요하고 사용 가능한 크레딧은 ${formatCredit(total)}입니다.`,
+      `크레딧이 부족합니다. ${formatCredit(params.amount)}이 필요하고 사용 가능한 크레딧은 ${formatCredit(total)}입니다.`,
       402,
       "insufficient_credit"
     );

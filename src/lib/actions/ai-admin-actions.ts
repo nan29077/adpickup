@@ -423,7 +423,7 @@ export async function adjustCreditAction(_prev: ActionState, fd: FormData): Prom
       notifyUser(db, {
         recipientId: user.id,
         title: mode === "grant" ? "크레딧 지급" : "크레딧 회수",
-        message: `${formatCredit(amount)}가 ${mode === "grant" ? "지급" : "회수"}되었습니다. 사유: ${memo}`,
+        message: `${formatCredit(amount)}이 ${mode === "grant" ? "지급" : "회수"}되었습니다. 사유: ${memo}`,
         link: "/creator/credit",
       });
     });
@@ -431,7 +431,7 @@ export async function adjustCreditAction(_prev: ActionState, fd: FormData): Prom
     return { ok: false, message: error instanceof CreditError ? error.message : "처리하지 못했습니다." };
   }
   revalidatePath("/admin/ai-shorts/credit");
-  return { ok: true, message: `${email} 에게 ${formatCredit(amount)}를 ${mode === "grant" ? "지급" : "회수"}했습니다.` };
+  return { ok: true, message: `${email} 에게 ${formatCredit(amount)}을 ${mode === "grant" ? "지급" : "회수"}했습니다.` };
 }
 
 export async function getKinds() {
