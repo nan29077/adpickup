@@ -498,7 +498,8 @@ test("payments: production mock shows notice, stale signup fee cancelled, concur
   assert.match(actions, /cancel_reason: "fee_changed"/);
   assert.match(actions, /confirm_lock !== lockToken/);
   assert.match(actions, /status === "paid"\)\) return;/); // 이미 낸 가입비 재결제 방지
-  assert.match(read("src/components/mock-checkout.tsx"), /온라인 결제를 준비 중입니다/);
+  assert.match(read("src/components/mock-checkout.tsx"), /<PaymentNotice ready=\{ready\}/);
+  assert.match(read("src/components/payment-choice.tsx"), /온라인 결제를 준비 중입니다/);
 });
 
 test("signup requires the verification cookie of the browser that verified the email", () => {

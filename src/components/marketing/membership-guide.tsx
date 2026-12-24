@@ -11,7 +11,7 @@ export function MembershipGuide({ db, user }: { db: Database; user: Profile | nu
   const creator = user?.role === "creator";
   const pro = creator && isProMember(db, user);
   const cta = !user ? ["회원가입하기", "/signup"]
-    : creator ? pro ? ["캠페인 찾아보기", "/creator/campaigns"] : ["가입비 결제하기", "/payment/activate"]
+    : creator ? pro ? ["캠페인 찾아보기", "/creator/campaigns"] : ["가입비 결제하기", "/creator/upgrade"]
     : user.role === "advertiser" ? ["대행사 포인트 관리", "/agency/points"]
     : ["결제 관리", "/admin/payments"];
 
@@ -38,7 +38,7 @@ export function MembershipGuide({ db, user }: { db: Database; user: Profile | nu
         <div>
           <BadgeCheck aria-hidden />
           <div><h3>프로회원 <span>{fee ? `가입비 ${won(fee)}원` : "가입비 없음"}</span></h3>
-            <p>{fee > 0 && <>일반회원 대시보드에서 <b>가입비 결제하기</b>를 선택하세요. </>}프로회원은 캠페인 참여와 출금, 쇼츠 커머스, 멘티 초대를 이용할 수 있어요. 수익은 보장되지 않아요.</p>
+            <p>{fee > 0 && <>일반회원 메뉴에서 <b>프로 업그레이드 결제</b>를 선택하세요. </>}프로회원은 캠페인 참여와 출금, 쇼츠 커머스, 멘티 초대를 이용할 수 있어요. 수익은 보장되지 않아요.</p>
             {fee > 0 && <Link href="/refund">환불 정책 보기 <ArrowUpRight size={15}/></Link>}
           </div>
         </div>

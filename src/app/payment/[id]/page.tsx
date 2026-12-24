@@ -14,6 +14,7 @@ import { creditChargeAllowed } from "@/lib/ai/settings";
 import { formatKRW, formatPoint } from "@/lib/money";
 import { formatDateTime } from "@/lib/date";
 import { MockCheckout } from "@/components/mock-checkout";
+import { PayStep } from "@/components/payment-choice";
 import { paymentProviderReady } from "@/lib/payment/provider";
 import { PAYMENT_TYPE_LABELS } from "@/lib/labels";
 import { isInternalPath } from "@/lib/url";
@@ -68,39 +69,39 @@ export default async function CheckoutPage({
     const initialChoice = isPaymentMethod(method) && method === "gift_certificate" && isGiftMode(gift_mode) && isGiftKind(gift_kind)
       ? { method, giftMode: gift_mode, giftKind: gift_kind } as const : undefined;
     const signup = payment.payment_type === "signup_fee";
-    const summary = (
-      <>
-        <h2 className="pay-title">주문 정보</h2>
-        <dl className="pay-details">
-          <div><dt>결제 항목</dt><dd>{signup ? "프로회원 가입비" : orderName}</dd></div>
-          <div><dt>주문 일시</dt><dd>{formatDateTime(payment.created_at, { dateStyle: "medium", timeStyle: "short" })}</dd></div>
-          {payment.payment_type === "credit_charge" && <>
-            <div><dt>충전 크레딧</dt><dd>{Number(metadata.credit ?? 0).toLocaleString("ko-KR")}크레딧</dd></div>
-            {Number(metadata.bonus ?? 0) > 0 && (
-              <div><dt>보너스</dt><dd>+{Number(metadata.bonus).toLocaleString("ko-KR")}크레딧</dd></div>
-            )}
-          </>}
-          {payment.payment_type === "point_charge" && <div><dt>충전 포인트</dt><dd>{formatPoint(payment.amount)}</dd></div>}
-          <div><dt>결제 금액</dt><dd>{formatKRW(payment.amount)}</dd></div>
-        </dl>
-        {signup && <p className="pay-hint">가입비는 한 번만 결제합니다. 결제가 완료되면 프로회원으로 전환돼요.</p>}
-        {payment.payment_type === "point_charge" && (
-          <div className="pay-hint">
-            <p>1P는 1원입니다. 광고 등록 시 포인트가 차감돼요. 광고가 반려되면 전액을, 작업이 일부만 완료되면 미완료분을 포인트로 돌려드려요.</p>
-            <Link href="/refund" target="_blank" className="mt-2 inline-block font-semibold text-brand-purple hover:underline">포인트 환불 기준</Link>
-          </div>
-        )}
-        {payment.payment_type === "credit_charge" && <p className="pay-hint">1크레딧 = 10원 · AI 숏츠 제작 전용 · 현금 출금 불가</p>}
-      </>
-    );
+    const point = payment.payment_type === "point_charge";
     return (
-      <CheckoutLayout title={signup ? "프로회원 가입비 결제" : `${orderName} 결제`} ready={ready} summary={summary}>
+      <CheckoutLayout user={user} title={signup ? "프로회원 가입비 결제" : `${orderName} 결제`}
+        description="주문 내용을 확인하고 선택한 방법으로 결제를 마쳐 주세요."
+        activeHref={signup ? "/creator/upgrade" : paymentStartPath(payment.payment_type) ?? "/creator"}>
         <MockCheckout key={payment.deposit?.reference ?? payment.id} deposit={deposit}
           canCancel={paymentProviderReady() && canPay(user, payment.payment_type) && canCancelPendingPayment(payment)}
           depositExpired={!!payment.deposit && !deposit} initialChoice={initialChoice}
-          paymentId={payment.id} amount={payment.amount} orderName={orderName} ready={ready}
-          blockedReason={charge?.reason} />
-        <LinkButton href={signup ? "/payment/activate" : next} variant="ghost" className="w-full rounded-full">
+          paymentId={payment.id} amount={payment.amount} orderName="총 결제 금액" ready={ready}
+          blockedReason={charge?.reason}>
+          <PayStep step={1} title="주문 확인" text="결제할 내용이 맞는지 확인해 주세요.">
+            <dl className="pay-box pay-details !gap-0 !p-0">
+              <div><dt>결제 항목</dt><dd>{signup ? "프로회원 가입비" : orderName}</dd></div>
+              <div><dt>주문 일시</dt><dd>{formatDateTime(payment.created_at, { dateStyle: "medium", timeStyle: "short" })}</dd></div>
+              {payment.payment_type === "credit_charge" && <>
+                <div><dt>충전 크레딧</dt><dd>{Number(metadata.credit ?? 0).toLocaleString("ko-KR")}크레딧</dd></div>
+                {Number(metadata.bonus ?? 0) > 0 && (
+                  <div><dt>보너스</dt><dd>+{Number(metadata.bonus).toLocaleString("ko-KR")}크레딧</dd></div>
+                )}
+              </>}
+              {point && <div><dt>충전 포인트</dt><dd>{formatPoint(payment.amount)}</dd></div>}
+            </dl>
+            {signup && <p className="pay-hint">가입비는 한 번만 결제합니다. 결제가 완료되면 프로회원으로 전환돼요.</p>}
+            {point && (
+              <div className="pay-hint">
+                <p>1P는 1원입니다. 광고 등록 시 포인트가 차감돼요. 광고가 반려되면 전액을, 작업이 일부만 완료되면 미완료분을 포인트로 돌려드려요.</p>
+                <Link href="/refund" target="_blank" className="mt-2 inline-block font-semibold text-brand-purple hover:underline">포인트 환불 기준</Link>
+              </div>
+            )}
+            {payment.payment_type === "credit_charge" && <p className="pay-hint">1크레딧 = 10원 · AI 숏츠 제작 전용 · 현금 출금 불가</p>}
+          </PayStep>
+        </MockCheckout>
+        <LinkButton href={signup ? "/creator/upgrade" : next} variant="ghost" className="justify-self-center">
           {signup ? "결제 수단 선택으로 돌아가기" : "돌아가기"}
         </LinkButton>
       </CheckoutLayout>

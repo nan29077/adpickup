@@ -35,6 +35,7 @@ const areas = {
 export function AppShell({
   area = "creator",
   nav,
+  activeHref,
   userName,
   roleLabel,
   avatarUrl,
@@ -45,6 +46,8 @@ export function AppShell({
 }: {
   area?: keyof typeof areas;
   nav: NavItem[];
+  /** 메뉴에 없는 주소에서 현재 위치로 표시할 메뉴 */
+  activeHref?: string;
   userName: string;
   roleLabel: string;
   avatarUrl?: string | null;
@@ -56,7 +59,8 @@ export function AppShell({
   const { home, label: areaLabel, shortcuts } = areas[area];
   const pathname = usePathname();
   const drawer = useRef<HTMLDialogElement>(null);
-  const active = nav.filter(item => pathname === item.href || pathname.startsWith(item.href + "/"))
+  const location = activeHref ?? pathname;
+  const active = nav.filter(item => location === item.href || location.startsWith(item.href + "/"))
     .sort((a, b) => b.href.length - a.href.length)[0];
   const moreActive = !shortcuts.some(link => link.href === active?.href);
 

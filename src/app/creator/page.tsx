@@ -122,7 +122,7 @@ export default async function CreatorDashboard() {
             <h2>프로회원으로 전환하기</h2>
             <p>가입비 <b>{formatKRW(signupFee)}</b>을 한 번 결제하면 캠페인 참여와 출금, 영상 제작 의뢰, 쇼츠 커머스와 멘티 초대를 이용할 수 있어요. AI 숏츠 제작용 크레딧은 별도로 충전해요.</p>
           </div>
-          <LinkButton href="/payment/activate">가입비 결제하기 <ArrowRight size={16} /></LinkButton>
+          <LinkButton href="/creator/upgrade">가입비 결제하기 <ArrowRight size={16} /></LinkButton>
         </section>
       )}
 

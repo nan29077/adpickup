@@ -1,21 +1,28 @@
 import { requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { ClipboardList } from "lucide-react";
-import { Card, PageHeader, StatCard, Badge, LinkButton } from "@/components/ui";
+import { BookOpen, Clapperboard, Film, Instagram } from "lucide-react";
+import { Card, PageHeader, StatCard, Badge, LinkButton, Table, Td, Th } from "@/components/ui";
 import { PointCheckout } from "@/components/agency/point-checkout";
+import { PaymentGuide } from "@/components/payment-choice";
+import { PaymentHistory } from "@/components/payment-history";
 import { paymentProviderReady } from "@/lib/payment/provider";
 import { activeDeposit, paymentMethodLabel } from "@/lib/payment/methods";
 import { formatKRW, formatPoint } from "@/lib/money";
 import { POINT_TX_TYPE_LABELS } from "@/lib/labels";
 import { pointBalance } from "@/lib/agency";
 import { formatDateTime } from "@/lib/date";
-import "./points.css";
 
 const ERRORS: Record<string, string> = {
   method: "결제 수단과 상품권 종류를 다시 선택해 주세요.",
   unavailable: "온라인 결제를 준비 중입니다.",
   amount: "충전 금액은 1,000원 ~ 1억원, 1,000원 단위로 입력해 주세요.",
 };
+
+function priceRange(prices: number[]) {
+  const paid = prices.filter((price) => price > 0);
+  const [min, max] = [Math.min(...paid), Math.max(...paid)];
+  return min === max ? formatPoint(min) : `${formatPoint(min)} ~ ${formatPoint(max)}`;
+}
 
 export default async function AgencyPointsPage({ searchParams: searchParamsP }: { searchParams: Promise<{ error?: string; cancelled?: string; method?: string }> }) {
   const { error, cancelled, method } = await searchParamsP;
@@ -35,10 +42,48 @@ export default async function AgencyPointsPage({ searchParams: searchParamsP }: 
   }).sort((a, b) => Number(a.expired) - Number(b.expired) || b.deposit.expiresAt.localeCompare(a.deposit.expiresAt));
   const checkout = (id: string) => `/payment/${encodeURIComponent(id)}?next=/agency/points`;
 
+  const { distribution_rates: channels, video_pricing_tiers: tiers } = db.settings;
+  const channelPrices = (match: (platform: string) => boolean) => channels.filter((r) => match(r.platform)).map((r) => r.advertiser_charge);
+  const rates = [
+    { Icon: Film, title: "숏폼 영상 제작", text: "영상 길이에 따라 달라요", prices: tiers.map((t) => t.advertiser_charge ?? 0), unit: "편" },
+    { Icon: Clapperboard, title: "숏폼 배포", text: "YouTube · TikTok · Facebook", prices: channelPrices((p) => p !== "blog" && p !== "instagram"), unit: "건" },
+    { Icon: Instagram, title: "Instagram 배포", text: "피드 · 릴스 게시", prices: channelPrices((p) => p === "instagram"), unit: "건" },
+    { Icon: BookOpen, title: "블로그 배포", text: "사진과 키워드로 글 게시", prices: channelPrices((p) => p === "blog"), unit: "건" },
+  ].filter((rate) => rate.prices.some((price) => price > 0));
+
+  const history = ledger.length === 0
+    ? <p className="pay-history-empty">아직 포인트 내역이 없습니다. 충전하거나 광고에 사용한 포인트가 여기에 표시됩니다.</p>
+    : (
+      <Table>
+        <thead><tr><Th>구분</Th><Th>변동</Th><Th>잔액</Th><Th>내용</Th><Th>일시</Th></tr></thead>
+        <tbody>
+          {ledger.slice(0, 200).map((t) => {
+            const payment = t.payment_id ? paymentById.get(t.payment_id) : undefined;
+            const detail = payment ? paymentMethodLabel(payment) : t.memo || (t.campaign_id && campaignTitle.get(t.campaign_id));
+            return (
+              <tr key={t.id}>
+                <Td>{POINT_TX_TYPE_LABELS[t.type] ?? t.type}</Td>
+                <Td className={t.amount >= 0 ? "font-semibold text-brand-purple" : "font-semibold text-red-600"}>
+                  {t.amount >= 0 ? "+" : ""}{formatPoint(t.amount)}
+                </Td>
+                <Td>{formatPoint(t.balance_after)}</Td>
+                <Td className="max-w-[320px] whitespace-normal">{detail || "-"}{payment?.provider === "mock" && " · 모의 결제"}</Td>
+                <Td>{formatDateTime(t.created_at, { dateStyle: "medium", timeStyle: "short" })}</Td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </Table>
+    );
+
   return (
-    <div className="agency-points">
+    <div className="pay-page">
       <PageHeader title="포인트 충전·내역"
-        action={<LinkButton href="/agency/campaigns/new" variant="outline" size="sm">광고 등록</LinkButton>} />
+        description="포인트를 충전해 광고를 등록하세요."
+        action={<div className="flex flex-wrap gap-2">
+          <LinkButton href="/agency/campaigns/new" variant="secondary">광고 등록</LinkButton>
+          <PaymentGuide />
+        </div>} />
 
       {error && ERRORS[error] && (
         <Card className="border-red-200 bg-red-50 text-sm text-red-700"><p role="alert">{ERRORS[error]}</p></Card>
@@ -48,9 +93,10 @@ export default async function AgencyPointsPage({ searchParams: searchParamsP }: 
         <Card className="text-sm"><p role="status">충전 주문을 취소했습니다. 결제 수단과 금액을 다시 선택해 주세요.</p></Card>
       )}
 
-      <div className="point-summary">
-        <StatCard label="보유 포인트" value={formatPoint(balance)} accent="gray" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard label="보유 포인트" value={formatPoint(balance)} accent="purple" />
         <StatCard label="누적 충전" value={formatPoint(sum("charge"))} accent="gray" />
+        <StatCard label="광고 사용액 (환불 제외)" value={formatPoint(spent)} accent="gray" />
       </div>
 
       {unapplied.map((payment) => (
@@ -88,44 +134,22 @@ export default async function AgencyPointsPage({ searchParams: searchParamsP }: 
         </Card>
       )}
 
-      <div className="point-panels">
-        <Card><PointCheckout key={method} gift={method === "gift_certificate"} ready={paymentProviderReady()} /></Card>
-        <Card>
-          <div className="point-history-heading">
-            <h2 className="pay-title">포인트 내역</h2>
-            <p>광고 사용액 (환불 제외) <b>{formatPoint(spent)}</b></p>
-          </div>
-          {ledger.length === 0 ? (
-            <div className="point-empty">
-              <ClipboardList size={26} aria-hidden />
-              <p>아직 포인트 내역이 없습니다</p>
-              <span>충전하거나 광고에 사용한 포인트가 여기에 표시됩니다.</span>
-            </div>
-          ) : (
-            <ul className="point-history">
-              {ledger.slice(0, 200).map((t) => {
-                const payment = t.payment_id ? paymentById.get(t.payment_id) : undefined;
-                const detail = payment ? paymentMethodLabel(payment) : t.memo || (t.campaign_id && campaignTitle.get(t.campaign_id));
-                return (
-                  <li key={t.id}>
-                    <div>
-                      <p>{POINT_TX_TYPE_LABELS[t.type] ?? t.type}{detail && ` · ${detail}`}</p>
-                      <time dateTime={t.created_at}>{formatDateTime(t.created_at, { dateStyle: "short", timeStyle: "short" })}</time>
-                      {payment?.provider === "mock" && " · 모의 결제"}
-                    </div>
-                    <div>
-                      <strong className={t.amount >= 0 ? "text-brand-purple" : "text-red-600"}>
-                        {t.amount >= 0 ? "+" : ""}{formatPoint(t.amount)}
-                      </strong>
-                      잔액 {formatPoint(t.balance_after)}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
-      </div>
+      <PointCheckout key={method} gift={method === "gift_certificate"} ready={paymentProviderReady()}>
+        <section className="pay-aside" aria-labelledby="point-rates">
+          <h3 id="point-rates" className="pay-label">광고 유형별 차감 포인트</h3>
+          <ul className="pay-items">
+            {rates.map(({ Icon, title, text, prices, unit }) => (
+              <li key={title}>
+                <span className="pay-tile"><Icon size={20} aria-hidden /></span>
+                <span className="pay-item-text"><b>{title}</b><small>{text}</small></span>
+                <span className="pay-price">{priceRange(prices)} / {unit}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </PointCheckout>
+
+      <PaymentHistory db={db} userId={user.id} extra={{ label: "포인트 내역", content: history }} />
     </div>
   );
 }

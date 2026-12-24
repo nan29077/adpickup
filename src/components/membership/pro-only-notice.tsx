@@ -16,7 +16,7 @@ export function ProOnlyNotice({ feature, signupFee, compact = false }: { feature
             현재 {GENERAL_MEMBER_LABEL}이에요. 가입비 <strong className="text-[#5935d7]">{formatKRW(signupFee)}</strong>을 결제하면 바로 이용할 수 있어요.
           </p>
         </div>
-        <LinkButton href="/payment/activate" className="w-full sm:w-auto">가입비 결제하고 {PRO_MEMBER_LABEL} 되기</LinkButton>
+        <LinkButton href="/creator/upgrade" className="w-full sm:w-auto">가입비 결제하고 {PRO_MEMBER_LABEL} 되기</LinkButton>
       </div>
     </Card>
   );

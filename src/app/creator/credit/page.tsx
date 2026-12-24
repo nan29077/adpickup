@@ -1,8 +1,10 @@
 // 크리에이터 크레딧 내역
 import { requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { Card, PageHeader, StatCard, Table, Th, Td, EmptyState, Badge, LinkButton } from "@/components/ui";
+import { Card, PageHeader, StatCard, Table, Th, Td, Badge, LinkButton } from "@/components/ui";
 import { CreditCheckout } from "@/components/credit-checkout";
+import { PaymentGuide } from "@/components/payment-choice";
+import { PaymentHistory } from "@/components/payment-history";
 import { paymentProviderReady } from "@/lib/payment/provider";
 import { activeDeposit, paymentMethodLabel } from "@/lib/payment/methods";
 import { formatKRW } from "@/lib/money";
@@ -32,12 +34,51 @@ export default async function CreatorCreditPage({ searchParams: searchParamsP }:
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, 100);
 
+  const ledger = txs.length === 0
+    ? <p className="pay-history-empty">아직 크레딧 내역이 없습니다.</p>
+    : (
+      <Table>
+        <thead>
+          <tr><Th>구분</Th><Th>변동</Th><Th>사용 가능 잔액</Th><Th>내용</Th><Th>일시</Th></tr>
+        </thead>
+        <tbody>
+          {txs.map((t) => {
+            const delta = t.paid_delta + t.bonus_delta;
+            const payment = t.payment_id && (t.type === "charge" || t.type === "charge_bonus")
+              ? paymentById.get(t.payment_id) : undefined;
+            // 사용(spend) 행의 변동값은 "예약 중 돌려받은 몫"이라 양수지만, 사용자에게는 차감으로 보여야 한다
+            const isSpend = t.type === "spend";
+            const tone = isSpend ? "text-red-500" : t.type === "hold" ? "text-gray-600" : delta > 0 ? "text-green-600" : delta < 0 ? "text-red-500" : "text-gray-600";
+            return (
+              <tr key={t.id}>
+                <Td><Badge tone={isSpend ? "red" : t.type === "hold" ? "yellow" : t.type === "revoke" ? "red" : t.type === "release" ? "gray" : "green"}>{CREDIT_TX_LABELS[t.type]}</Badge></Td>
+                <Td className={tone}>
+                  {isSpend ? `-${formatCredit(t.charged)} 사용` : `${delta > 0 ? "+" : ""}${formatCredit(delta)}`}
+                </Td>
+                <Td>{formatCredit(t.paid_after + t.bonus_after)}</Td>
+                <Td className="max-w-[260px] whitespace-normal text-[var(--muted)]">
+                  {t.memo ?? "-"}
+                  {payment?.method && <span className="mt-1 block text-[13px]">
+                    {paymentMethodLabel(payment)}{payment.provider === "mock" && " · 모의 결제"}
+                  </span>}
+                </Td>
+                <Td className="text-xs text-gray-400">{formatDateTime(t.created_at)}</Td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </Table>
+    );
+
   return (
-    <div className="space-y-6">
+    <div className="pay-page">
       <PageHeader
         title="크레딧 충전·내역"
         description={`AI 숏츠 제작에 사용할 크레딧을 충전하세요. 1크레딧은 ${CREDIT_WON}원이에요.`}
-        action={charge.ok && <LinkButton href="/creator/ai-shorts" variant="outline" size="sm">AI 숏츠 만들기</LinkButton>}
+        action={<div className="flex flex-wrap gap-2">
+          {charge.ok && <LinkButton href="/creator/ai-shorts" variant="secondary">AI 숏츠 만들기</LinkButton>}
+          <PaymentGuide />
+        </div>}
       />
 
       {searchParams.error === "closed" && !charge.ok && (
@@ -94,51 +135,12 @@ export default async function CreatorCreditPage({ searchParams: searchParamsP }:
         </Card>
       )}
 
-      <Card>
-        {searchParams.cancelled === "1" && payments.some(p => p.status === "cancelled" && p.metadata_json.cancel_reason === "user_cancelled") &&
-          <p role="status" className="mb-4 text-sm font-semibold text-brand-purple">이전 주문을 취소했어요. 충전 금액과 결제 수단을 다시 선택해 주세요.</p>}
-        <CreditCheckout key={searchParams.method} giftSelected={searchParams.method === "gift_certificate"} products={settings.charge_products} wonPerCredit={CREDIT_WON}
-          ready={charge.ok && paymentProviderReady()} blockedReason={charge.ok ? undefined : chargeReason} />
-      </Card>
+      {searchParams.cancelled === "1" && payments.some(p => p.status === "cancelled" && p.metadata_json.cancel_reason === "user_cancelled") &&
+        <p role="status" className="text-sm font-semibold text-brand-purple">이전 주문을 취소했어요. 충전 금액과 결제 수단을 다시 선택해 주세요.</p>}
+      <CreditCheckout key={searchParams.method} giftSelected={searchParams.method === "gift_certificate"} products={settings.charge_products} wonPerCredit={CREDIT_WON}
+        ready={charge.ok && paymentProviderReady()} blockedReason={charge.ok ? undefined : chargeReason} />
 
-      <Card>
-        <h2 className="mb-3 text-base font-bold">크레딧 내역</h2>
-        {txs.length === 0 ? (
-          <EmptyState title="아직 크레딧 내역이 없습니다" description="충전하거나 사용한 크레딧이 여기에 표시됩니다." />
-        ) : (
-          <Table>
-            <thead>
-              <tr><Th>구분</Th><Th>변동</Th><Th>사용 가능 잔액</Th><Th>내용</Th><Th>일시</Th></tr>
-            </thead>
-            <tbody>
-              {txs.map((t) => {
-                const delta = t.paid_delta + t.bonus_delta;
-                const payment = t.payment_id && (t.type === "charge" || t.type === "charge_bonus")
-                  ? paymentById.get(t.payment_id) : undefined;
-                // 사용(spend) 행의 변동값은 "예약 중 돌려받은 몫"이라 양수지만, 사용자에게는 차감으로 보여야 한다
-                const isSpend = t.type === "spend";
-                const tone = isSpend ? "text-red-500" : t.type === "hold" ? "text-gray-600" : delta > 0 ? "text-green-600" : delta < 0 ? "text-red-500" : "text-gray-600";
-                return (
-                  <tr key={t.id}>
-                    <Td><Badge tone={isSpend ? "red" : t.type === "hold" ? "yellow" : t.type === "revoke" ? "red" : t.type === "release" ? "gray" : "green"}>{CREDIT_TX_LABELS[t.type]}</Badge></Td>
-                    <Td className={tone}>
-                      {isSpend ? `-${formatCredit(t.charged)} 사용` : `${delta > 0 ? "+" : ""}${formatCredit(delta)}`}
-                    </Td>
-                    <Td>{formatCredit(t.paid_after + t.bonus_after)}</Td>
-                    <Td className="max-w-[260px] whitespace-normal text-[var(--muted)]">
-                      {t.memo ?? "-"}
-                      {payment?.method && <span className="mt-1 block text-[13px]">
-                        {paymentMethodLabel(payment)}{payment.provider === "mock" && " · 모의 결제"}
-                      </span>}
-                    </Td>
-                    <Td className="text-xs text-gray-400">{formatDateTime(t.created_at)}</Td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </Table>
-        )}
-      </Card>
+      <PaymentHistory db={db} userId={user.id} extra={{ label: "크레딧 내역", content: ledger }} />
     </div>
   );
 }

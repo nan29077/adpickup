@@ -1,7 +1,13 @@
 "use client";
 
-import { Check, Gift, Info, Landmark, ShoppingBag, Ticket } from "lucide-react";
-import { giftKinds, type GiftKind, type GiftMode, type PaymentMethod } from "@/lib/payment/methods";
+import { useState, type ReactNode } from "react";
+import { ArrowRight, CircleHelp, Gift, Landmark, ShoppingCart, Ticket, X } from "lucide-react";
+import Link from "next/link";
+import { giftKinds, isGiftKind, type GiftKind, type GiftMode, type PaymentMethod } from "@/lib/payment/methods";
+import { formatKRW } from "@/lib/money";
+import { SubmitButton } from "@/components/form";
+import { ModalShell } from "@/components/modal-shell";
+import { Button, Select } from "@/components/ui";
 import "./payment-choice.css";
 
 export interface PaymentChoice {
@@ -14,12 +20,6 @@ export const defaultChoice: PaymentChoice = {
   method: "virtual_account", giftMode: "purchase", giftKind: "lotte",
 };
 
-export function PaymentHeading({ title, ready }: { title: string; ready: boolean }) {
-  return <h2 className="pay-title">
-    {title}<span>{ready ? "테스트" : "미리보기"}</span>
-  </h2>;
-}
-
 export function ChoiceFields({ choice }: { choice: PaymentChoice }) {
   return <>
     <input type="hidden" name="method" value={choice.method} />
@@ -30,64 +30,179 @@ export function ChoiceFields({ choice }: { choice: PaymentChoice }) {
   </>;
 }
 
-export function PaymentSelector({ choice, onChange, locked = false }: {
+/** 화면 맨 위의 결제 수단 탭 */
+export function PaymentTabs({ choice, onChange, locked = false }: {
   choice: PaymentChoice;
   onChange: (next: PaymentChoice) => void;
   locked?: boolean;
 }) {
-  const gift = choice.method === "gift_certificate";
+  const tabs = [
+    { method: "virtual_account", Icon: Landmark, title: "가상계좌 결제", text: "발급받은 계좌로 입금해 결제" },
+    { method: "gift_certificate", Icon: Gift, title: "상품권 결제", text: "구매하거나 보유 PIN으로 결제" },
+  ] as const;
   return (
-    <div className="pay-selector">
-      <div role="group" aria-label="결제 수단" className="pay-methods">
-        <button type="button" aria-pressed={!gift} disabled={locked}
-          onClick={() => onChange({ ...choice, method: "virtual_account" })}>
-          <Landmark size={18} aria-hidden />가상계좌 입금
+    <div role="group" aria-label="결제 수단" className="pay-tabs">
+      {tabs.map(({ method, Icon, title, text }) => (
+        <button key={method} type="button" aria-pressed={choice.method === method} disabled={locked}
+          onClick={() => onChange({ ...choice, method })}>
+          <Icon size={30} strokeWidth={1.8} aria-hidden />
+          <span><b>{title}</b><small>{text}</small></span>
         </button>
-        <button type="button" aria-pressed={gift} disabled={locked}
-          onClick={() => onChange({ ...choice, method: "gift_certificate" })}>
-          <Gift size={18} aria-hidden />상품권 충전
-        </button>
-      </div>
-      {gift && <>
-        <div role="group" aria-labelledby="gift-mode-title">
-          <h3 className="pay-label" id="gift-mode-title">상품권 충전 방법</h3>
-          <div className="pay-gift-modes">
-            <button type="button" aria-pressed={choice.giftMode === "purchase"} disabled={locked}
-              onClick={() => onChange({ ...choice, giftMode: "purchase" })}>
-              {choice.giftMode === "purchase" && <Check className="pay-check" size={17} aria-hidden />}
-              <ShoppingBag size={20} aria-hidden />
-              상품권 구매
-              <small>구매 후 충전</small>
-            </button>
-            <button type="button" aria-pressed={choice.giftMode === "pin"} disabled={locked}
-              onClick={() => onChange({ ...choice, giftMode: "pin" })}>
-              {choice.giftMode === "pin" && <Check className="pay-check" size={17} aria-hidden />}
-              <Ticket size={21} aria-hidden />
-              보유 상품권
-              <small>PIN 등록 충전</small>
-            </button>
-          </div>
-        </div>
-        <div className="pay-gift-kinds" role="radiogroup" aria-labelledby="gift-kind-title">
-          <h3 className="pay-label" id="gift-kind-title">상품권 종류 선택</h3>
-          {(Object.keys(giftKinds) as GiftKind[]).map(kind => (
-            <label key={kind}>
-              <input type="radio" name="gift-kind-choice" value={kind} checked={choice.giftKind === kind} disabled={locked}
-                onChange={() => onChange({ ...choice, giftKind: kind })} />
-              {giftKinds[kind]}
-            </label>
-          ))}
-        </div>
-      </>}
+      ))}
     </div>
   );
 }
 
-export function PaymentNotice({ ready, blockedReason }: { ready: boolean; blockedReason?: string }) {
+/** 번호가 붙은 결제 단계 */
+export function PayStep({ step, title, text, children }: { step: number; title: string; text?: ReactNode; children: ReactNode }) {
   return (
-    <div className="pay-notice" role="status">
-      <Info size={15} aria-hidden />
-      <p>{blockedReason || (ready ? "모의 결제입니다." : "온라인 결제를 준비 중입니다.")} 실제 송금이나 상품권 번호 입력은 하지 마세요.</p>
+    <section className="pay-step">
+      <header>
+        <span aria-hidden>{step}</span>
+        <div><h2>{title}</h2>{text && <p>{text}</p>}</div>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+/** 탭 아래를 왼쪽(결제할 내용)과 오른쪽(결제 방법)으로 나눈다. 좁은 화면에서는 위아래로 놓인다. */
+export function PayColumns({ left, right }: { left: ReactNode; right: ReactNode }) {
+  return <div className="pay-columns"><div>{left}</div><div>{right}</div></div>;
+}
+
+export function PayTotal({ label, amount, note }: { label: string; amount: number; note?: ReactNode }) {
+  return (
+    <div className="pay-total" aria-live="polite" aria-atomic="true">
+      <span>{label}</span>
+      <strong>{formatKRW(amount)}</strong>
+      {note && <small>{note}</small>}
     </div>
   );
+}
+
+export function GiftKindSelect({ choice, onChange, locked }: {
+  choice: PaymentChoice;
+  onChange: (next: PaymentChoice) => void;
+  locked?: boolean;
+}) {
+  return (
+    <label className="pay-gift-kind">
+      <span className="pay-label">상품권 종류 선택</span>
+      <span>
+        <Gift size={20} aria-hidden />
+        <Select value={choice.giftKind} disabled={locked}
+          onChange={event => { if (isGiftKind(event.target.value)) onChange({ ...choice, giftKind: event.target.value }); }}>
+          {Object.entries(giftKinds).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
+        </Select>
+      </span>
+    </label>
+  );
+}
+
+/** 가상계좌 결제 순서 */
+export function BankGuide() {
+  return (
+    <ol className="pay-flow">
+      <li><b>계좌 발급</b><span>이 주문에만 쓰는 계좌를 발급해요.</span></li>
+      <li><b>24시간 안에 입금</b><span>기한이 지나면 새로 발급받아야 해요.</span></li>
+      <li><b>입금 확인 후 반영</b><span>확인이 끝나면 바로 이용할 수 있어요.</span></li>
+    </ol>
+  );
+}
+
+export function PaymentNotice({ ready, blockedReason, notes = [] }: { ready: boolean; blockedReason?: string; notes?: string[] }) {
+  return (
+    <ul className="pay-notice">
+      <li><b>{blockedReason || (ready ? "모의 결제입니다." : "온라인 결제를 준비 중입니다.")}</b> 실제 송금이나 상품권 번호 입력은 하지 마세요.</li>
+      {notes.map(note => <li key={note}>{note}</li>)}
+    </ul>
+  );
+}
+
+const giftNotes = ["상품권 PIN 번호는 대소문자를 구분하지 않아요.", "사용이 끝난 상품권은 다시 쓸 수 없어요."];
+
+/** 주문을 만들기 전 화면의 결제 방법 단계. 버튼을 누르면 고른 수단으로 주문 화면이 열린다. */
+export function PaymentStart({ choice, onChange, amount, fields, action, ready, valid = true, locked = false, blockedReason, notes }: {
+  choice: PaymentChoice;
+  onChange: (next: PaymentChoice) => void;
+  amount: number;
+  fields?: ReactNode;
+  action: (data: FormData) => void | Promise<void>;
+  ready: boolean;
+  valid?: boolean;
+  locked?: boolean;
+  blockedReason?: string;
+  notes?: string[];
+}) {
+  const disabled = !ready || !valid || locked;
+  const waitingText = ready ? "결제할 금액을 먼저 선택해 주세요" : "현재 결제할 수 없어요";
+  const start = (giftMode: GiftMode, label: string, icon?: ReactNode) => (
+    <form action={ready ? action : undefined}>
+      <ChoiceFields choice={{ ...choice, giftMode }} />
+      {fields}
+      <SubmitButton size="lg" className="pay-submit" disabled={disabled}>
+        {ready && valid ? <>{icon}{label}{!icon && <ArrowRight size={18} aria-hidden />}</> : waitingText}
+      </SubmitButton>
+    </form>
+  );
+
+  if (choice.method === "virtual_account") {
+    return (
+      <PayStep step={2} title="가상계좌로 입금하기" text="계좌를 발급받아 입금하면 결제가 끝나요.">
+        <div className="pay-box">
+          <BankGuide />
+          {start("purchase", "가상계좌로 결제하기")}
+        </div>
+        <PaymentNotice ready={ready} blockedReason={blockedReason} notes={notes} />
+      </PayStep>
+    );
+  }
+  return <>
+    <PayStep step={2} title="상품권 구매" text="구매할 상품권을 고르면 결제 금액만큼 구매해 바로 사용해요.">
+      <div className="pay-box">
+        <GiftKindSelect choice={choice} onChange={onChange} locked={locked} />
+        <div className="pay-line"><span>구매 금액</span><b>{formatKRW(valid ? amount : 0)}</b></div>
+        {start("purchase", "상품권 구매하기", <ShoppingCart size={19} aria-hidden />)}
+      </div>
+    </PayStep>
+    <PayStep step={3} title="상품권 사용하기" text="이미 가진 상품권은 다음 화면에서 PIN 번호를 입력해 사용해요.">
+      <div className="pay-box">
+        <div className="pay-line"><span>사용할 상품권</span><b>{giftKinds[choice.giftKind]}</b></div>
+        {start("pin", "PIN 번호 입력하기", <Ticket size={19} aria-hidden />)}
+      </div>
+      <PaymentNotice ready={ready} blockedReason={blockedReason} notes={[...giftNotes, ...(notes ?? [])]} />
+    </PayStep>
+  </>;
+}
+
+/** 제목 오른쪽의 이용 안내 버튼과 안내 창 */
+export function PaymentGuide() {
+  const [open, setOpen] = useState(false);
+  return <>
+    <Button type="button" variant="outline" onClick={() => setOpen(true)}><CircleHelp size={18} aria-hidden />결제 이용 안내</Button>
+    {open && (
+      <ModalShell label="결제 이용 안내" onClose={() => setOpen(false)} panelClassName="pay-guide">
+        <header>
+          <h2>결제 이용 안내</h2>
+          <button type="button" aria-label="닫기" onClick={() => setOpen(false)}><X size={20} /></button>
+        </header>
+        <dl>
+          <dt>가상계좌</dt>
+          <dd>주문마다 계좌를 하나 발급해요. 발급 후 24시간 안에 표시된 금액을 입금해 주세요.</dd>
+          <dt>상품권 구매</dt>
+          <dd>상품권 종류를 고르면 결제 금액만큼 구매해 이 주문에 바로 사용해요.</dd>
+          <dt>보유 상품권</dt>
+          <dd>가지고 있는 상품권의 PIN 번호를 주문 화면에 입력해 사용해요.</dd>
+          <dt>취소와 변경</dt>
+          <dd>결제가 승인되기 전에는 주문 화면에서 취소하거나 결제 수단을 바꿀 수 있어요. 승인된 뒤에는 환불정책을 따라요.</dd>
+        </dl>
+        <nav aria-label="결제 정책">
+          <Link href="/refund" target="_blank">환불정책</Link>
+          <Link href="/terms" target="_blank">이용약관</Link>
+          <Link href="/contact">문의하기</Link>
+        </nav>
+      </ModalShell>
+    )}
+  </>;
 }

@@ -1,131 +1,196 @@
-/* 가입비, 포인트, 크레딧에서 함께 쓰는 결제 UI */
-.pay-checkout, .pay-credit {
-  container-type: inline-size;
-  font-size: 14px;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.pay-checkout, .pay-selector, .pay-credit-method { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; }
-.pay-title { display:flex; align-items:center; gap:9px; font-size:18px; line-height:1.4; font-weight:750; letter-spacing:-.035em; }
-.pay-title span { border-radius:100px; padding:4px 9px; font-size:12px; font-weight:680; line-height:1.25; color:#6035db; background:var(--tint); }
-.pay-title + .pay-hint { margin-top:5px; }
-.pay-details { margin-top: 8px; font-size: 14px; color: var(--muted); }
-.pay-details div { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:15px 0; }
-.pay-details div + div { border-top:1px solid var(--line); }
-.pay-details dd { margin-left:auto; text-align:right; font-weight:660; color:var(--ink); }
-.pay-details div:last-child dd { font-size:20px; color:#5932df; font-weight:750; }
-.pay-label { display: block; font-size: 15px; font-weight: 710; line-height: 1.4; margin-bottom: 10px; }
-.pay-methods, .pay-gift-modes, .pay-increments, .pay-products {
+/* 가입비, 포인트, 크레딧과 주문 화면에서 함께 쓰는 결제 UI */
+.pay-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(16px, 1.7vw, 24px); font-variant-numeric: tabular-nums; }
+.pay-page > .ui-heading { margin: 0; align-items: center; }
+.pay-checkout { container-type: inline-size; font-size: 14px; color: var(--ink); }
+
+/* 결제 수단 탭 */
+.pay-tabs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0,1fr));
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid #dcdcec;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 3px 10px #25285505;
 }
-.pay-selector button, .pay-increments button, .pay-products button {
+.pay-tabs button {
   display: flex;
-  justify-content: center;
-  gap: 7px;
   align-items: center;
-  min-height: 48px;
-  border: 1px solid #dedfeb;
-  padding: 7px;
-  border-radius: 12px;
-  color: #51516a;
-  font-weight: 620;
-  transition: background .16s, border-color .16s;
+  gap: 18px;
+  min-height: 88px;
+  padding: 14px clamp(16px, 5cqi, 58px);
+  text-align: left;
+  transition: background .16s;
 }
-.pay-selector button[aria-pressed=false]:hover:enabled, .pay-increments button:hover, .pay-products button:hover {
-  border-color: #b6a4ff;
-  background: #faf9ff;
+.pay-tabs svg { flex: none; color: var(--primary); }
+.pay-tabs b, .pay-tabs small { display: block; }
+.pay-tabs b { font-size: 18px; font-weight: 750; line-height: 1.4; }
+.pay-tabs small { margin-top: 2px; font-size: 14px; color: var(--muted); }
+.pay-tabs button[aria-pressed=false]:hover:enabled { background: #faf9ff; }
+.pay-tabs button:focus-visible { outline-offset: -4px; }
+.pay-tabs button[aria-pressed=true] { background: linear-gradient(110deg, #7951f7, #5a2fdc); color: white; }
+.pay-tabs button[aria-pressed=true] :is(svg, small) { color: white; }
+.pay-tabs button:disabled[aria-pressed=false] { opacity: .55; cursor: not-allowed; }
+
+/* 단계 */
+.pay-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 26px; }
+.pay-columns > div { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px; }
+.pay-columns > div:first-child { padding-right: 24px; }
+.pay-columns > div:last-child { padding-left: 24px; border-left: 1px solid var(--line); }
+.pay-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.pay-step > header { display: flex; gap: 12px; }
+.pay-step > header > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #2d2166;
+  color: white;
+  font-weight: 750;
 }
-.pay-gift-modes button[aria-pressed=true], .pay-products button[aria-pressed=true] {
-  color: #5932df;
-  border-color: var(--primary);
-  background: #f6f4ff;
-  font-weight: 730;
-  box-shadow: inset 0 0 0 .5px var(--primary);
+.pay-step h2 { font-size: 18px; font-weight: 750; line-height: 30px; letter-spacing: -.035em; }
+.pay-step > header p { font-size: 14px; line-height: 1.5; color: var(--muted); }
+.pay-box, .pay-items { border: 1px solid var(--line); border-radius: 14px; background: white; }
+.pay-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px; }
+.pay-label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 700; line-height: 1.4; }
+.pay-hint { font-size: 13px; line-height: 1.55; color: var(--muted); }
+
+/* 결제 항목 목록 */
+.pay-items > :is(li, button) {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-height: 64px;
+  padding: 11px 16px;
+  text-align: left;
 }
-.pay-methods { padding:4px; gap:4px; border-radius:14px; background:#f3f3f9; }
-.pay-methods button { border:0; border-radius:11px; min-height:44px; }
-.pay-methods button[aria-pressed=true] {
-  color:#5c32e5;
-  background:white;
-  box-shadow:0 2px 5px #2528550c, 0 0 0 1px #25285505;
-  font-weight:720;
-}
-.pay-selector button:disabled[aria-pressed=false] { opacity: .55; cursor: not-allowed; }
-.pay-methods svg { flex-shrink: 0; }
-.pay-gift-modes button { position:relative; flex-direction:column; gap:3px; padding-block:14px; border-radius:16px; }
-.pay-check { position:absolute; top:9px; right:9px; border-radius:50%; padding:3px; color:white; background:var(--primary); stroke-width:3; }
-.pay-gift-modes small { font-size: 12px; font-weight: 510; color: var(--muted); }
-.pay-gift-kinds { display:flex; flex-wrap:wrap; column-gap:clamp(14px, 5cqi, 32px); }
-.pay-gift-kinds .pay-label { width:100%; margin-bottom:3px; }
-.pay-gift-kinds label { cursor:pointer; display:flex; align-items:center; gap:7px; min-height:40px; font-weight:540; }
-.pay-gift-kinds label:has(:checked) { color: #5932df; font-weight: 680; }
-.pay-selector .pay-gift-kinds input[type=radio] { cursor:pointer; flex-shrink:0; width:17px; height:17px; min-height:17px; }
-.pay-waiting { padding: 14px; border-radius: 12px; background: var(--canvas); overflow-wrap:anywhere; }
-.pay-notice, .pay-hint { font-size: 13px; color: var(--muted); line-height: 1.55; }
-.pay-notice { display:flex; align-items:flex-start; gap:6px; font-size:12px; }
-.pay-notice svg { flex:none; margin-top:2px; }
-.pay-submit.ui-button {
-  width:100%;
-  border-radius:999px;
-  background:linear-gradient(110deg,#7951f7,#6136e8);
-  font-weight:700;
-}
-.pay-submit.ui-button:hover:enabled { filter:brightness(.95); }
-.pay-submit.ui-button:disabled { opacity:1; box-shadow:none; background:#eae6ff; color:#69599c; }
+.pay-items { overflow: hidden; }
+.pay-items > * + * { border-top: 1px solid var(--line); }
+.pay-items > button { transition: background .16s; }
+.pay-items > button:hover, .pay-items > [aria-pressed=true], .pay-items > .is-selected { background: #f8f6ff; }
+.pay-items > button:focus-visible { outline-offset: -3px; }
+.pay-mark { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid #c9c9da; border-radius: 6px; color: transparent; }
+:is([aria-pressed=true], .is-selected) > .pay-mark { border-color: var(--primary); background: var(--primary); color: white; }
+.pay-tile { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 11px; color: white; background: linear-gradient(135deg, #9b7bff, #6136e8); }
+.pay-items li:not(.is-selected) .pay-tile { color: var(--primary); background: var(--tint); }
+.pay-item-text { flex: 1; min-width: 0; }
+.pay-item-text b, .pay-item-text small { display: block; }
+.pay-item-text b { font-size: 15px; font-weight: 700; line-height: 1.45; }
+.pay-item-text small { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.pay-price { max-width: 45%; text-align: right; font-size: 14px; font-weight: 650; }
+.is-selected .pay-price { font-size: 17px; font-weight: 780; color: #5832dc; }
+
+/* 금액 */
+.pay-heading { display: flex; align-items: center; justify-content: space-between; }
+.pay-heading .pay-label { margin: 0; }
+.pay-heading button { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding-left: 10px; font-size: 13px; font-weight: 600; color: #5932df; }
+.pay-increments { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.pay-increments button { min-height: 44px; border: 1px solid #dedfeb; border-radius: 10px; font-size: 14px; font-weight: 620; transition: background .16s, border-color .16s; }
+.pay-increments button:hover { border-color: var(--primary); background: #f6f4ff; color: #5932df; }
+.pay-custom { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.pay-custom input { width: 0; flex: 1; font-size: 16px; text-align: right; }
 .pay-total {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 3px 12px;
-  flex-wrap: wrap;
-  padding: 15px 17px;
-  background: #f4f1ff;
+  padding: 15px 18px;
+  border-radius: 14px;
+  background: #f1edff;
   color: #504578;
-  border-radius: 15px;
   font-weight: 650;
 }
-.pay-total strong { color: #5832dc; font-weight: 780; font-size: 24px; letter-spacing: -.035em; margin-left: auto; overflow-wrap:anywhere; }
+.pay-total strong { margin-left: auto; font-size: 24px; font-weight: 780; letter-spacing: -.035em; color: #5832dc; overflow-wrap: anywhere; }
 .pay-total small { width: 100%; text-align: right; font-size: 13px; font-weight: 550; }
-.pay-waiting { margin-bottom: 16px; }
-.pay-checkout > .pay-waiting { margin-bottom:0; }
-.pay-checkout > .pay-waiting p + p { margin-top:6px; }
-.pay-checkout > .pay-waiting p:last-child { color:var(--muted); line-height:1.55; }
+.pay-line, .pay-details div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.pay-line :is(span), .pay-details dt { color: var(--muted); }
+.pay-line b { font-size: 16px; font-weight: 720; }
+.pay-details div { padding: 13px 18px; }
+.pay-details div + div { border-top: 1px solid var(--line); }
+.pay-details dd { margin-left: auto; text-align: right; font-weight: 660; }
+
+/* 결제 방법 */
+.pay-gift-kind > span:last-child { position: relative; display: block; }
+.pay-gift-kind svg { position: absolute; left: 14px; top: 50%; translate: 0 -50%; color: var(--primary); pointer-events: none; }
+.pay-gift-kind select { padding-left: 46px; font-weight: 620; }
+.pay-flow { display: grid; gap: 13px; counter-reset: flow; }
+.pay-flow li { position: relative; padding-left: 34px; line-height: 1.5; counter-increment: flow; }
+.pay-flow li::before { content: counter(flow); position: absolute; left: 0; top: 1px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 700; color: #5932df; background: var(--tint); }
+.pay-flow :is(b, span) { display: block; }
+.pay-flow b { font-weight: 680; }
+.pay-flow span { font-size: 13px; color: var(--muted); }
+.pay-submit.ui-button { width: 100%; background: linear-gradient(110deg, #7951f7, #6136e8); font-weight: 700; }
+.pay-submit.ui-button:hover:enabled { filter: brightness(.95); }
+.pay-submit.ui-button:disabled { opacity: 1; box-shadow: none; background: #eae6ff; color: #69599c; }
+.pay-notice { padding: 13px 16px 13px 32px; border-radius: 12px; background: #f1f1f9; list-style: disc; font-size: 13px; line-height: 1.7; color: #55566c; }
+.pay-notice b { font-weight: 680; color: var(--ink); }
+.pay-waiting { padding: 15px 16px; border-radius: 12px; background: #f8f6ff; line-height: 1.6; overflow-wrap: anywhere; }
 .pay-waiting p:first-child { display: flex; align-items: center; gap: 7px; color: #5932df; font-weight: 680; }
-.pay-waiting strong { display: block; margin: 9px 0 6px; font-size: 17px; }
-.pay-fill-pin { min-height: 44px; color: #5932df; font-weight: 620; display: flex; align-items: center; flex-wrap: wrap; column-gap: 8px; }
-.pay-credit { display: flex; flex-wrap: wrap; gap: 24px 32px; }
-.pay-credit-method { flex: 1 1 302px; min-width: 0; }
-.pay-credit-method h2 + .pay-hint { margin-top: -13px; }
-.pay-credit-amount { flex: 1.26 1 366px; min-width: 0; }
-.pay-heading { display: flex; align-items: center; justify-content: space-between; }
-.pay-heading .pay-label { margin: 0; }
-.pay-heading button { height: 44px; padding-left: 10px; color: #5932df; font-size: 13px; font-weight: 650; }
-.pay-increments button { border-radius: 24px; font-size: 15px; color: var(--ink); min-height: 44px; }
-.pay-credit-amount .pay-hint { margin-top: 7px; }
-.pay-custom { display: flex; align-items: center; gap: 12px; margin-top: 16px; font-weight: 600; }
-.pay-custom input { width: 0; flex: 1; min-height: 44px; font-size: 16px; text-align: right; font-weight: 550; }
-.pay-custom input:disabled { background: var(--canvas); }
-.pay-products button { flex-direction: column; gap: 1px; padding: 10px 4px; font-weight: 520; font-size: 12px; }
-.pay-products strong { color: var(--ink); font-size: 15px; }
-.pay-products b { color: #5932df; font-weight: 630; }
-.pay-credit-amount .pay-total { margin: 17px 0 12px; }
-@container (min-width: 965px) {
-  .pay-products { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.pay-waiting strong { display: block; margin: 7px 0 4px; font-size: 17px; }
+.pay-pin { display: flex; gap: 8px; }
+.pay-pin .ui-input { flex: 1; }
+.pay-pin .pay-submit.ui-button { width: auto; flex: none; padding-inline: 20px; font-size: 15px; }
+.pay-fill-pin { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; min-height: 40px; font-size: 13px; font-weight: 620; color: #5932df; }
+.pay-actions { display: grid; gap: 8px; }
+
+/* 결제 내역 */
+.pay-history > [role=group] { display: flex; overflow-x: auto; scrollbar-width: none; }
+.pay-history > [role=group] button {
+  flex: none;
+  min-width: 142px;
+  min-height: 46px;
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: white;
+  font-size: 14px;
+  font-weight: 620;
+  color: var(--muted);
 }
+.pay-history > [role=group] button[aria-pressed=true] { background: #2d2166; border-color: #2d2166; color: white; }
+.pay-history > [role=group] button:focus-visible { outline-offset: -4px; }
+.pay-history .ui-table-scroll { border-top-left-radius: 0; }
+.pay-history-empty { padding: 34px 16px; border: 1px solid var(--line); border-radius: 0 16px 16px; background: white; text-align: center; font-size: 14px; color: var(--muted); }
+.pay-history-more { margin-top: 8px; font-size: 13px; color: var(--muted); }
+
+/* 이용 안내 창 */
+.pay-guide { width: 100%; max-width: 480px; padding: 20px 22px 14px; border-radius: 20px; background: white; }
+.pay-guide header { display: flex; align-items: center; justify-content: space-between; }
+.pay-guide h2 { font-size: 19px; font-weight: 750; }
+.pay-guide dl { margin-top: 6px; font-size: 14px; line-height: 1.6; }
+.pay-guide dt { margin-top: 12px; font-weight: 700; color: #5932df; }
+.pay-guide nav { display: flex; gap: 18px; margin-top: 16px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--muted); }
+.pay-guide nav a { padding-block: 13px; }
+
 @container (max-width: 700px) {
-  .pay-credit-amount { border-top: 1px solid var(--line); padding-top: 6px; }
+  .pay-columns { grid-template-columns: minmax(0, 1fr); gap: 26px; margin-top: 22px; }
+  .pay-columns > div:first-child { display: contents; }
+  .pay-aside { order: 1; }
+  .pay-columns > div:last-child { padding: 24px 0 0; border: 0; border-top: 1px solid var(--line); }
 }
-@container (max-width: 340px) {
-  .pay-methods button { gap:4px; font-size:13px; padding:8px 2px; }
-  .pay-methods button svg { width:16px; }
-  .pay-gift-modes button { font-size: 13px; }
-  .pay-gift-kinds { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 6px; }
-  .pay-gift-kinds .pay-label, .pay-gift-kinds label:last-child { grid-column:1/-1; }
-  .pay-total { padding: 14px; }
-  .pay-total strong { font-size: 22px; }
-  .pay-increments button { font-size: 14px; }
-  .pay-custom { gap: 6px; font-size:13px; }
-  .pay-custom input { padding-inline:8px; }
+@container (max-width: 560px) {
+  .pay-tabs button { flex-direction: column; justify-content: center; gap: 6px; padding: 14px 8px; text-align: center; }
+  .pay-tabs svg { width: 25px; height: 25px; }
+  .pay-tabs b { font-size: 16px; }
+  .pay-tabs small { font-size: 12px; line-height: 1.45; }
+}
+@container (max-width: 420px) {
+  .pay-increments { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pay-items > :is(li, button) { gap: 10px; padding-inline: 12px; }
+  .pay-box { padding: 15px; }
+  .pay-pin { flex-direction: column; }
+  .pay-pin .ui-input { flex: none; }
+  .pay-pin .pay-submit.ui-button { width: 100%; }
+}
+@media (max-width: 767px) {
+  .pay-history { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .pay-history > [role=group] { gap: 6px; }
+  .pay-history > [role=group] button { flex: 1 0 auto; min-width: 0; padding-inline: 12px; border-bottom: 1px solid var(--line); border-radius: 11px; }
+  .pay-history-empty { border-radius: 14px; }
+  .pay-history-more { margin: 0; }
 }

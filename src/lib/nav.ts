@@ -7,7 +7,7 @@ export interface NavItem {
   group?: string;
 }
 
-export function navForRole(role: Role, _advertiserType?: AdvertiserType | null, opts: { aiShorts?: boolean } = {}): NavItem[] {
+export function navForRole(role: Role, _advertiserType?: AdvertiserType | null, opts: { aiShorts?: boolean; upgrade?: boolean } = {}): NavItem[] {
   switch (role) {
     case "admin":
       return [
@@ -58,6 +58,10 @@ export function navForRole(role: Role, _advertiserType?: AdvertiserType | null, 
         { href: "/creator/credit", label: "크레딧 충전·내역", icon: "IconStar" },
         { href: "/creator/referrals", label: "내 멘티 현황", icon: "IconUsers" },
         { href: "/creator/settings", label: "설정", icon: "IconSettings" },
+        // 가입비를 결제하지 않은 일반회원에게만 노출
+        ...(opts.upgrade
+          ? [{ href: "/creator/upgrade", label: "프로 업그레이드 결제", icon: "IconCreditCard", group: "결제" }]
+          : []),
       ];
     case "advertiser":
       return [
