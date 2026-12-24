@@ -32,7 +32,7 @@ export default async function AdminProductCategoriesPage() {
             </Select>
           </Field>
           <Field label="카테고리명">
-            <Input name="name" placeholder="예: 스킨케어" required />
+            <Input name="name" placeholder="예: 스킨케어" maxLength={30} pattern=".*\S.*" required />
           </Field>
           <SubmitButton size="sm">추가</SubmitButton>
         </form>

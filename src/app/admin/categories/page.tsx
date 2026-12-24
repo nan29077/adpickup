@@ -25,7 +25,7 @@ export default async function AdminCategoriesPage() {
             </Select>
           </Field>
           <Field label="카테고리명">
-            <Input name="name" placeholder="예: 브이로그" required />
+            <Input name="name" placeholder="예: 브이로그" maxLength={30} pattern=".*\S.*" required />
           </Field>
           <SubmitButton>추가</SubmitButton>
         </form>

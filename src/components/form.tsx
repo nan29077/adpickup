@@ -75,6 +75,20 @@ export function useFormActionState<S>(
   return [state, dispatch, pending];
 }
 
+/** 저장에 성공하면 입력칸을 비운다 (오류일 때는 입력값 유지). 돌려준 ref 를 form 에 연결한다 */
+export function useResetOnSuccess(state: ActionState) {
+  const ref = React.useRef<HTMLFormElement>(null);
+  React.useEffect(() => {
+    const form = ref.current;
+    if (!state.ok || !form) return;
+    // KeepFormValues 가 앱 전체의 reset 을 취소하므로, 이번 한 번만 허용 표시를 붙인다
+    form.setAttribute("data-allow-reset", "");
+    form.reset();
+    form.removeAttribute("data-allow-reset");
+  }, [state]);
+  return ref;
+}
+
 /** 폼 제출 버튼 - pending 시 로딩 표시. confirmMessage 를 주면 제출 전에 확인 창을 띄운다. */
 export function SubmitButton({
   children,

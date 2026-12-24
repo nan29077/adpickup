@@ -10,7 +10,7 @@ import { clearSession, setSession } from "../session";
 import { audit } from "../services";
 import type { ActionState } from "@/components/form";
 import { notifyAdmins } from "../campaign-workflow";
-import { formatWait, rateLimit } from "../rate-limit";
+import { formatWait, rateLimit, resetRateLimit } from "../rate-limit";
 import { DEFAULT_MIN_PAYOUT, type NotificationCategory, type PrivateFile } from "../schema";
 import { storage } from "../storage";
 import { anonymizeMember, checkWithdrawal } from "../withdrawal";
@@ -99,6 +99,11 @@ export async function changePasswordAction(
   if (next.length < 8) return { ok: false, message: "새 비밀번호는 8자 이상이어야 합니다." };
   if (next !== confirm) return { ok: false, message: "새 비밀번호 확인이 일치하지 않습니다." };
 
+  // 로그인된 기기를 잠시 손에 넣은 사람이 현재 비밀번호를 계속 대입하는 것을 막는다
+  const attempts = `change-password:${user.id}`;
+  const wait = rateLimit(attempts, 10, 15 * 60 * 1000);
+  if (wait > 0) return { ok: false, message: `시도가 너무 많습니다. ${formatWait(wait)} 후 다시 시도하세요.` };
+
   let outcome: ActionState = { ok: false };
   let newVersion: number | null = null;
   tx((db) => {
@@ -119,7 +124,10 @@ export async function changePasswordAction(
     audit(db, { actorId: user.id, action: "change_password", targetTable: "profiles", targetId: user.id });
     outcome = { ok: true, message: "비밀번호가 변경되었습니다. 다른 기기에서는 다시 로그인해야 합니다." };
   });
-  if (newVersion !== null) await setSession(user.id, newVersion);
+  if (newVersion !== null) {
+    resetRateLimit(attempts);
+    await setSession(user.id, newVersion);
+  }
   revalidatePath("/creator/settings");
   return outcome;
 }

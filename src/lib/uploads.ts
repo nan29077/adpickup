@@ -89,7 +89,8 @@ export async function handlePrivateUpload(req: NextRequest, roles: Role[]): Prom
       method: "POST",
       headers: { "content-type": req.headers.get("content-type") ?? "" },
       body: new Uint8Array(raw),
-    }).formData();
+    }).formData().catch(() => null);
+    if (!form) return NextResponse.json({ error: "파일을 다시 선택해 주세요." }, { status: 400 });
     const file = form.get("file");
     if (!(file instanceof File) || file.size <= 0) return NextResponse.json({ error: "파일이 필요합니다." }, { status: 400 });
     if (file.size > MAX_UPLOAD_SIZE) return tooLarge();

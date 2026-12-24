@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormActionState } from "@/components/form";
+import { useFormActionState, useResetOnSuccess } from "@/components/form";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { FieldError, SubmitButton, FormMessage, initialActionState } from "@/components/form";
 import { updateNicknameAction, changePasswordAction, updateCreatorEligibilityAction, withdrawAccountAction } from "@/lib/actions/settings-actions";
@@ -68,6 +68,7 @@ export function CreatorSettingsForms({
 }) {
   const [nickState, nickAction] = useFormActionState(updateNicknameAction, initialActionState);
   const [pwState, pwAction] = useFormActionState(changePasswordAction, initialActionState);
+  const pwForm = useResetOnSuccess(pwState);
   const [eligibilityState, eligibilityAction] = useFormActionState(updateCreatorEligibilityAction, initialActionState);
 
   const displayPreview = (nickname.trim() || name);
@@ -113,7 +114,7 @@ export function CreatorSettingsForms({
       <Card>
         <h2 className="text-lg font-bold text-gray-900">비밀번호 변경</h2>
         <p className="mt-1 mb-4 text-sm text-gray-500">보안을 위해 주기적으로 비밀번호를 변경하세요.</p>
-        <form action={pwAction} className="space-y-3 max-w-md">
+        <form ref={pwForm} action={pwAction} className="space-y-3 max-w-md">
           <Field label="현재 비밀번호" required>
             <Input type="password" name="current_password" autoComplete="current-password" />
           </Field>

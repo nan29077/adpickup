@@ -43,10 +43,14 @@ const now = () => new Date().toISOString();
 // ===========================================================================
 export async function addProductCategoryAction(fd: FormData): Promise<void> {
   await requireRole("admin");
-  const name = String(fd.get("name") || "").trim();
+  const name = String(fd.get("name") || "").trim().slice(0, 30);
   const parentId = String(fd.get("parent_id") || "").trim() || null;
   if (!name) return;
   tx((db) => {
+    if (parentId && !db.product_categories.some((c) => c.id === parentId)) return;
+    // 같은 분류 안에 같은 이름이 있으면 새로 만들지 않고 다시 켠다
+    const existing = db.product_categories.find((c) => c.parent_id === parentId && c.name === name);
+    if (existing) { existing.is_active = true; return; }
     const siblings = db.product_categories.filter((c) => c.parent_id === parentId);
     const level = parentId
       ? ((db.product_categories.find((c) => c.id === parentId)?.level ?? 1) + 1)
@@ -559,7 +563,7 @@ export async function updateOrderShippingAction(fd: FormData): Promise<void> {
   const id = String(fd.get("order_id") || "");
   const courier = String(fd.get("courier") || "").trim();
   const trackingNo = String(fd.get("tracking_no") || "").trim();
-  if (!courier || !trackingNo) return;
+  if (!courier || !/^[0-9-]{6,30}$/.test(trackingNo)) return;
   tx((db) => {
     const o = db.product_orders.find((x) => x.id === id);
     if (!o) return;

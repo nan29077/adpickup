@@ -3,6 +3,7 @@ import { displayName } from "@/lib/schema";
 import { authorizeApi } from "@/lib/auth";
 import { getDb, tx } from "@/lib/db";
 import type { Database, ParticipationComment, Profile } from "@/lib/schema";
+import { readTextBody } from "@/lib/json-body";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
   const auth = await authorizeApi();
   if (!auth.user) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const user = auth.user;
-  const input = (await req.json().catch(() => ({}))) as { participation_id?: string; content?: string };
+  const input = await readTextBody(req, "participation_id", "content");
   const content = input.content?.trim() ?? "";
   if (!input.participation_id || !content || content.length > 3000) {
     return NextResponse.json({ error: "참여 건과 1~3000자의 댓글이 필요합니다." }, { status: 400 });

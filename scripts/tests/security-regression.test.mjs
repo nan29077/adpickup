@@ -1037,3 +1037,18 @@ test("내 참여 카드에 안내 문구가 가리키는 제출 버튼이 있다
   assert.match(card, /"작업물 제출하기"/);
   assert.match(card, /statusGuidance\(participation\.status\) && !overdue/);
 });
+
+test("API는 본문이 비었거나 형식이 틀려도 서버 오류 없이 문자열 값만 읽는다", async () => {
+  const { readTextBody } = await loadPureModule("src/lib/json-body.ts");
+  const request = (body) => new Request("http://localhost/x", { method: "POST", body });
+  for (const body of ["", "{", "null", "[]", "1", '"x"']) assert.deepEqual(await readTextBody(request(body), "id"), {});
+  assert.deepEqual(await readTextBody(request('{"id":1,"memo":{"a":1},"text":"안녕","extra":"x"}'), "id", "memo", "text"), { text: "안녕" });
+});
+
+test("저장에 성공한 폼은 앱 전체의 초기화 방지를 잠시 풀고 입력칸을 비운다", () => {
+  const form = read("src/components/form.tsx");
+  assert.match(form, /setAttribute\("data-allow-reset", ""\);\s*form\.reset\(\);\s*form\.removeAttribute\("data-allow-reset"\)/);
+  for (const file of ["creator-settings-forms", "agency/agency-settings-forms", "forms/channel-forms"]) {
+    assert.match(read(`src/components/${file}.tsx`), /useResetOnSuccess\(/);
+  }
+});

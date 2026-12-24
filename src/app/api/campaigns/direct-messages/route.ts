@@ -7,6 +7,7 @@ import type { CampaignDirectMessage, Database, Profile } from "@/lib/schema";
 import { notifyUser } from "@/lib/services";
 import { activeAgencyOwner } from "@/lib/agency";
 import { adminIds, campaignLinkFor } from "@/lib/campaign-workflow";
+import { readTextBody } from "@/lib/json-body";
 
 function canAccess(db: Database, user: Profile, participationId: string) {
   const participation = (db.campaign_participations ?? []).find((item) => item.id === participationId);
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
   const auth = await authorizeApi();
   if (!auth.user) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const user = auth.user;
-  const input = (await req.json().catch(() => ({}))) as { participation_id?: string; content?: string };
+  const input = await readTextBody(req, "participation_id", "content");
   const content = input.content?.trim() ?? "";
   if (!input.participation_id || !content || content.length > 3000) {
     return NextResponse.json({ error: "참여 건과 1~3000자의 메시지가 필요합니다." }, { status: 400 });
@@ -82,7 +83,7 @@ export async function PATCH(req: NextRequest) {
   const auth = await authorizeApi();
   if (!auth.user) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const user = auth.user;
-  const input = (await req.json().catch(() => ({}))) as { participation_id?: string };
+  const input = await readTextBody(req, "participation_id");
   if (!input.participation_id) return NextResponse.json({ error: "participation_id가 필요합니다." }, { status: 400 });
   const result = tx<{ status: number; body: unknown }>((db) => {
     if (!canAccess(db, user, input.participation_id!)) return { status: 403, body: { error: "대화 접근 권한이 없습니다." } };

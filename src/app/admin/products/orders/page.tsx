@@ -90,7 +90,7 @@ export default async function AdminOrdersPage() {
                       <Select name="courier" aria-label="택배사" defaultValue={COURIERS[0]} className="w-36">
                         {COURIERS.map((c) => <option key={c} value={c}>{c}</option>)}
                       </Select>
-                      <Input name="tracking_no" required inputMode="numeric" aria-label="운송장 번호" placeholder="운송장 번호" className="w-36" />
+                      <Input name="tracking_no" required pattern="[0-9\-]{6,30}" title="숫자 6~30자리로 입력하세요." inputMode="numeric" aria-label="운송장 번호" placeholder="운송장 번호" className="w-36" />
                       <SubmitButton size="sm">발송</SubmitButton>
                     </form>
                   )}

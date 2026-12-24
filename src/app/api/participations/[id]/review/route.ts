@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { authorizeApi } from "@/lib/auth";
 import { tx } from "@/lib/db";
 import { reviewParticipation } from "@/lib/campaign-workflow";
+import { readTextBody } from "@/lib/json-body";
 
 export async function POST(
   req: NextRequest,
@@ -12,7 +13,7 @@ export async function POST(
   if (!auth.user) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const user = auth.user;
 
-  const input = (await req.json().catch(() => ({}))) as { decision?: string; reason?: string; expected_status?: string };
+  const input = await readTextBody(req, "decision", "reason", "expected_status");
   if (input.decision !== "approve" && input.decision !== "reject") {
     return NextResponse.json({ error: "decision은 approve 또는 reject여야 합니다." }, { status: 400 });
   }

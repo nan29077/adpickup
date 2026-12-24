@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { authorizeApi } from "@/lib/auth";
 import { tx } from "@/lib/db";
 import { submitParticipationWork } from "@/lib/campaign-workflow";
+import { readTextBody } from "@/lib/json-body";
 
 export async function POST(
   req: NextRequest,
@@ -12,12 +13,7 @@ export async function POST(
   if (!auth.user) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const user = auth.user;
 
-  const input = (await req.json().catch(() => ({}))) as {
-    type?: "video" | "deploy";
-    video_url?: string;
-    deploy_link?: string;
-    note?: string;
-  };
+  const input = await readTextBody(req, "type", "video_url", "deploy_link", "note");
   if (input.type !== "video" && input.type !== "deploy") {
     return NextResponse.json({ error: "type은 video 또는 deploy여야 합니다." }, { status: 400 });
   }

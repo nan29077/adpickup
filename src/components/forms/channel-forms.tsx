@@ -1,20 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { Field, Input, Select } from "@/components/ui";
-import { FieldError, FormMessage, SubmitButton, initialActionState, useFormActionState, type ActionState } from "@/components/form";
+import { FieldError, FormMessage, SubmitButton, initialActionState, useFormActionState, useResetOnSuccess } from "@/components/form";
 import { addSocialAction } from "@/lib/actions/social-actions";
 import { addYoutubeChannelAction } from "@/lib/actions/commerce-actions";
 import { ALL_SOCIAL_PLATFORMS, SOCIAL_PLATFORM_LABELS } from "@/lib/schema";
-
-/** 등록에 성공하면 다음 채널을 바로 입력할 수 있도록 입력칸을 비운다 (오류일 때는 입력값 유지) */
-function useResetOnSuccess(state: ActionState) {
-  const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (state.ok) ref.current?.reset();
-  }, [state]);
-  return ref;
-}
 
 export function SocialAccountForm() {
   const [state, action] = useFormActionState(addSocialAction, initialActionState);

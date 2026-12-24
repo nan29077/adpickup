@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { authorizeApi } from "@/lib/auth";
 import { tx } from "@/lib/db";
 import { markVideoDownloaded } from "@/lib/distribution";
+import { readTextBody } from "@/lib/json-body";
 
 export async function POST(
   req: NextRequest,
@@ -14,7 +15,7 @@ export async function POST(
   const user = auth.user;
   if (user.role !== "creator") return NextResponse.json({ error: "크리에이터 권한이 필요합니다." }, { status: 403 });
 
-  const body = (await req.json().catch(() => ({}))) as { participation_id?: string };
+  const body = await readTextBody(req, "participation_id");
   const result = tx<{ status: number; body: unknown }>((db) => {
     const participation = body.participation_id
       ? (db.campaign_participations ?? []).find((item) => item.id === body.participation_id)

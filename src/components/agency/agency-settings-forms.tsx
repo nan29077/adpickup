@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormActionState } from "@/components/form";
+import { useFormActionState, useResetOnSuccess } from "@/components/form";
 import { Card, Field, Input } from "@/components/ui";
 import { SubmitButton, FormMessage, initialActionState } from "@/components/form";
 import { updateAgencyBusinessAction, updateNicknameAction, changePasswordAction } from "@/lib/actions/settings-actions";
@@ -22,6 +22,7 @@ export function AgencySettingsForms({ name, email, nickname, joinedAt, business,
   const [nickState, nickAction] = useFormActionState(updateNicknameAction, initialActionState);
   const [bizState, bizAction] = useFormActionState(updateAgencyBusinessAction, initialActionState);
   const [pwState, pwAction] = useFormActionState(changePasswordAction, initialActionState);
+  const pwForm = useResetOnSuccess(pwState);
   return (
     <div className="space-y-6">
       <Card>
@@ -52,7 +53,7 @@ export function AgencySettingsForms({ name, email, nickname, joinedAt, business,
 
       <Card>
         <h2 className="text-lg font-bold text-gray-900">비밀번호 변경</h2>
-        <form action={pwAction} className="mt-4 max-w-md space-y-3">
+        <form ref={pwForm} action={pwAction} className="mt-4 max-w-md space-y-3">
           <Field label="현재 비밀번호" required>
             <Input type="password" name="current_password" autoComplete="current-password" />
           </Field>

@@ -10,6 +10,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { notifyUser } from "@/lib/services";
 import { notifyAdmins } from "@/lib/campaign-workflow";
 import { displayName } from "@/lib/schema";
+import { readTextBody } from "@/lib/json-body";
 
 const now = () => new Date().toISOString();
 
@@ -58,8 +59,8 @@ export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
 
-  const body = await req.json().catch(() => ({}));
-  const content = String(body.content ?? "").trim().slice(0, 1000);
+  const body = await readTextBody(req, "content", "thread_id");
+  const content = (body.content ?? "").trim().slice(0, 1000);
   if (!content) return NextResponse.json({ error: "문의 내용을 입력해 주세요." }, { status: 400 });
 
   if (user.role === "admin") {
@@ -136,7 +137,7 @@ export async function PATCH(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user || user.role !== "admin") return NextResponse.json({ error: "권한이 없습니다." }, { status: 403 });
 
-  const body = await req.json().catch(() => ({}));
+  const body = await readTextBody(req, "thread_id", "status");
   const threadId = String(body.thread_id ?? "");
   const status = String(body.status ?? "");
   if (!(["open", "waiting", "resolved"] as const).includes(status as "open" | "waiting" | "resolved")) {

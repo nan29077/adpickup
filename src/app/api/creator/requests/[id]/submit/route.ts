@@ -5,6 +5,7 @@ import { tx } from "@/lib/db";
 import { notifyUser } from "@/lib/services";
 import { isOwnPrivateFileOrExternal, notifyAdmins } from "@/lib/campaign-workflow";
 import { proOnlyError } from "@/lib/membership";
+import { readTextBody } from "@/lib/json-body";
 
 function isHttpUrl(value: string): boolean {
   if (/^\/api\/files\/[0-9a-f-]{36}$/.test(value)) return true;
@@ -27,7 +28,7 @@ export async function POST(
   const user = auth.user;
   if (user.role !== "creator") return NextResponse.json({ error: "크리에이터 권한이 필요합니다." }, { status: 403 });
 
-  const input = (await req.json().catch(() => ({}))) as { video_url?: string; message?: string };
+  const input = await readTextBody(req, "video_url", "message");
   const videoUrl = input.video_url?.trim() ?? "";
   if (!isHttpUrl(videoUrl)) return NextResponse.json({ error: "유효한 http(s) 영상 URL이 필요합니다." }, { status: 400 });
 

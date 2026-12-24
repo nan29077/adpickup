@@ -106,7 +106,7 @@ export default async function OrderDetailPage({ params: paramsP }: { params: Pro
             </div>
             <div>
               <label htmlFor="tracking-no" className="mb-1 block text-sm font-medium text-gray-700">운송장 번호</label>
-              <Input key={o.tracking_no ?? "none"} id="tracking-no" name="tracking_no" required inputMode="numeric" placeholder="숫자만 입력" defaultValue={o.tracking_no ?? ""} className="w-48" />
+              <Input key={o.tracking_no ?? "none"} id="tracking-no" name="tracking_no" required pattern="[0-9\-]{6,30}" title="숫자 6~30자리로 입력하세요." inputMode="numeric" placeholder="숫자만 입력" defaultValue={o.tracking_no ?? ""} className="w-48" />
             </div>
             <SubmitButton variant={o.status === "shipped" ? "outline" : "primary"}>{o.status === "shipped" ? "운송장 수정" : "발송 처리"}</SubmitButton>
           </form>

@@ -19,7 +19,7 @@ const GLOBAL_SEND_LIMIT = Math.max(50, Math.floor(Number(process.env.EMAIL_SEND_
 
 export async function POST(request: Request) {
   try {
-    const parsed = schema.safeParse(await request.json());
+    const parsed = schema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: "올바른 이메일을 입력하세요." }, { status: 400 });
     const email = normalizeEmail(parsed.data.email);
     // 발송 횟수 제한: 같은 IP 10분 5회 · 하루 20회, 서비스 전체 1시간 300회 (메일 발송 한도 소진 방지)

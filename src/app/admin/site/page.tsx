@@ -34,7 +34,7 @@ function BannerFields({ banner }: { banner?: SiteBanner }) {
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="제목" required>
-          <Input name="title" defaultValue={banner?.title} maxLength={100} placeholder="숏폼 영상으로 부업 시작하기" required />
+          <Input name="title" defaultValue={banner?.title} maxLength={100} placeholder="숏폼 영상으로 부업 시작하기" pattern=".*\S.*" required />
         </Field>
         <Field label="부제목">
           <Input name="subtitle" defaultValue={banner?.subtitle} maxLength={200} placeholder="한 줄 설명" />

@@ -6,6 +6,7 @@ import { authorizeApi } from "@/lib/auth";
 import { getDb, tx } from "@/lib/db";
 import { audit, notifyUser } from "@/lib/services";
 import { campaignLinkFor, canCreatorViewCampaign } from "@/lib/campaign-workflow";
+import { readTextBody } from "@/lib/json-body";
 
 export async function GET(_: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const params = await ctx.params;
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const auth = await authorizeApi();
   if (!auth.user) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const user = auth.user;
-  const input = (await req.json().catch(() => ({}))) as { content?: string };
+  const input = await readTextBody(req, "content");
   const content = input.content?.trim() ?? "";
   // 크리에이터 일반회원은 캠페인 참여 대상이 아니므로 댓글도 프로회원만
   const proBlock = proOnlyError(getDb(), user);
