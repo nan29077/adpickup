@@ -1,6 +1,6 @@
 // 최고관리자 계정 생성 / 비밀번호 재설정 (운영 배포용)
 // 사용:
-//   npm run admin:create -- --email admin@회사.com --password '영문숫자10자이상' [--name 최고관리자]
+//   npm run admin:create -- --email admin@회사.com --password '영문숫자9자이상' [--name 최고관리자]
 //   npm run admin:create -- --suspend-demo        # 데모 시드 계정(@sellerclip.test 테스트 계정) 일괄 정지
 import { randomUUID, randomBytes } from "node:crypto";
 import { loadEnvFiles, withDb, hashPassword } from "./lib/env-db.mjs";
@@ -19,14 +19,14 @@ const DEMO_EMAILS = [
   "admin@sellerclip.test", "creator_test@sellerclip.test", "advertiser_test@sellerclip.test",
   "agency_test@sellerclip.test", "starter@sellerclip.test", "creator2@sellerclip.test", "creator3@sellerclip.test", "suspended@sellerclip.test",
 ];
-const strong = (pw) => pw.length >= 10 && /[A-Za-z]/.test(pw) && /\d/.test(pw) && !["Admin1234!", "Test1234!"].includes(pw);
+const strong = (pw) => pw.length >= 9 && /[A-Za-z]/.test(pw) && /\d/.test(pw) && !["Admin1234!", "Test1234!"].includes(pw);
 
 if (!email && !suspendDemo) {
   console.error("사용법: npm run admin:create -- --email <이메일> --password <비밀번호> [--name <이름>] [--suspend-demo]");
   process.exit(1);
 }
 if (email && !strong(password)) {
-  console.error("비밀번호는 영문+숫자 포함 10자 이상이어야 하며 예시 비밀번호(Admin1234! 등)는 사용할 수 없습니다.");
+  console.error("비밀번호는 영문+숫자 포함 9자 이상이어야 하며 예시 비밀번호(Admin1234! 등)는 사용할 수 없습니다.");
   process.exit(1);
 }
 const code = () => {

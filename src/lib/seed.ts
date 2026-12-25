@@ -1097,7 +1097,7 @@ export function seedDatabase(): Database {
 // ===========================================================================
 export function isStrongAdminPassword(password: string): boolean {
   return (
-    password.length >= 10 &&
+    password.length >= 9 &&
     /[A-Za-z]/.test(password) &&
     /\d/.test(password) &&
     !["Admin1234!", "Test1234!"].includes(password)
@@ -1111,7 +1111,7 @@ export function createProductionDatabase(env: { adminEmail?: string; adminPasswo
   const password = env.adminPassword ?? "";
   if (email && password) {
     if (!isStrongAdminPassword(password)) {
-      throw new Error("ADMIN_PASSWORD 는 영문+숫자 포함 10자 이상이어야 하며 예시 비밀번호는 사용할 수 없습니다.");
+      throw new Error("ADMIN_PASSWORD 는 영문+숫자 포함 9자 이상이어야 하며 예시 비밀번호는 사용할 수 없습니다.");
     }
     profiles.push({
       id: genId(),
