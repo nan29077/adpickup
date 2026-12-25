@@ -66,7 +66,7 @@ export default async function AgencyDashboard() {
       <Card>
         <div className="creator-panel-title"><h2>이용 순서</h2></div>
         <ol className="agency-steps">
-          <li><b>포인트 충전</b>가상계좌와 상품권 충전 과정을 체험해 보세요. 1P는 1원입니다.</li>
+          <li><b>포인트 충전</b>충전 금액과 결제 수단을 선택하세요. 1P는 1원입니다.</li>
           <li><b>광고 등록</b>등록할 때 광고 금액만큼 포인트가 차감됩니다.</li>
           <li><b>회원 선발과 검수</b>승인된 광고에 회원이 신청하면 선발하고, 제출된 결과물을 {reviewDays(db.settings)}일 안에 검수합니다.</li>
           <li><b>정산</b>제출과 검수가 끝나면 완료되지 않은 분량의 포인트를 돌려받습니다.</li>

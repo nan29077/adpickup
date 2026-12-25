@@ -70,8 +70,8 @@ export default async function CheckoutPage({
     if (!paymentProviderReady()) {
       return <AccountPage title="주문 내역 확인" symbol={<ReceiptText size={44} />}>
         <p>{orderName} · {formatKRW(payment.amount)} · {paymentMethodLabel(payment)}</p>
-        <p>이 주문은 입금하거나 상품권을 사용할 필요가 없어요. 결제 체험은 기존 주문에 반영되지 않아요.</p>
-        <LinkButton href={start || next} className="w-full">{start ? "결제 체험 화면으로 이동" : "돌아가기"}</LinkButton>
+        <p>미결제 주문입니다. 결제대행사와 연결되지 않아 청구가 발생하지 않았어요.</p>
+        <LinkButton href={start || next} className="w-full">{start ? "결제 수단 선택으로 이동" : "돌아가기"}</LinkButton>
       </AccountPage>;
     }
     const initialChoice = isPaymentMethod(method) && method === "gift_certificate" && isGiftMode(gift_mode) && isGiftKind(gift_kind)

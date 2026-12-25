@@ -391,6 +391,19 @@ export interface Payment {
   paid_at: string | null;
 }
 
+/** 결제사에 전송하기 전 회원이 저장한 주문서. 승인·정산 대상인 Payment와 분리한다. */
+export type OrderPurpose = "signup_fee" | "credit_charge" | "point_charge";
+export interface CheckoutOrder {
+  id: string;
+  user_id: string;
+  purpose: OrderPurpose;
+  amount: number;
+  credits?: number;
+  selection: import("./payment/methods").PaymentSelection;
+  created_at: string;
+  cancelled_at: string | null;
+}
+
 // 6.10 categories ---------------------------------------------------------
 export interface Category {
   id: string;
@@ -1184,6 +1197,7 @@ export interface Database {
   point_wallets: PointWallet[];
   point_transactions: PointTransaction[];
   payments: Payment[];
+  checkout_orders?: CheckoutOrder[];
   categories: Category[];
   custom_video_requests: CustomVideoRequest[];
   custom_video_applications: CustomVideoApplication[];

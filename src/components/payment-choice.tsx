@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { ArrowRight, CircleHelp, Gift, Landmark, ShoppingCart, Ticket, X } from "lucide-react";
 import Link from "next/link";
 import { giftKinds, isGiftKind, type GiftKind, type GiftMode, type PaymentMethod } from "@/lib/payment/methods";
@@ -8,7 +8,8 @@ import { formatKRW } from "@/lib/money";
 import { SubmitButton } from "@/components/form";
 import { ModalShell } from "@/components/modal-shell";
 import { Button, Select } from "@/components/ui";
-import { PaymentDemo } from "./payment-demo";
+import { saveCheckoutOrderAction } from "@/lib/actions/checkout-order-actions";
+import type { OrderPurpose } from "@/lib/schema";
 import "./payment-choice.css";
 
 export interface PaymentChoice {
@@ -102,11 +103,11 @@ export function GiftKindSelect({ choice, onChange, locked }: {
 }
 
 /** 가상계좌 결제 순서 */
-export function BankGuide({ demo = false }: { demo?: boolean }) {
-  if (demo) return <ol className="pay-flow">
-    <li><b>결제 내용 확인</b><span>선택한 항목과 금액을 확인해요.</span></li>
-    <li><b>예시 계좌 확인</b><span>실제 송금 없이 입금 대기 화면을 살펴봐요.</span></li>
-    <li><b>입금 확인 체험</b><span>결제 내역이나 잔액은 달라지지 않아요.</span></li>
+export function BankGuide({ orderOnly = false }: { orderOnly?: boolean }) {
+  if (orderOnly) return <ol className="pay-flow">
+    <li><b>주문서 확인</b><span>결제 항목과 금액을 확인하고 주문서를 저장하세요.</span></li>
+    <li><b>가상계좌 발급</b><span>결제대행사에서 계좌를 발급한 후에만 입금할 수 있어요.</span></li>
+    <li><b>입금 확인</b><span>입금 확인이 끝나면 결제 내역에 표시돼요.</span></li>
   </ol>;
   return (
     <ol className="pay-flow">
@@ -120,7 +121,7 @@ export function BankGuide({ demo = false }: { demo?: boolean }) {
 export function PaymentNotice({ ready, blockedReason, notes = [] }: { ready: boolean; blockedReason?: string; notes?: string[] }) {
   return (
     <ul className="pay-notice">
-      <li><b>{ready ? "실제 금액은 청구되지 않아요." : "결제 체험 · 실제 청구 없음"}</b> 실제 송금이나 상품권 번호 입력은 하지 마세요.</li>
+      <li>{ready ? "실제 송금이나 상품권 번호 입력은 하지 마세요." : "주문서 저장만으로는 비용이 청구되지 않습니다."}</li>
       {blockedReason && <li>{blockedReason}</li>}
       {notes.map(note => <li key={note}>{note}</li>)}
     </ul>
@@ -129,11 +130,50 @@ export function PaymentNotice({ ready, blockedReason, notes = [] }: { ready: boo
 
 const giftNotes = ["상품권 PIN 번호는 대소문자를 구분하지 않아요.", "사용이 끝난 상품권은 다시 쓸 수 없어요."];
 
+function OrderReview({ choice, purpose, amount, credits, item, disabled, children }: {
+  choice: PaymentChoice; purpose: OrderPurpose; amount: number; credits?: number;
+  item: string; disabled: boolean; children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [state, save, pending] = useActionState(saveCheckoutOrderAction, { ok: false });
+  const close = () => { if (!pending) setOpen(false); };
+  const method = choice.method === "virtual_account" ? "가상계좌"
+    : giftKinds[choice.giftKind] + (choice.giftMode === "purchase" ? " · 구매" : " · 보유 PIN 사용");
+  return <>
+    <Button type="button" className="pay-submit" size="lg" disabled={disabled} onClick={() => setOpen(true)}>
+      {disabled ? "결제할 금액을 먼저 선택해 주세요" : children}
+    </Button>
+    {open && <ModalShell label="주문서 확인" onClose={close} panelClassName="pay-review">
+      <header><strong>결제 전</strong>
+        <button type="button" onClick={close} disabled={pending} aria-label="닫기"><X size={21} /></button>
+      </header>
+      <h2>주문서 확인</h2>
+      <dl className="pay-details">
+        <div><dt>결제 항목</dt><dd>{item}</dd></div>
+        <div><dt>결제 수단</dt><dd>{method}</dd></div>
+        <div><dt>주문 금액</dt><dd>{formatKRW(amount)}</dd></div>
+      </dl>
+      <p className="pay-waiting">결제대행사(PG)가 연결되지 않아 주문서만 저장됩니다. 금액은 청구되지 않습니다.</p>
+      <form className="pay-actions" action={save}>
+        <ChoiceFields choice={choice} />
+        <input type="hidden" name="purpose" value={purpose} />
+        <input type="hidden" name="amount" value={amount} />
+        {credits !== undefined && <input type="hidden" name="credits" value={credits} />}
+        {state.message && <p role="alert" className="text-sm text-red-700">{state.message}</p>}
+        <SubmitButton size="lg" disabled={disabled || pending}>주문서 저장</SubmitButton>
+        <Button type="button" variant="ghost" disabled={pending} onClick={close}>다시 선택</Button>
+      </form>
+    </ModalShell>}
+  </>;
+}
+
 /** 주문을 만들기 전 화면의 결제 방법 단계. 버튼을 누르면 고른 수단으로 주문 화면이 열린다. */
-export function PaymentStart({ choice, onChange, amount, item, fields, action, ready, valid = true, locked = false, blockedReason, notes }: {
+export function PaymentStart({ purpose, credits, choice, onChange, amount, item, fields, action, ready, valid = true, locked = false, blockedReason, notes }: {
   choice: PaymentChoice;
   onChange: (next: PaymentChoice) => void;
   amount: number;
+  purpose: OrderPurpose;
+  credits?: number;
   item: string;
   fields?: ReactNode;
   action: (data: FormData) => void | Promise<void>;
@@ -145,8 +185,11 @@ export function PaymentStart({ choice, onChange, amount, item, fields, action, r
 }) {
   const disabled = !valid || locked;
   const start = (giftMode: GiftMode, label: string, icon?: ReactNode) => !ready
-    ? <PaymentDemo mode={choice.method === "virtual_account" ? "bank" : giftMode}
-        kind={choice.giftKind} item={item} amount={amount} disabled={disabled} />
+    ? <OrderReview choice={{ ...choice, giftMode }} purpose={purpose} item={item}
+        credits={credits} amount={amount} disabled={disabled}>
+        {icon}{choice.method === "virtual_account" ? "가상계좌로 계속" : giftMode === "purchase" ? "상품권 구매로 계속" : "보유 상품권 사용"}
+        {!icon && <ArrowRight size={18} aria-hidden />}
+      </OrderReview>
     : <form action={action}>
       <ChoiceFields choice={{ ...choice, giftMode }} />
       {fields}
@@ -157,9 +200,9 @@ export function PaymentStart({ choice, onChange, amount, item, fields, action, r
 
   if (choice.method === "virtual_account") {
     return (
-      <PayStep step={2} title={ready ? "가상계좌로 입금하기" : "가상계좌 결제 체험"} text={ready ? "계좌를 발급받아 입금하면 결제가 끝나요." : "예시 계좌로 입금 확인까지 체험해 보세요."}>
+      <PayStep step={2} title={ready ? "가상계좌로 입금하기" : "가상계좌 결제"} text={ready ? "계좌를 발급받아 입금하면 결제가 끝나요." : "가상계좌로 결제할 주문 내용을 확인하세요."}>
         <div className="pay-box">
-          <BankGuide demo={!ready} />
+          <BankGuide orderOnly={!ready} />
           {start("purchase", "가상계좌로 결제하기")}
         </div>
         <PaymentNotice ready={ready} blockedReason={blockedReason} notes={notes} />
@@ -167,14 +210,14 @@ export function PaymentStart({ choice, onChange, amount, item, fields, action, r
     );
   }
   return <>
-    <PayStep step={2} title="상품권 구매" text={ready ? "구매할 상품권을 고르면 결제 금액만큼 구매해 바로 사용해요." : "상품권을 고르고 구매부터 사용까지 체험해 보세요."}>
+    <PayStep step={2} title="상품권 구매" text={ready ? "구매할 상품권을 고르면 결제 금액만큼 구매해 바로 사용해요." : "구매할 상품권의 종류와 금액을 선택하세요."}>
       <div className="pay-box">
         <GiftKindSelect choice={choice} onChange={onChange} locked={locked} />
         <div className="pay-line"><span>구매 금액</span><b>{formatKRW(valid ? amount : 0)}</b></div>
         {start("purchase", "상품권 구매하기", <ShoppingCart size={19} aria-hidden />)}
       </div>
     </PayStep>
-    <PayStep step={3} title="상품권 사용하기" text={ready ? "이미 가진 상품권은 다음 화면에서 PIN 번호를 입력해 사용해요." : "예시 PIN으로 상품권 사용 과정을 확인해 보세요."}>
+    <PayStep step={3} title="상품권 사용하기" text={ready ? "이미 가진 상품권은 다음 화면에서 PIN 번호를 입력해 사용해요." : "보유한 상품권의 종류를 확인하고 주문서로 이동하세요."}>
       <div className="pay-box">
         <div className="pay-line"><span>사용할 상품권</span><b>{giftKinds[choice.giftKind]}</b></div>
         {start("pin", "PIN 번호 입력하기", <Ticket size={19} aria-hidden />)}
@@ -185,7 +228,7 @@ export function PaymentStart({ choice, onChange, amount, item, fields, action, r
 }
 
 /** 제목 오른쪽의 이용 안내 버튼과 안내 창 */
-export function PaymentGuide({ demo = false }: { demo?: boolean }) {
+export function PaymentGuide({ orderOnly = false }: { orderOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   return <>
     <Button type="button" variant="outline" onClick={() => setOpen(true)}><CircleHelp size={18} aria-hidden />결제 이용 안내</Button>
@@ -195,15 +238,13 @@ export function PaymentGuide({ demo = false }: { demo?: boolean }) {
           <h2>결제 이용 안내</h2>
           <button type="button" aria-label="닫기" onClick={() => setOpen(false)}><X size={20} /></button>
         </header>
-        {demo ? <dl>
-          <dt>결제 체험 · 실제 청구 없음</dt>
-          <dd>결제 과정을 미리 살펴보세요. 체험 후에도 회원 등급과 잔액은 바뀌지 않아요.</dd>
-          <dt>가상계좌</dt>
-          <dd>예시 계좌로 입금 대기와 확인 단계를 체험해요. 송금할 필요가 없어요.</dd>
-          <dt>상품권 구매와 PIN 사용</dt>
-          <dd>상품권 종류를 고르고 예시 상품권을 구매하거나 체험용 PIN을 적용해 보세요.</dd>
-          <dt>다시 선택하기</dt>
-          <dd>체험 창을 닫고 다른 결제 수단을 선택하세요. 이 탭의 체험 내역에서 주문을 이어가거나 취소할 수 있어요.</dd>
+        {orderOnly ? <dl>
+          <dt>결제 수단 선택</dt>
+          <dd>가상계좌, 상품권 구매, 보유 상품권 사용 중 한 가지를 선택하세요.</dd>
+          <dt>주문서 확인</dt>
+          <dd>항목과 금액을 확인하고 주문서를 저장하세요. 현재 결제대행사 미연동으로 계좌 발급, 상품권 구매 및 PIN 등록은 진행되지 않습니다.</dd>
+          <dt>주문 내역과 취소</dt>
+          <dd>해당 메뉴의 주문 내역에서 주문번호를 확인하거나 주문서를 취소할 수 있어요.</dd>
         </dl> : <dl>
           <dt>가상계좌</dt>
           <dd>주문마다 계좌를 하나 발급해요. 발급 후 24시간 안에 표시된 금액을 입금해 주세요.</dd>

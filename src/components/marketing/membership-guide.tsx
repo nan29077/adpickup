@@ -26,7 +26,7 @@ export function MembershipGuide({ db, user }: { db: Database; user: Profile | nu
         <Link className="clip-button primary" href={cta[1]}>{cta[0]} <ArrowRight size={18}/></Link>
         {fee > 0 && <small>{paymentProviderReady()
           ? "미리보기에서는 결제 금액이 청구되지 않아요. 실제 송금이나 상품권 번호 입력은 하지 마세요."
-          : "가상계좌와 상품권 결제 과정을 체험해 보세요. 실제 청구나 회원 등급 변경은 없습니다."}</small>}
+          : "가상계좌나 상품권을 선택하고 주문서를 저장할 수 있어요. 주문서 저장 시 비용이 청구되지 않습니다."}</small>}
       </div>
       <div className="membership-options">
         {fee > 0 && <div>

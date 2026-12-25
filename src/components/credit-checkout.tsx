@@ -92,7 +92,7 @@ export function CreditCheckout({ products, wonPerCredit, ready, blockedReason, g
           <PayTotal label="총 결제 금액" amount={valid ? amount : 0}
             note={`충전 예정 ${credit.toLocaleString("ko-KR")}크레딧${bonus > 0 ? ` (보너스 ${bonus.toLocaleString("ko-KR")} 포함)` : ""}`} />
         </>}
-        right={<PaymentStart choice={choice} onChange={setChoice} amount={amount} action={chargeCreditAction}
+        right={<PaymentStart purpose="credit_charge" credits={credit} choice={choice} onChange={setChoice} amount={amount} action={chargeCreditAction}
           item={`AI 숏츠 · ${credit.toLocaleString("ko-KR")}크레딧`}
           ready={ready} valid={valid} blockedReason={blockedReason}
           notes={["크레딧은 AI 숏츠 제작에만 쓸 수 있고 현금으로 출금할 수 없어요.", "보너스 크레딧부터 먼저 사용돼요."]}

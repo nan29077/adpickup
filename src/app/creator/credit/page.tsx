@@ -3,9 +3,8 @@ import { requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { Card, PageHeader, StatCard, Table, Th, Td, Badge, LinkButton } from "@/components/ui";
 import { CreditCheckout } from "@/components/credit-checkout";
-import { PaymentDemoArea } from "@/components/payment-demo";
 import { PaymentGuide } from "@/components/payment-choice";
-import { PaymentHistory } from "@/components/payment-history";
+import { OrderHistory, PaymentHistory } from "@/components/payment-history";
 import { paymentProviderReady } from "@/lib/payment/provider";
 import { activeDeposit, paymentMethodLabel } from "@/lib/payment/methods";
 import { formatKRW } from "@/lib/money";
@@ -76,10 +75,10 @@ export default async function CreatorCreditPage({ searchParams: searchParamsP }:
     <div className="pay-page">
       <PageHeader
         title="크레딧 충전·내역"
-        description={ready ? `AI 숏츠 제작에 사용할 크레딧을 충전하세요. 1크레딧은 ${CREDIT_WON}원이에요.` : `결제 체험 · 1크레딧은 ${CREDIT_WON}원이에요. 실제 청구나 잔액 변경은 없어요.`}
+        description={ready ? `AI 숏츠 제작에 사용할 크레딧을 충전하세요. 1크레딧은 ${CREDIT_WON}원이에요.` : `AI 숏츠 제작용 크레딧의 충전 금액을 선택하세요. 1크레딧은 ${CREDIT_WON}원이에요.`}
         action={<div className="flex flex-wrap gap-2">
           {charge.ok && <LinkButton href="/creator/ai-shorts" variant="secondary">AI 숏츠 만들기</LinkButton>}
-          <PaymentGuide demo={!ready} />
+          <PaymentGuide orderOnly={!ready} />
         </div>}
       />
 
@@ -88,7 +87,7 @@ export default async function CreatorCreditPage({ searchParams: searchParamsP }:
       )}
       {(searchParams.error === "method" || searchParams.error === "unavailable") && (
         <Card className="border-red-200 bg-red-50 text-sm text-red-700">
-          <p role="alert">{searchParams.error === "method" ? "결제 수단과 상품권 종류를 다시 선택해 주세요." : "충전 주문은 생성되지 않았어요. 아래에서 결제 과정을 체험할 수 있어요."}</p>
+          <p role="alert">{searchParams.error === "method" ? "결제 수단과 상품권 종류를 다시 선택해 주세요." : "주문서가 저장되지 않았어요. 금액과 결제 수단을 다시 선택해 주세요."}</p>
         </Card>
       )}
       {searchParams.error === "amount" && (
@@ -139,10 +138,9 @@ export default async function CreatorCreditPage({ searchParams: searchParamsP }:
 
       {searchParams.cancelled === "1" && payments.some(p => p.status === "cancelled" && p.metadata_json.cancel_reason === "user_cancelled") &&
         <p role="status" className="text-sm font-semibold text-brand-purple">이전 주문을 취소했어요. 충전 금액과 결제 수단을 다시 선택해 주세요.</p>}
-      <PaymentDemoArea enabled={!ready} scope={`credit.${user.id}`}>
-        <CreditCheckout key={searchParams.method} giftSelected={searchParams.method === "gift_certificate"} products={settings.charge_products} wonPerCredit={CREDIT_WON}
-          ready={ready} blockedReason={charge.ok ? undefined : chargeReason} />
-      </PaymentDemoArea>
+      <CreditCheckout key={searchParams.method} giftSelected={searchParams.method === "gift_certificate"} products={settings.charge_products} wonPerCredit={CREDIT_WON}
+        ready={ready} blockedReason={charge.ok ? undefined : chargeReason} />
+      <OrderHistory db={db} userId={user.id} purpose="credit_charge" />
 
       <PaymentHistory db={db} userId={user.id} extra={{ label: "크레딧 내역", content: ledger }} />
     </div>

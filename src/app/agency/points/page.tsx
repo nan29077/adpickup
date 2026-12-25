@@ -3,9 +3,8 @@ import { getDb } from "@/lib/db";
 import { BookOpen, Clapperboard, Film, Instagram } from "lucide-react";
 import { Card, PageHeader, StatCard, Badge, LinkButton, Table, Td, Th } from "@/components/ui";
 import { PointCheckout } from "@/components/agency/point-checkout";
-import { PaymentDemoArea } from "@/components/payment-demo";
 import { PaymentGuide } from "@/components/payment-choice";
-import { PaymentHistory } from "@/components/payment-history";
+import { OrderHistory, PaymentHistory } from "@/components/payment-history";
 import { paymentProviderReady } from "@/lib/payment/provider";
 import { activeDeposit, paymentMethodLabel } from "@/lib/payment/methods";
 import { formatKRW, formatPoint } from "@/lib/money";
@@ -15,7 +14,7 @@ import { formatDateTime } from "@/lib/date";
 
 const ERRORS: Record<string, string> = {
   method: "결제 수단과 상품권 종류를 다시 선택해 주세요.",
-  unavailable: "충전 주문은 생성되지 않았어요. 아래에서 결제 과정을 체험할 수 있어요.",
+  unavailable: "주문서가 저장되지 않았어요. 금액과 결제 수단을 다시 선택해 주세요.",
   amount: "충전 금액은 1,000원 ~ 1억원, 1,000원 단위로 입력해 주세요.",
 };
 
@@ -81,10 +80,10 @@ export default async function AgencyPointsPage({ searchParams: searchParamsP }: 
   return (
     <div className="pay-page">
       <PageHeader title="포인트 충전·내역"
-        description={ready ? "포인트를 충전해 광고를 등록하세요." : "결제 체험 · 실제 청구나 포인트 잔액 변경은 없어요."}
+        description={ready ? "포인트를 충전해 광고를 등록하세요." : "광고에 사용할 포인트와 결제 수단을 선택하세요."}
         action={<div className="flex flex-wrap gap-2">
           <LinkButton href="/agency/campaigns/new" variant="secondary">광고 등록</LinkButton>
-          <PaymentGuide demo={!ready} />
+          <PaymentGuide orderOnly={!ready} />
         </div>} />
 
       {error && ERRORS[error] && (
@@ -136,22 +135,21 @@ export default async function AgencyPointsPage({ searchParams: searchParamsP }: 
         </Card>
       )}
 
-      <PaymentDemoArea enabled={!ready} scope={`points.${user.id}`}>
-        <PointCheckout key={method} gift={method === "gift_certificate"} ready={ready}>
-          <section className="pay-aside" aria-labelledby="point-rates">
-            <h3 id="point-rates" className="pay-label">광고 유형별 차감 포인트</h3>
-            <ul className="pay-items">
-              {rates.map(({ Icon, title, text, prices, unit }) => (
-                <li key={title}>
-                  <span className="pay-tile"><Icon size={20} aria-hidden /></span>
-                  <span className="pay-item-text"><b>{title}</b><small>{text}</small></span>
-                  <span className="pay-price">{priceRange(prices)} / {unit}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </PointCheckout>
-      </PaymentDemoArea>
+      <PointCheckout key={method} gift={method === "gift_certificate"} ready={ready}>
+        <section className="pay-aside" aria-labelledby="point-rates">
+          <h3 id="point-rates" className="pay-label">광고 유형별 차감 포인트</h3>
+          <ul className="pay-items">
+            {rates.map(({ Icon, title, text, prices, unit }) => (
+              <li key={title}>
+                <span className="pay-tile"><Icon size={20} aria-hidden /></span>
+                <span className="pay-item-text"><b>{title}</b><small>{text}</small></span>
+                <span className="pay-price">{priceRange(prices)} / {unit}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </PointCheckout>
+      <OrderHistory db={db} userId={user.id} purpose="point_charge" />
 
       <PaymentHistory db={db} userId={user.id} extra={{ label: "포인트 내역", content: history }} />
     </div>

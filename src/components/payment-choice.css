@@ -136,23 +136,29 @@
 .pay-pin .pay-submit.ui-button { width: auto; flex: none; padding-inline: 20px; font-size: 15px; }
 .pay-fill-pin { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; min-height: 40px; font-size: 13px; font-weight: 620; color: #5932df; }
 .pay-actions { display: grid; gap: 8px; }
-.pay-demo { padding: 14px 22px 0; border-radius: 20px; background: white; word-break: keep-all; overflow-wrap: anywhere; }
-.pay-demo header, .pay-demo h2 { display: flex; align-items: center; gap: 8px; }
-.pay-demo header { justify-content: space-between; color: #5832dc; font-size: 14px; }
-.pay-demo h2 { margin: 10px 0 18px; font-size: 21px; font-weight: 750; }
-.pay-demo h2 svg { color: #5832dc; }
-.pay-demo dl { background: #f6f6fb; border-radius: 14px; font-size: 14px; }
-.pay-demo .pay-waiting { margin-top: 14px; font-size: 14px; }
-.pay-demo .pay-waiting strong { margin-top: 0; color: #5832dc; }
-.pay-demo .pay-actions { padding: 22px 0 18px; }
-.pay-demo-list { padding: 18px; background: #fff; border: 1px solid var(--line); border-radius: 16px; scroll-margin: 100px; }
-.pay-demo-list h2 { font-size: 17px; font-weight: 750; }
-.pay-demo-list p { margin: 5px 0 12px; }
-.pay-demo-list button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; border-top: 1px solid var(--line); padding: 14px 0; text-align: left; font-size: 14px; }
-.pay-demo-list button:hover { background: #faf9ff; }
-.pay-demo-list button span:last-child { text-align: right; }
-.pay-demo-list button small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
-.pay-demo-list button span:last-child small { color: #5932df; font-weight: 650; }
+.pay-review { padding: 14px 22px 0; border-radius: 20px; background: white; word-break: keep-all; overflow-wrap: anywhere; }
+.pay-review header, .pay-review h2 { display: flex; align-items: center; gap: 8px; }
+.pay-review header { justify-content: space-between; color: #5832dc; font-size: 14px; }
+.pay-review h2 { margin: 10px 0 18px; font-size: 21px; font-weight: 750; }
+
+.pay-review dl { background: #f6f6fb; border-radius: 14px; font-size: 14px; }
+.pay-review .pay-waiting { margin-top: 14px; font-size: 14px; }
+
+.pay-review .pay-actions { padding: 22px 0 18px; }
+.pay-order { display: grid; gap: 16px; width: min(100%, 620px); margin-inline: auto; font-size: 15px; }
+.pay-order header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pay-order h2 { font-size: 20px; font-weight: 750; }
+.pay-order header span { border-radius: 8px; padding: 5px 12px; background: #eee9ff; color: #5832dc; font-weight: 650; }
+.pay-order .pay-details dd { overflow-wrap: anywhere; }
+.pay-order .pay-details div:first-child dd { font-size: 13px; }
+.pay-order-list { padding: 18px; background: #fff; border: 1px solid var(--line); border-radius: 16px; scroll-margin: 100px; }
+.pay-order-list h2 { font-size: 17px; font-weight: 750; }
+.pay-order-list p { margin: 5px 0 12px; }
+.pay-order-list a { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; border-top: 1px solid var(--line); padding: 14px 0; text-align: left; font-size: 14px; }
+.pay-order-list a:hover { background: #faf9ff; }
+.pay-order-list a span:last-child { text-align: right; }
+.pay-order-list a small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+.pay-order-list a span:last-child small { color: #5932df; font-weight: 650; }
 
 /* 결제 내역 */
 .pay-history > [role=group] { display: flex; overflow-x: auto; scrollbar-width: none; }

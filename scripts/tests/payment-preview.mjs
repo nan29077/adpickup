@@ -61,7 +61,12 @@ function fixture() {
   imports["./agency"] = imports["../agency"] = load("agency");
   imports["../payment/access"] = load("payment/access");
   imports["../payment/effects"] = load("payment/effects");
+  imports["./access"] = imports["../payment/access"];
+  imports["./methods"] = imports["../payment/methods"];
+  imports["../crypto"] = imports["./crypto"];
+  imports["../payment/orders"] = load("payment/orders");
   return {
+    ...imports["../payment/orders"], ...load("actions/checkout-order-actions"),
     db, env, effects: imports["../payment/effects"], ...imports["../payment/methods"],
     ...load("actions/payment-actions"), ...load("actions/credit-actions"), ...load("actions/point-actions"),
   };
@@ -417,4 +422,46 @@ test("관리자 포인트 조정은 사유가 필요하고 잔액보다 많이 �
   assert.equal((await adjustPointsAction({}, form({ id: "creator", direction: "add", amount: "1000", memo: "오류 정정" }))).ok, false);
   assert.deepEqual(db.point_transactions.map((t) => [t.type, t.amount, t.balance_after]), [["adjustment", 10000, 10000], ["adjustment", -4000, 6000]]);
   assert.equal(db.audit_logs.filter((a) => a.action === "adjust_points").length, 2);
+});
+
+test("주문서는 저장과 취소만 가능하고 잔액, 등급, 결제 원장에 영향을 주지 않는다", async () => {
+  const { db, env, saveCheckoutOrderAction, saveCheckoutOrder, cancelCheckoutOrder } = fixture();
+  env.NODE_ENV = "production";
+  db.profiles[0].pro_member_at = null;
+  db.profiles.push({ id: "agency", role: "advertiser", advertiser_type: "agency", status: "active" });
+  const original = structuredClone(db);
+  const signup = { purpose: "signup_fee", amount: "50000", ...bank };
+  await assert.rejects(saveCheckoutOrderAction({}, form(signup)), { message: "/payment/orders/id-00000001" });
+  assert.equal(saveCheckoutOrder(db, "creator", form(signup)).id, "id-00000001");
+  assert.equal(db.checkout_orders.length, 1);
+  assert.equal(cancelCheckoutOrder(db, "agency", "id-00000001"), null);
+  const cancelled = cancelCheckoutOrder(db, "creator", "id-00000001").cancelled_at;
+  assert.ok(cancelled);
+  assert.equal(cancelCheckoutOrder(db, "creator", "id-00000001").cancelled_at, cancelled);
+  assert.notEqual(saveCheckoutOrder(db, "creator", form(signup)).id, "id-00000001");
+  const credit = { purpose: "credit_charge", amount: "30000", credits: "3150", ...pin };
+  assert.equal(saveCheckoutOrder(db, "creator", form(credit)).credits, 3150);
+  assert.equal(saveCheckoutOrder(db, "agency", form({ purpose: "point_charge", amount: "50000", ...purchase })).amount, 50000);
+  const { checkout_orders, ...rest } = db;
+  assert.equal(checkout_orders.length, 4);
+  assert.deepEqual(rest, original);
+});
+
+test("주문서의 회원 권한, 금액, 상품권 종류와 보너스를 서버가 검증한다", () => {
+  const { db, saveCheckoutOrder } = fixture();
+  const valid = { purpose: "credit_charge", amount: "30000", credits: "3150", ...pin };
+  for (const change of [{credits: "5000"}, {purpose: "point_charge"}, {amount: "1001"}, {gift_kind: "fake"},
+    {voucher: "secret"}, {pin: "secret"}, {purpose: "signup_fee"}, {amount: "0"}, {purpose: "other"}]) {
+    assert.equal(saveCheckoutOrder(db, "creator", form({ ...valid, ...change })), null);
+  }
+  const duplicate = form(valid);
+  duplicate.append("amount", "30000");
+  assert.equal(saveCheckoutOrder(db, "creator", duplicate), null);
+  assert.equal(db.checkout_orders, undefined);
+  db.profiles[0].pro_member_at = null;
+  assert.equal(saveCheckoutOrder(db, "creator", form({ purpose: "signup_fee", amount: "1000", ...bank })), null);
+  for (let n=0; n<22; n++) {
+    assert.ok(saveCheckoutOrder(db, "creator", form({ purpose: "credit_charge", amount: String(1000+n*100), credits: String(100+n*10), ...bank })));
+  }
+  assert.equal(db.checkout_orders.length, 20);
 });

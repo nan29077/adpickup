@@ -62,7 +62,7 @@ class MockPaymentProvider implements PaymentProvider {
 
 /**
  * 실제로 결제를 받을 수 있는 상태인지.
- * 운영에서는 모의 승인을 막고 브라우저에서만 진행하는 결제 체험을 제공한다.
+ * 운영에서는 모의 승인을 막고 결제 전 주문서만 별도로 저장한다.
  */
 export function paymentProviderReady(): boolean {
   const provider = process.env.PAYMENT_PROVIDER || "mock";

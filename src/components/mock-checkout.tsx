@@ -109,7 +109,7 @@ export function SignupCheckout({ amount, orderName, ready, startAction, pendingI
               </div>
               <PaymentNotice ready={ready} />
             </PayStep>
-          ) : <PaymentStart choice={choice} onChange={setChoice} amount={amount} item="프로회원 가입비" action={startAction} ready={ready} locked={busy} />}
+          ) : <PaymentStart purpose="signup_fee" choice={choice} onChange={setChoice} amount={amount} item="프로회원 가입비" action={startAction} ready={ready} locked={busy} />}
           {cancelControl && <div className="pay-actions">{cancelControl}</div>}
         </>}
       />

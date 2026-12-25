@@ -66,7 +66,7 @@ export function PointCheckout({ ready, gift: startWithGift = false, children }: 
           <PayTotal label="총 결제 금액" amount={valid ? amount : 0} note={`충전 예정 ${formatPoint(valid ? amount : 0)}`} />
           {children}
         </>}
-        right={<PaymentStart choice={choice} onChange={setChoice} amount={amount} action={chargePointsAction}
+        right={<PaymentStart purpose="point_charge" choice={choice} onChange={setChoice} amount={amount} action={chargePointsAction}
           item={`대행사 포인트 · ${formatPoint(amount)}`}
           ready={ready} valid={valid} fields={<input type="hidden" name="amount" value={valid ? amount : ""} />} />}
       />

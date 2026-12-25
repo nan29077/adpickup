@@ -7,7 +7,8 @@ import { PageHeader } from "@/components/ui";
 import type { Profile } from "@/lib/schema";
 
 /** 주문 화면. 이용 중인 회원에게는 평소 쓰는 메뉴를 함께 보여 준다. */
-export function CheckoutLayout({ user, title, description, activeHref, children }: {
+export function CheckoutLayout({ user, title, description, activeHref, children, orderOnly = false }: {
+  orderOnly?: boolean;
   user: Profile;
   title: string;
   description: string;
@@ -16,7 +17,7 @@ export function CheckoutLayout({ user, title, description, activeHref, children 
 }) {
   const page = (
     <div className="pay-page">
-      <PageHeader title={title} description={description} action={<PaymentGuide />} />
+      <PageHeader title={title} description={description} action={<PaymentGuide orderOnly={orderOnly} />} />
       {children}
     </div>
   );

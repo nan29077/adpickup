@@ -1,5 +1,14 @@
 import type { Payment } from "../schema";
 
+export const orderPaths = {
+  signup_fee: "/creator/upgrade", credit_charge: "/creator/credit", point_charge: "/agency/points",
+} as const;
+
+export function selectionLabel(selection: PaymentSelection) {
+  if (selection.method === "virtual_account") return "가상계좌";
+  return `${giftKinds[selection.gift_kind]} · ${selection.gift_mode === "purchase" ? "구매" : "보유 PIN 사용"}`;
+}
+
 export const methodLabels = { virtual_account: "가상계좌", gift_certificate: "상품권" } as const;
 export const giftKinds = { lotte: "롯데상품권", emart: "이마트상품권", partner: "기타 제휴 상품권" } as const;
 export type GiftKind = keyof typeof giftKinds;
