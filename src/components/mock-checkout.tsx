@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { ArrowRight, Clock, ShoppingCart } from "lucide-react";
 import { Button, Input, LinkButton } from "@/components/ui";
+import { BankNumber } from "./order-bank";
 import { ConfirmDialog, SubmitButton } from "@/components/form";
 import { cancelPendingPaymentAction, confirmPaymentAction, issueDepositAction } from "@/lib/actions/payment-actions";
 import { giftKinds, previewVoucher, type Deposit, type GiftMode } from "@/lib/payment/methods";
@@ -198,7 +199,8 @@ export function MockCheckout({ paymentId, amount, orderName, ready, deposit, can
                 <input type="hidden" name="reference" value={deposit.reference} />
                 <div className="pay-waiting">
                   <p><Clock size={16} />입금 대기</p>
-                  <strong>가상계좌 {deposit.reference}</strong>
+                  <strong>테스트 가상계좌 · 실제 송금 불가</strong>
+                  <BankNumber reference={deposit.reference} />
                   <p>입금액 {formatKRW(amount)}</p>
                   <p>기한 {formatDateTime(deposit.expiresAt)} (한국 시간)</p>
                   {canCancel && <p className="pay-hint mt-2">수단을 바꾸려면 ‘상품권 결제’를, 처음부터 다시 시작하려면 ‘결제 취소’를 선택하세요.</p>}

@@ -39,7 +39,7 @@ export function PaymentTabs({ choice, onChange, locked = false }: {
   locked?: boolean;
 }) {
   const tabs = [
-    { method: "virtual_account", Icon: Landmark, title: "가상계좌 결제", text: "발급받은 계좌로 입금해 결제" },
+    { method: "virtual_account", Icon: Landmark, title: "가상계좌 결제", text: "계좌 발급과 입금 확인" },
     { method: "gift_certificate", Icon: Gift, title: "상품권 결제", text: "구매하거나 보유 PIN으로 결제" },
   ] as const;
   return (
@@ -105,9 +105,9 @@ export function GiftKindSelect({ choice, onChange, locked }: {
 /** 가상계좌 결제 순서 */
 export function BankGuide({ orderOnly = false }: { orderOnly?: boolean }) {
   if (orderOnly) return <ol className="pay-flow">
-    <li><b>주문서 확인</b><span>결제 항목과 금액을 확인하고 주문서를 저장하세요.</span></li>
-    <li><b>가상계좌 발급</b><span>결제대행사에서 계좌를 발급한 후에만 입금할 수 있어요.</span></li>
-    <li><b>입금 확인</b><span>입금 확인이 끝나면 결제 내역에 표시돼요.</span></li>
+    <li><b>테스트 가상계좌 발급</b><span>금액을 확인하면 주문 전용 계좌번호가 발급돼요.</span></li>
+    <li><b>입금 대기</b><span>계좌번호를 복사하거나 주문을 취소할 수 있어요. 24시간 후 만료돼요.</span></li>
+    <li><b>모의 입금 확인</b><span>실제 송금 없이 입금을 확인하고 가상계좌 내역에서 조회하세요.</span></li>
   </ol>;
   return (
     <ol className="pay-flow">
@@ -155,7 +155,7 @@ function OrderReview({ choice, purpose, amount, credits, item, disabled, childre
       </dl>
       <p className="pay-waiting">{choice.method === "gift_certificate"
         ? "주문서를 저장하면 상품권 모의 결제로 이어집니다. 실제 청구 없이 주문 전용 테스트 PIN으로 진행합니다."
-        : "결제대행사(PG)가 연결되지 않아 주문서만 저장됩니다. 금액은 청구되지 않습니다."}</p>
+        : "테스트 전용 계좌번호를 발급합니다. 실제 송금은 불가능하며 모의 입금 확인은 잔액이나 회원 등급에 반영되지 않습니다."}</p>
       <form className="pay-actions" action={save}>
         <ChoiceFields choice={choice} />
         <input type="hidden" name="purpose" value={purpose} />
@@ -163,7 +163,7 @@ function OrderReview({ choice, purpose, amount, credits, item, disabled, childre
         {credits !== undefined && <input type="hidden" name="credits" value={credits} />}
         {state.message && <p role="alert" className="text-sm text-red-700">{state.message}</p>}
         <SubmitButton size="lg" disabled={disabled || pending}>
-          {choice.method === "virtual_account" ? "주문서 저장" : choice.giftMode === "purchase" ? "저장 후 상품권 구매" : "저장 후 PIN 입력"}
+          {choice.method === "virtual_account" ? "테스트 가상계좌 발급" : choice.giftMode === "purchase" ? "저장 후 상품권 구매" : "저장 후 PIN 입력"}
         </SubmitButton>
         <Button type="button" variant="ghost" disabled={pending} onClick={close}>다시 선택</Button>
       </form>
@@ -245,12 +245,12 @@ export function PaymentGuide({ orderOnly = false }: { orderOnly?: boolean }) {
         {orderOnly ? <dl>
           <dt>결제 수단 선택</dt>
           <dd>가상계좌, 상품권 구매, 보유 상품권 사용 중 한 가지를 선택하세요.</dd>
-          <dt>주문서 확인</dt>
-          <dd>항목과 금액을 확인하고 주문서를 저장하세요. 결제대행사 미연동으로 실제 계좌 발급이나 청구는 없습니다.</dd>
+          <dt>테스트 가상계좌</dt>
+          <dd>주문 정보를 확인하고 계좌번호를 발급받으세요. 실제 송금은 불가능합니다. 발급 후 24시간 안에 모의 입금을 확인하거나 주문을 취소할 수 있어요. 만료 후에는 새 주문으로 재발급하세요.</dd>
           <dt>상품권 PIN 등록과 사용</dt>
           <dd>상품권 모의 구매 후 또는 보유 상품권 선택 후 주문 전용 테스트 PIN을 입력하세요. PIN 등록 후 상품권 사용을 확인하면 주문 내역에 기록됩니다. 실제 상품권 번호는 입력하지 마세요.</dd>
           <dt>주문 내역과 취소</dt>
-          <dd>해당 메뉴의 주문 내역에서 주문번호를 확인하거나 주문서를 취소할 수 있어요.</dd>
+          <dd>주문 내역에서 진행 중인 주문을 취소하거나 가상계좌와 상품권의 처리 내역을 다시 확인할 수 있어요.</dd>
         </dl> : <dl>
           <dt>가상계좌</dt>
           <dd>주문마다 계좌를 하나 발급해요. 발급 후 24시간 안에 표시된 금액을 입금해 주세요.</dd>

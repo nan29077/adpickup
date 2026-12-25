@@ -5,6 +5,7 @@ import { Card, PageHeader, StatCard, Table, Th, Td, Badge, LinkButton } from "@/
 import { CreditCheckout } from "@/components/credit-checkout";
 import { PaymentGuide } from "@/components/payment-choice";
 import { OrderHistory, PaymentHistory } from "@/components/payment-history";
+import { BankNumber } from "@/components/order-bank";
 import { paymentProviderReady } from "@/lib/payment/provider";
 import { activeDeposit, paymentMethodLabel } from "@/lib/payment/methods";
 import { formatKRW } from "@/lib/money";
@@ -121,7 +122,8 @@ export default async function CreatorCreditPage({ searchParams: searchParamsP }:
                     <Badge tone={expired ? "gray" : "purple"}>{expired ? "기한 만료" : "입금 대기"}</Badge>
                     <strong className="text-base">{formatKRW(payment.amount)}</strong>
                   </div>
-                  <p>가상계좌 <b className="break-all">{deposit.reference}</b></p>
+                  {expired ? <p>가상계좌 <b className="break-all">{deposit.reference}</b></p>
+                    : <BankNumber reference={deposit.reference} />}
                   <p className="text-[13px] text-[var(--muted)]">
                     입금 기한 <time dateTime={deposit.expiresAt}>{formatDateTime(deposit.expiresAt)}</time> (한국 시간)
                   </p>

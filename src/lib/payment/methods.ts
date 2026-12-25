@@ -16,9 +16,29 @@ export function nextGiftStep(order: CheckoutOrder) {
   return gift?.registered_at ? "use" : "register";
 }
 
-export function orderStatus(order: CheckoutOrder) {
+export function bankStage(order: CheckoutOrder, now = Date.now()) {
+  if (order.selection.method !== "virtual_account") return null;
+  if (order.cancelled_at) return "cancelled";
+  if (!order.bank_preview) return "unissued";
+  if (order.bank_preview.confirmed_at) return "confirmed";
+  return Date.parse(order.bank_preview.expires_at) > now ? "waiting" : "expired";
+}
+
+/** 상세와 내역에서 상태 표시와 다음 자동 갱신 시점을 같은 서버 시각으로 계산한다. */
+export function bankTiming(orders: CheckoutOrder[], now = Date.now()) {
+  const expiry = Math.min(...orders.flatMap(o => bankStage(o, now) === "waiting" && o.bank_preview
+    ? [Date.parse(o.bank_preview.expires_at)] : []));
+  return { now, remaining: Number.isFinite(expiry) ? expiry - now : null };
+}
+
+const bankLabels = {
+  unissued: "발급 전", waiting: "입금 대기", confirmed: "모의 입금 확인", expired: "입금 기한 만료", cancelled: "취소됨",
+};
+
+export function orderStatus(order: CheckoutOrder, now = Date.now()) {
   if (order.cancelled_at) return "취소됨";
-  if (order.selection.method !== "gift_certificate") return "결제 전";
+  const bank = bankStage(order, now);
+  if (bank) return bankLabels[bank];
   if (order.gift_preview?.used_at) return "모의 사용 완료";
   if (order.gift_preview?.registered_at) return "테스트 PIN 등록";
   return nextGiftStep(order) === "purchase" ? "구매 전" : "PIN 입력 대기";

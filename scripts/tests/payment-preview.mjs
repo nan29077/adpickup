@@ -516,3 +516,80 @@ test("상품권 모의 처리는 다른 회원, 취소 주문, 잘못된 PIN, �
   assert.equal(advanceGiftPreview(db, "creator", form(fields)), null);
   assert.equal(a.gift_preview, undefined);
 });
+
+test("세 결제 메뉴에서 주문별 테스트 계좌를 한 번만 발급하고 모의 입금은 주문 내역에만 기록한다", async () => {
+  for (const purpose of ["signup_fee", "credit_charge", "point_charge"]) {
+    const { db, env, saveCheckoutOrder, cancelCheckoutOrder, bankPreviewAction, orderStatus } = fixture();
+    env.NODE_ENV = "production";
+    const user = db.profiles[0];
+    if (purpose === "signup_fee") user.pro_member_at = null;
+    if (purpose === "point_charge") Object.assign(user, { role: "advertiser", advertiser_type: "agency" });
+    const original = structuredClone(db);
+    const fd = form({ purpose, ...bank, ...(purpose === "credit_charge" ? { amount: "30000", credits: "3150" } : { amount: "50000" }) });
+    const first = saveCheckoutOrder(db, user.id, fd);
+    const { reference, issued_at, expires_at } = first.bank_preview;
+    assert.match(reference, /^AP-TEST-/);
+    assert.equal(Date.parse(expires_at) - Date.parse(issued_at), 86400000);
+    assert.equal(orderStatus(first), "입금 대기");
+    assert.deepEqual(saveCheckoutOrder(db, user.id, fd, Date.parse(expires_at) - 1).bank_preview, first.bank_preview);
+    const confirm = () => bankPreviewAction({}, form({ order_id: first.id, step: "confirm", reference }));
+    assert.deepEqual((await Promise.all([confirm(), confirm()])).map(r => r.ok), [true, false]);
+    assert.equal(orderStatus(db.checkout_orders[0], Date.parse(expires_at)), "모의 입금 확인");
+    assert.equal(cancelCheckoutOrder(db, user.id, first.id), null);
+    const second = saveCheckoutOrder(db, user.id, fd);
+    assert.notEqual(first.id, second.id);
+    assert.notEqual(reference, second.bank_preview.reference);
+    assert.ok(cancelCheckoutOrder(db, user.id, second.id));
+    assert.equal((await bankPreviewAction({}, form({ order_id: second.id, step: "confirm", reference: second.bank_preview.reference }))).ok, false);
+    const { checkout_orders, ...rest } = db;
+    assert.equal(orderStatus(checkout_orders[0]), "취소됨");
+    assert.deepEqual(rest, original);
+  }
+});
+
+test("기존 주문서 발급, 기한 경계와 만료 후 재발급은 서버 시각과 현재 가격을 따른다", () => {
+  const { db, saveCheckoutOrder, advanceBankPreview, cancelCheckoutOrder, orderStatus, bankTiming } = fixture();
+  const owner = "creator";
+  const old = saveCheckoutOrder(db, owner, form({ ...bank, purpose: "credit_charge", amount: "30000", credits: "3150" }));
+  delete old.bank_preview;
+  const act = (step, now, fields = {}) => advanceBankPreview(db, owner, form({ order_id: old.id, step, ...fields }), now);
+  assert.equal(act("issue", 1000).id, old.id);
+  const { reference, expires_at } = old.bank_preview;
+  const end = Date.parse(expires_at);
+  assert.equal(act("issue", 2000), null);
+  assert.equal(act("reissue", end - 1), null);
+  assert.equal(orderStatus(old, end - 1), "입금 대기");
+  assert.equal(bankTiming([old], end - 1).remaining, 1);
+  assert.equal(bankTiming([old], end).remaining, null);
+  assert.equal(orderStatus(old, end), "입금 기한 만료");
+  assert.equal(act("confirm", end, { reference }), null);
+  assert.equal(cancelCheckoutOrder(db, owner, old.id, end), null);
+  db.settings.ai_shorts.charge_products[0].bonus++;
+  assert.equal(act("reissue", end), null);
+  db.settings.ai_shorts.charge_products[0].bonus--;
+  const fresh = act("reissue", end);
+  assert.notEqual(old.id, fresh.id);
+  assert.notEqual(reference, fresh.bank_preview.reference);
+  assert.equal(act("reissue", end + 1).id, fresh.id);
+  assert.equal(db.checkout_orders.length, 2);
+  assert.equal(orderStatus(old, end + 1), "입금 기한 만료");
+});
+
+test("다른 회원·수단·계좌번호와 중복 입력으로는 모의 입금을 확인할 수 없다", () => {
+  const { db, saveCheckoutOrder, advanceBankPreview } = fixture();
+  db.profiles.push({ ...db.profiles[0], id: "other" });
+  const create = choice => saveCheckoutOrder(db, "creator", form({ ...choice, purpose: "credit_charge", amount: "30000", credits: "3150" }));
+  const a = create(bank), b = create(pin);
+  const fields = { order_id: a.id, step: "confirm", reference: a.bank_preview.reference };
+  assert.equal(advanceBankPreview(db, "other", form(fields)), null);
+  for (const patch of [{ order_id: b.id }, { reference: "wrong" }, { step: "reissue" }]) {
+    assert.equal(advanceBankPreview(db, "creator", form({ ...fields, ...patch })), null);
+  }
+  for (const key of Object.keys(fields)) {
+    const duplicate = form(fields);
+    duplicate.append(key, fields[key]);
+    assert.equal(advanceBankPreview(db, "creator", duplicate), null);
+  }
+  assert.equal(a.bank_preview.confirmed_at, undefined);
+  assert.equal(b.bank_preview, undefined);
+});

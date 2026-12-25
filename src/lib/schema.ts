@@ -402,6 +402,8 @@ export interface CheckoutOrder {
   selection: import("./payment/methods").PaymentSelection;
   /** 상품권 모의 처리 시각만 기록한다. PIN 원문은 보관하지 않는다. */
   gift_preview?: { purchased_at?: string; registered_at?: string; used_at?: string };
+  /** 송금할 수 없는 주문 전용 번호. 결제 승인과 지갑에는 반영하지 않는다. */
+  bank_preview?: { reference: string; issued_at: string; expires_at: string; confirmed_at?: string };
   created_at: string;
   cancelled_at: string | null;
 }

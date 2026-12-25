@@ -6,7 +6,8 @@ import { formatKRW } from "@/lib/money";
 import { formatDateTime } from "@/lib/date";
 import { isPaymentMethod, methodLabels, paymentMethodLabel, paymentStage, paymentStartPath } from "@/lib/payment/methods";
 import type { Database, Payment, OrderPurpose } from "@/lib/schema";
-import { orderStatus, selectionLabel } from "@/lib/payment/methods";
+import { bankTiming, orderStatus, selectionLabel } from "@/lib/payment/methods";
+import { BankExpiryRefresh } from "./order-bank";
 import { PaymentHistoryTabs } from "./payment-history-tabs";
 import "./payment-choice.css";
 
@@ -75,9 +76,23 @@ export function PaymentHistory({ db, userId, extra }: {
   const payments = db.payments.filter(p => p.user_id === userId)
     .sort((a, b) => (b.paid_at ?? b.created_at).localeCompare(a.paid_at ?? a.created_at));
   const gifts = db.checkout_orders?.filter(o => o.user_id === userId && o.selection.method === "gift_certificate") ?? [];
+  const banks = db.checkout_orders?.filter(o => o.user_id === userId && o.selection.method === "virtual_account") ?? [];
+  const { now, remaining } = bankTiming(banks);
   return (
     <PaymentHistoryTabs tabs={[
       { id: "payments", label: "결제 내역", content: <PaymentTable payments={payments} empty="아직 결제 내역이 없습니다." /> },
+      {
+        id: "banks", label: "가상계좌 내역",
+        content: <section className="pay-order-list" aria-label="가상계좌 모의 처리 내역">
+          {remaining !== null && <BankExpiryRefresh remaining={remaining} />}
+          <h2>테스트 가상계좌 내역</h2>
+          <p className="pay-hint">{banks.length ? "주문을 선택하면 발급 일시와 입금 기한, 처리 결과를 확인할 수 있어요." : "가상계좌 주문이 없습니다."}</p>
+          {banks.map(order => <Link key={order.id} href={`/payment/orders/${order.id}`}>
+            <span><b>{order.bank_preview?.reference ?? "발급 전"}</b><small>{PAYMENT_TYPE_LABELS[order.purpose]} · {formatDateTime(order.created_at)}</small></span>
+            <span><b>{formatKRW(order.amount)}</b><small>{orderStatus(order, now)} · 상세 보기</small></span>
+          </Link>)}
+        </section>,
+      },
       {
         id: "gifts", label: "상품권 결제 내역",
         content: <>

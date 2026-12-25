@@ -548,7 +548,8 @@ test("payments: production mock shows notice, stale signup fee cancelled, concur
   assert.match(actions, /status === "paid"\)\) return;/); // 이미 낸 가입비 재결제 방지
   assert.match(read("src/components/mock-checkout.tsx"), /<PaymentNotice ready=\{ready\}/);
   const choice = read("src/components/payment-choice.tsx");
-  assert.match(choice, /결제대행사.*주문서만 저장됩니다/);
+  assert.match(choice, /테스트 전용 계좌번호.*실제 송금은 불가능/);
+  assert.match(read("src/components/order-bank.tsx"), /모의 결제 · 실제 송금 불가/);
   assert.doesNotMatch(choice, /체험|예시 계좌|예시 PIN|현재 결제할 수 없어요|온라인 결제를 준비 중입니다/);
   assert.doesNotMatch(read("src/lib/actions/checkout-order-actions.ts"), /confirmPayment|applyPaymentEffects|createPayment/);
 });
