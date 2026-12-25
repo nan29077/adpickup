@@ -1,4 +1,4 @@
-import type { Payment } from "../schema";
+import type { CheckoutOrder, Payment } from "../schema";
 
 export const orderPaths = {
   signup_fee: "/creator/upgrade", credit_charge: "/creator/credit", point_charge: "/agency/points",
@@ -7,6 +7,21 @@ export const orderPaths = {
 export function selectionLabel(selection: PaymentSelection) {
   if (selection.method === "virtual_account") return "가상계좌";
   return `${giftKinds[selection.gift_kind]} · ${selection.gift_mode === "purchase" ? "구매" : "보유 PIN 사용"}`;
+}
+
+export function nextGiftStep(order: CheckoutOrder) {
+  const { selection, gift_preview: gift } = order;
+  if (order.cancelled_at || selection.method !== "gift_certificate" || gift?.used_at) return null;
+  if (selection.gift_mode === "purchase" && !gift?.purchased_at) return "purchase";
+  return gift?.registered_at ? "use" : "register";
+}
+
+export function orderStatus(order: CheckoutOrder) {
+  if (order.cancelled_at) return "취소됨";
+  if (order.selection.method !== "gift_certificate") return "결제 전";
+  if (order.gift_preview?.used_at) return "모의 사용 완료";
+  if (order.gift_preview?.registered_at) return "테스트 PIN 등록";
+  return nextGiftStep(order) === "purchase" ? "구매 전" : "PIN 입력 대기";
 }
 
 export const methodLabels = { virtual_account: "가상계좌", gift_certificate: "상품권" } as const;

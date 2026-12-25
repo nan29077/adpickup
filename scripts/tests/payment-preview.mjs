@@ -424,7 +424,7 @@ test("관리자 포인트 조정은 사유가 필요하고 잔액보다 많이 �
   assert.equal(db.audit_logs.filter((a) => a.action === "adjust_points").length, 2);
 });
 
-test("주문서는 저장과 취소만 가능하고 잔액, 등급, 결제 원장에 영향을 주지 않는다", async () => {
+test("주문서 저장과 취소는 잔액, 등급, 결제 원장에 영향을 주지 않는다", async () => {
   const { db, env, saveCheckoutOrderAction, saveCheckoutOrder, cancelCheckoutOrder } = fixture();
   env.NODE_ENV = "production";
   db.profiles[0].pro_member_at = null;
@@ -464,4 +464,55 @@ test("주문서의 회원 권한, 금액, 상품권 종류와 보너스를 서�
     assert.ok(saveCheckoutOrder(db, "creator", form({ purpose: "credit_charge", amount: String(1000+n*100), credits: String(100+n*10), ...bank })));
   }
   assert.equal(db.checkout_orders.length, 20);
+});
+
+test("운영 상품권 주문은 구매 또는 보유 PIN 등록 후 한 번만 모의 사용하고 결제와 원장은 바꾸지 않는다", async () => {
+  for (const purpose of ["signup_fee", "credit_charge", "point_charge"]) {
+    for (const choice of [purchase, pin]) {
+      const { db, env, saveCheckoutOrder, cancelCheckoutOrder, giftPreviewAction, previewVoucher, orderStatus } = fixture();
+      env.NODE_ENV = "production";
+      const user = db.profiles[0];
+      if (purpose === "signup_fee") user.pro_member_at = null;
+      if (purpose === "point_charge") Object.assign(user, { role: "advertiser", advertiser_type: "agency" });
+      const original = structuredClone(db);
+      const fd = form({ purpose, ...choice, ...(purpose === "credit_charge" ? { amount: "30000", credits: "3150" } : { amount: "50000" }) });
+      const { id } = saveCheckoutOrder(db, user.id, fd);
+      const code = previewVoucher(id);
+      const act = async (step, fields = {}) => (await giftPreviewAction({}, form({ order_id: id, step, ...fields }))).ok;
+      assert.equal(await act("use"), false);
+      if (choice === purchase) {
+        assert.equal(await act("register", { test_code: code }), false);
+        assert.equal(await act("purchase"), true);
+      }
+      assert.equal(await act("purchase"), false);
+      assert.equal(await act("register", { test_code: "wrong" }), false);
+      assert.equal(await act("register", { test_code: code }), true);
+      assert.equal(await act("register", { test_code: code }), false);
+      assert.equal(await act("use"), true);
+      assert.equal(await act("use"), false);
+      assert.equal(orderStatus(db.checkout_orders[0]), "모의 사용 완료");
+      assert.equal(cancelCheckoutOrder(db, user.id, id), null);
+      assert.notEqual(saveCheckoutOrder(db, user.id, fd).id, id);
+      const { checkout_orders, ...rest } = db;
+      assert.equal(JSON.stringify(checkout_orders).includes(code), false);
+      assert.deepEqual(rest, original);
+    }
+  }
+});
+
+test("상품권 모의 처리는 다른 회원, 취소 주문, 잘못된 PIN, 다른 결제 수단과 중복 입력을 거부한다", () => {
+  const { db, saveCheckoutOrder, cancelCheckoutOrder, advanceGiftPreview, previewVoucher } = fixture();
+  db.profiles.push({ ...db.profiles[0], id: "other" });
+  const create = choice => saveCheckoutOrder(db, "creator", form({ ...choice, purpose: "credit_charge", amount: "30000", credits: "3150" }));
+  const a = create(pin), b = create(bank);
+  const fields = { order_id: a.id, step: "register", test_code: previewVoucher(a.id) };
+  assert.equal(advanceGiftPreview(db, "other", form(fields)), null);
+  assert.equal(advanceGiftPreview(db, "creator", form({ ...fields, order_id: b.id })), null);
+  assert.equal(advanceGiftPreview(db, "creator", form({ ...fields, test_code: previewVoucher(b.id) })), null);
+  const duplicate = form(fields);
+  duplicate.append("test_code", fields.test_code);
+  assert.equal(advanceGiftPreview(db, "creator", duplicate), null);
+  cancelCheckoutOrder(db, "creator", a.id);
+  assert.equal(advanceGiftPreview(db, "creator", form(fields)), null);
+  assert.equal(a.gift_preview, undefined);
 });

@@ -6,7 +6,7 @@ import { formatKRW } from "@/lib/money";
 import { formatDateTime } from "@/lib/date";
 import { isPaymentMethod, methodLabels, paymentMethodLabel, paymentStage, paymentStartPath } from "@/lib/payment/methods";
 import type { Database, Payment, OrderPurpose } from "@/lib/schema";
-import { selectionLabel } from "@/lib/payment/methods";
+import { orderStatus, selectionLabel } from "@/lib/payment/methods";
 import { PaymentHistoryTabs } from "./payment-history-tabs";
 import "./payment-choice.css";
 
@@ -20,7 +20,7 @@ export function OrderHistory({ db, userId, purpose }: { db: Database; userId: st
     {orders.length === 0 ? <p className="pay-hint">저장된 주문서가 없습니다.</p> : orders.map(order =>
       <Link key={order.id} href={`/payment/orders/${order.id}`}>
         <span><b>{selectionLabel(order.selection)}</b><small>{formatDateTime(order.created_at)} · {order.id.slice(0, 8)}</small></span>
-        <span><b>{formatKRW(order.amount)}</b><small>{order.cancelled_at ? "취소됨" : "결제 전"} · 상세 보기</small></span>
+        <span><b>{formatKRW(order.amount)}</b><small>{orderStatus(order)} · 상세 보기</small></span>
       </Link>)}
   </section>;
 }
@@ -74,12 +74,23 @@ export function PaymentHistory({ db, userId, extra }: {
 }) {
   const payments = db.payments.filter(p => p.user_id === userId)
     .sort((a, b) => (b.paid_at ?? b.created_at).localeCompare(a.paid_at ?? a.created_at));
+  const gifts = db.checkout_orders?.filter(o => o.user_id === userId && o.selection.method === "gift_certificate") ?? [];
   return (
     <PaymentHistoryTabs tabs={[
       { id: "payments", label: "결제 내역", content: <PaymentTable payments={payments} empty="아직 결제 내역이 없습니다." /> },
       {
         id: "gifts", label: "상품권 결제 내역",
-        content: <PaymentTable payments={payments.filter(p => p.method === "gift_certificate")} empty="상품권으로 결제한 내역이 없습니다." />,
+        content: <>
+          <PaymentTable payments={payments.filter(p => p.method === "gift_certificate")} empty="승인된 상품권 결제 내역이 없습니다." />
+          {gifts.length > 0 && <section className="pay-order-list mt-4" aria-label="상품권 모의 처리 내역">
+            <h2>상품권 모의 처리 내역</h2>
+            <p className="pay-hint">실제 결제와 별도로 주문별 구매, PIN 등록, 사용 상태를 확인하세요.</p>
+            {gifts.map(order => <Link key={order.id} href={`/payment/orders/${order.id}`}>
+              <span><b>{selectionLabel(order.selection)}</b><small>{PAYMENT_TYPE_LABELS[order.purpose]} · {formatDateTime(order.created_at)}</small></span>
+              <span><b>{formatKRW(order.amount)}</b><small>{orderStatus(order)} · 상세 보기</small></span>
+            </Link>)}
+          </section>}
+        </>,
       },
       ...(extra ? [{ id: "ledger", ...extra }] : []),
     ]} />

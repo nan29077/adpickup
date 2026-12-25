@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "../auth";
 import { tx } from "../db";
 import { orderPaths } from "../payment/methods";
-import { cancelCheckoutOrder, saveCheckoutOrder } from "../payment/orders";
+import { advanceGiftPreview, cancelCheckoutOrder, saveCheckoutOrder } from "../payment/orders";
 import type { ActionState } from "@/components/form";
 
 export async function saveCheckoutOrderAction(_state: ActionState, fd: FormData): Promise<ActionState> {
@@ -24,4 +24,13 @@ export async function cancelCheckoutOrderAction(fd: FormData) {
   if (!order) return;
   revalidatePath(orderPaths[order.purpose]);
   revalidatePath(`/payment/orders/${order.id}`);
+}
+
+export async function giftPreviewAction(_state: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireRole("creator", "advertiser");
+  const order = tx(db => advanceGiftPreview(db, user.id, fd));
+  if (!order) return { ok: false, message: "주문 상태가 바뀌었거나 PIN이 일치하지 않아요. 주문 내역을 다시 확인해 주세요." };
+  revalidatePath(orderPaths[order.purpose]);
+  revalidatePath(`/payment/orders/${order.id}`);
+  return { ok: true };
 }

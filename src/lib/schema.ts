@@ -400,6 +400,8 @@ export interface CheckoutOrder {
   amount: number;
   credits?: number;
   selection: import("./payment/methods").PaymentSelection;
+  /** 상품권 모의 처리 시각만 기록한다. PIN 원문은 보관하지 않는다. */
+  gift_preview?: { purchased_at?: string; registered_at?: string; used_at?: string };
   created_at: string;
   cancelled_at: string | null;
 }

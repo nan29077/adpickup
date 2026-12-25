@@ -153,14 +153,18 @@ function OrderReview({ choice, purpose, amount, credits, item, disabled, childre
         <div><dt>결제 수단</dt><dd>{method}</dd></div>
         <div><dt>주문 금액</dt><dd>{formatKRW(amount)}</dd></div>
       </dl>
-      <p className="pay-waiting">결제대행사(PG)가 연결되지 않아 주문서만 저장됩니다. 금액은 청구되지 않습니다.</p>
+      <p className="pay-waiting">{choice.method === "gift_certificate"
+        ? "주문서를 저장하면 상품권 모의 결제로 이어집니다. 실제 청구 없이 주문 전용 테스트 PIN으로 진행합니다."
+        : "결제대행사(PG)가 연결되지 않아 주문서만 저장됩니다. 금액은 청구되지 않습니다."}</p>
       <form className="pay-actions" action={save}>
         <ChoiceFields choice={choice} />
         <input type="hidden" name="purpose" value={purpose} />
         <input type="hidden" name="amount" value={amount} />
         {credits !== undefined && <input type="hidden" name="credits" value={credits} />}
         {state.message && <p role="alert" className="text-sm text-red-700">{state.message}</p>}
-        <SubmitButton size="lg" disabled={disabled || pending}>주문서 저장</SubmitButton>
+        <SubmitButton size="lg" disabled={disabled || pending}>
+          {choice.method === "virtual_account" ? "주문서 저장" : choice.giftMode === "purchase" ? "저장 후 상품권 구매" : "저장 후 PIN 입력"}
+        </SubmitButton>
         <Button type="button" variant="ghost" disabled={pending} onClick={close}>다시 선택</Button>
       </form>
     </ModalShell>}
@@ -187,7 +191,7 @@ export function PaymentStart({ purpose, credits, choice, onChange, amount, item,
   const start = (giftMode: GiftMode, label: string, icon?: ReactNode) => !ready
     ? <OrderReview choice={{ ...choice, giftMode }} purpose={purpose} item={item}
         credits={credits} amount={amount} disabled={disabled}>
-        {icon}{choice.method === "virtual_account" ? "가상계좌로 계속" : giftMode === "purchase" ? "상품권 구매로 계속" : "보유 상품권 사용"}
+        {icon}{choice.method === "virtual_account" ? "가상계좌로 계속" : giftMode === "purchase" ? "상품권 구매로 계속" : "PIN 번호 입력하기"}
         {!icon && <ArrowRight size={18} aria-hidden />}
       </OrderReview>
     : <form action={action}>
@@ -210,14 +214,14 @@ export function PaymentStart({ purpose, credits, choice, onChange, amount, item,
     );
   }
   return <>
-    <PayStep step={2} title="상품권 구매" text={ready ? "구매할 상품권을 고르면 결제 금액만큼 구매해 바로 사용해요." : "구매할 상품권의 종류와 금액을 선택하세요."}>
+    <PayStep step={2} title="상품권 구매" text={ready ? "구매할 상품권을 고르면 결제 금액만큼 구매해 바로 사용해요." : "상품권을 고르고 모의 구매를 확인하면 주문 전용 테스트 PIN이 발급돼요."}>
       <div className="pay-box">
         <GiftKindSelect choice={choice} onChange={onChange} locked={locked} />
         <div className="pay-line"><span>구매 금액</span><b>{formatKRW(valid ? amount : 0)}</b></div>
         {start("purchase", "상품권 구매하기", <ShoppingCart size={19} aria-hidden />)}
       </div>
     </PayStep>
-    <PayStep step={3} title="상품권 사용하기" text={ready ? "이미 가진 상품권은 다음 화면에서 PIN 번호를 입력해 사용해요." : "보유한 상품권의 종류를 확인하고 주문서로 이동하세요."}>
+    <PayStep step={3} title="상품권 사용하기" text={ready ? "이미 가진 상품권은 다음 화면에서 PIN 번호를 입력해 사용해요." : "보유 상품권은 구매 단계를 건너뛰고 주문서 저장 후 테스트 PIN을 등록하세요."}>
       <div className="pay-box">
         <div className="pay-line"><span>사용할 상품권</span><b>{giftKinds[choice.giftKind]}</b></div>
         {start("pin", "PIN 번호 입력하기", <Ticket size={19} aria-hidden />)}
@@ -242,7 +246,9 @@ export function PaymentGuide({ orderOnly = false }: { orderOnly?: boolean }) {
           <dt>결제 수단 선택</dt>
           <dd>가상계좌, 상품권 구매, 보유 상품권 사용 중 한 가지를 선택하세요.</dd>
           <dt>주문서 확인</dt>
-          <dd>항목과 금액을 확인하고 주문서를 저장하세요. 현재 결제대행사 미연동으로 계좌 발급, 상품권 구매 및 PIN 등록은 진행되지 않습니다.</dd>
+          <dd>항목과 금액을 확인하고 주문서를 저장하세요. 결제대행사 미연동으로 실제 계좌 발급이나 청구는 없습니다.</dd>
+          <dt>상품권 PIN 등록과 사용</dt>
+          <dd>상품권 모의 구매 후 또는 보유 상품권 선택 후 주문 전용 테스트 PIN을 입력하세요. PIN 등록 후 상품권 사용을 확인하면 주문 내역에 기록됩니다. 실제 상품권 번호는 입력하지 마세요.</dd>
           <dt>주문 내역과 취소</dt>
           <dd>해당 메뉴의 주문 내역에서 주문번호를 확인하거나 주문서를 취소할 수 있어요.</dd>
         </dl> : <dl>
