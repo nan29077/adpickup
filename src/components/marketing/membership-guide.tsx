@@ -21,12 +21,12 @@ export function MembershipGuide({ db, user }: { db: Database; user: Profile | nu
         <p className="kicker">가입·결제 안내</p>
         <h2>{fee ? "프로회원으로 전환할 때\n한 번만 결제해요" : "지금은 가입비 없이\n프로회원으로 시작해요"}</h2>
         <p>{fee
-          ? "가입 직후 결제 화면이 열려요. 먼저 둘러보고 싶다면 ‘일반회원으로 계속 둘러보기’를 선택하세요."
+          ? "일반회원으로 가입한 뒤 프로 업그레이드 메뉴에서 결제 방법을 확인하세요."
           : "추천 코드로 가입하고 내 채널에 맞는 캠페인을 골라보세요."}</p>
         <Link className="clip-button primary" href={cta[1]}>{cta[0]} <ArrowRight size={18}/></Link>
         {fee > 0 && <small>{paymentProviderReady()
           ? "미리보기에서는 결제 금액이 청구되지 않아요. 실제 송금이나 상품권 번호 입력은 하지 마세요."
-          : "온라인 결제를 준비 중입니다. 지금은 결제 화면만 확인할 수 있어요."}</small>}
+          : "가상계좌와 상품권 결제 과정을 체험해 보세요. 실제 청구나 회원 등급 변경은 없습니다."}</small>}
       </div>
       <div className="membership-options">
         {fee > 0 && <div>

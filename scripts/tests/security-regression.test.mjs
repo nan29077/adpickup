@@ -547,7 +547,41 @@ test("payments: production mock shows notice, stale signup fee cancelled, concur
   assert.match(actions, /confirm_lock !== lockToken/);
   assert.match(actions, /status === "paid"\)\) return;/); // 이미 낸 가입비 재결제 방지
   assert.match(read("src/components/mock-checkout.tsx"), /<PaymentNotice ready=\{ready\}/);
-  assert.match(read("src/components/payment-choice.tsx"), /온라인 결제를 준비 중입니다/);
+  assert.match(read("src/components/payment-choice.tsx"), /결제 체험 · 실제 청구 없음/);
+});
+
+test("운영 결제 체험은 실제 주문, 송금, 상품권 입력 없이 브라우저 안에서 끝난다", () => {
+  const choice = read("src/components/payment-choice.tsx");
+  assert.match(choice, /=> !ready\s*\? <PaymentDemo[\s\S]*?: <form action=\{action\}>/);
+  const demo = read("src/components/payment-demo.tsx");
+  for (const marker of ["DEMO-BANK", "DEMO-GIFT", "DEMO-PIN", "결제 체험을 마쳤어요", "실제 청구 없음"]) {
+    assert.ok(demo.includes(marker));
+  }
+  assert.doesNotMatch(demo, /<form|<input|<Input|fetch\(|\/actions\/|localStorage|type="submit"/);
+  for (const file of ["mock-checkout", "credit-checkout", "agency/point-checkout"]) {
+    assert.match(read(`src/components/${file}.tsx`), /<PaymentStart[^>]*ready=\{ready\}/);
+  }
+});
+
+test("결제 체험의 입금 확인, PIN 사용, 취소는 한 번만 끝낼 수 있다", async () => {
+  const { updateDemoOrder, nextDemoStage } = await loadPureModule("src/lib/payment/demo.ts");
+  for (const [mode, stages] of Object.entries({
+    bank: ["waiting", "confirmed"],
+    purchase: ["purchased", "registered", "used"],
+    pin: ["pin", "registered", "used"],
+  })) {
+    let order = { mode, stage: "review" };
+    for (const stage of stages) {
+      const cancelled = updateDemoOrder(order, true);
+      assert.equal(cancelled.stage, "cancelled");
+      assert.equal(updateDemoOrder(cancelled), cancelled);
+      order = updateDemoOrder(order);
+      assert.equal(order.stage, stage);
+    }
+    assert.equal(nextDemoStage(order), undefined);
+    assert.equal(updateDemoOrder(order), order);
+    assert.equal(updateDemoOrder(order, true), order);
+  }
 });
 
 test("signup requires the verification cookie of the browser that verified the email", () => {

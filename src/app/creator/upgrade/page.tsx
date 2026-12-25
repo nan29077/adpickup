@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { Card, LinkButton, PageHeader } from "@/components/ui";
 import { SignupCheckout } from "@/components/mock-checkout";
+import { PaymentDemoArea } from "@/components/payment-demo";
 import { PaymentGuide, PayStep } from "@/components/payment-choice";
 import { PaymentHistory } from "@/components/payment-history";
 import { retrySignupPaymentAction } from "@/lib/actions/payment-actions";
@@ -30,8 +31,9 @@ export default async function UpgradePage({ searchParams }: { searchParams: Prom
   const signups = db.payments.filter(p => p.user_id === user.id && p.payment_type === "signup_fee")
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
   const pro = isProMember(db, user);
+  const available = paymentProviderReady();
   const heading = <PageHeader title="프로 업그레이드 결제"
-    description={`가입비를 한 번 결제하면 ${PRO_MEMBER_LABEL}의 모든 기능을 이용할 수 있어요.`} action={<PaymentGuide />} />;
+    description={!available && !pro ? "결제 체험 · 실제 청구나 회원 등급 변경은 없어요." : `가입비를 한 번 결제하면 ${PRO_MEMBER_LABEL}의 모든 기능을 이용할 수 있어요.`} action={<PaymentGuide demo={!available} />} />;
 
   // 이미 낸 가입비를 중복 결제하지 않도록 회원 등급 확인을 안내한다.
   if (pro || signups.some(p => p.status === "paid")) {
@@ -56,7 +58,7 @@ export default async function UpgradePage({ searchParams }: { searchParams: Prom
   if (payment?.metadata_json.provider_payment_id_pending) {
     redirect(`/payment/${encodeURIComponent(payment.id)}?next=/payment/activate`);
   }
-  const ready = paymentProviderReady() && (!payment || payment.provider === "mock");
+  const ready = available && (!payment || payment.provider === "mock");
   const deposit = payment ? activeDeposit(payment) : null;
   const last = signups[0];
 
@@ -67,28 +69,30 @@ export default async function UpgradePage({ searchParams }: { searchParams: Prom
       {payment?.deposit && !deposit && <p role="status" className="text-sm text-red-700">입금 기한이 지났습니다. 결제 수단을 다시 선택하세요.</p>}
       {cancelled === "1" && !payment && last?.metadata_json.cancel_reason === "user_cancelled" &&
         <p role="status" className="text-sm font-semibold text-brand-purple">이전 주문을 취소했어요. 결제 수단을 다시 선택해 주세요.</p>}
-      <SignupCheckout key={`${payment?.id}-${deposit?.reference}-${method}`} amount={fee} orderName="총 결제 금액"
-        ready={ready} startAction={retrySignupPaymentAction} pendingId={payment?.id} deposit={deposit}
-        gift={method === "gift_certificate"} canCancel={ready && !!payment && canCancelPendingPayment(payment)}>
-        <PayStep step={1} title="서비스 확인" text={`현재 ${GENERAL_MEMBER_LABEL}이에요. 결제가 완료되면 바로 ${PRO_MEMBER_LABEL}으로 전환돼요.`}>
-          <ul className="pay-items">
-            <li className="is-selected">
-              <span className="pay-mark"><Check size={14} strokeWidth={3} aria-hidden /></span>
-              <span className="pay-tile"><BadgeCheck size={23} aria-hidden /></span>
-              <span className="pay-item-text"><b>프로 이용요금</b><small>{PRO_MEMBER_LABEL} 가입비 · 1회 결제</small></span>
-              <span className="pay-price">{formatKRW(fee)}</span>
-            </li>
-            {benefits.map(({ Icon, title, text }) => (
-              <li key={title}>
-                <span className="pay-tile"><Icon size={20} aria-hidden /></span>
-                <span className="pay-item-text"><b>{title}</b><small>{text}</small></span>
-                <span className="pay-price text-brand-purple">포함</span>
+      <PaymentDemoArea enabled={!ready} scope={`signup.${user.id}`}>
+        <SignupCheckout key={`${payment?.id}-${deposit?.reference}-${method}`} amount={fee} orderName="총 결제 금액"
+          ready={ready} startAction={retrySignupPaymentAction} pendingId={payment?.id} deposit={deposit}
+          gift={method === "gift_certificate"} canCancel={ready && !!payment && canCancelPendingPayment(payment)}>
+          <PayStep step={1} title="서비스 확인" text={ready ? `현재 ${GENERAL_MEMBER_LABEL}이에요. 결제가 완료되면 바로 ${PRO_MEMBER_LABEL}으로 전환돼요.` : "프로회원의 이용요금과 혜택을 확인하세요."}>
+            <ul className="pay-items">
+              <li className="is-selected">
+                <span className="pay-mark"><Check size={14} strokeWidth={3} aria-hidden /></span>
+                <span className="pay-tile"><BadgeCheck size={23} aria-hidden /></span>
+                <span className="pay-item-text"><b>프로 이용요금</b><small>{PRO_MEMBER_LABEL} 가입비 · 1회 결제</small></span>
+                <span className="pay-price">{formatKRW(fee)}</span>
               </li>
-            ))}
-          </ul>
-          <p className="pay-hint">AI 숏츠 제작용 크레딧은 별도로 충전해요.</p>
-        </PayStep>
-      </SignupCheckout>
+              {benefits.map(({ Icon, title, text }) => (
+                <li key={title}>
+                  <span className="pay-tile"><Icon size={20} aria-hidden /></span>
+                  <span className="pay-item-text"><b>{title}</b><small>{text}</small></span>
+                  <span className="pay-price text-brand-purple">포함</span>
+                </li>
+              ))}
+            </ul>
+            <p className="pay-hint">AI 숏츠 제작용 크레딧은 별도로 충전해요.</p>
+          </PayStep>
+        </SignupCheckout>
+      </PaymentDemoArea>
       <PaymentHistory db={db} userId={user.id} />
     </div>
   );

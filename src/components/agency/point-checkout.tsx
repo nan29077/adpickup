@@ -47,19 +47,19 @@ export function PointCheckout({ ready, gift: startWithGift = false, children }: 
                 <label htmlFor="point_amount">직접 입력 (원)</label>
                 <Input type="text" inputMode="numeric" id="point_amount" value={input}
                   onBlur={() => { if (input) setInput(amount.toLocaleString("ko-KR")); }}
-                  disabled={!ready} autoComplete="off" aria-describedby="point-amount-help"
+                  autoComplete="off" aria-describedby="point-amount-help"
                   aria-invalid={!!input && !valid}
                   onChange={(event) => {
                     const digits = event.target.value.replaceAll(",", "");
                     if (/^\d*$/.test(digits)) selectAmount(digits.replace(/^0+(?=\d)/, ""));
                   }}
-                  maxLength={11} placeholder={ready ? "1천 원 ~ 1억 원" : "입력 불가"} />
+                  maxLength={11} placeholder="1천 원 ~ 1억 원" />
               </div>
               <div id="point-amount-help" className="pay-hint">
                 {amount > POINT_CHARGE_MAX ? <p role="alert" className="text-red-700">1억 원을 초과할 수 없어요.</p>
                   : input && !valid ? <p role="alert" className="text-red-700">1,000원 이상, {POINT_CHARGE_UNIT.toLocaleString("ko-KR")}원 단위로 입력해 주세요.</p>
                   : overLimit ? <p role="alert" className="text-red-700">1억 원을 초과해 금액을 더하지 않았어요.</p>
-                  : !ready ? "금액 버튼으로 미리 볼 수 있어요. 직접 입력과 결제는 할 수 없어요." : "1,000원 단위로 최대 1억 원까지 입력하세요."}
+                  : "1,000원 단위로 최대 1억 원까지 입력하세요."}
               </div>
             </div>
           </PayStep>
@@ -67,6 +67,7 @@ export function PointCheckout({ ready, gift: startWithGift = false, children }: 
           {children}
         </>}
         right={<PaymentStart choice={choice} onChange={setChoice} amount={amount} action={chargePointsAction}
+          item={`대행사 포인트 · ${formatPoint(amount)}`}
           ready={ready} valid={valid} fields={<input type="hidden" name="amount" value={valid ? amount : ""} />} />}
       />
     </section>

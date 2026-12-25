@@ -109,7 +109,7 @@ export function SignupCheckout({ amount, orderName, ready, startAction, pendingI
               </div>
               <PaymentNotice ready={ready} />
             </PayStep>
-          ) : <PaymentStart choice={choice} onChange={setChoice} amount={amount} action={startAction} ready={ready} locked={busy} />}
+          ) : <PaymentStart choice={choice} onChange={setChoice} amount={amount} item="프로회원 가입비" action={startAction} ready={ready} locked={busy} />}
           {cancelControl && <div className="pay-actions">{cancelControl}</div>}
         </>}
       />
@@ -127,7 +127,7 @@ function TestPin({ paymentId, ready }: { paymentId: string; ready: boolean }) {
     <div className="pay-pin">
       <Input id="voucher" type="text" autoComplete="off" spellCheck={false} disabled={!ready}
         value={voucher} onChange={e => setVoucher(e.target.value.trim().toUpperCase())}
-        maxLength={code.length} required placeholder={ready ? "주문 전용 PIN 입력" : "결제 준비 중"}
+        maxLength={code.length} required placeholder="주문 전용 PIN 입력"
         aria-describedby="voucher-help" aria-invalid={!!voucher && !valid} />
       <SubmitButton disabled={!valid} size="lg" className="pay-submit">상품권 사용하기</SubmitButton>
     </div>
@@ -171,7 +171,7 @@ export function MockCheckout({ paymentId, amount, orderName, ready, deposit, can
           <SubmitButton disabled={!ready || busy} size="lg" className="pay-submit"
             confirmMessage={`${giftKinds[choice.giftKind]} ${formatKRW(amount)}을 구매해 이 주문에 사용할까요? 실제 금액이 청구되거나 상품권이 발급되지는 않아요.`}
             confirmLabel="구매 확인">
-            {ready ? <><ShoppingCart size={19} aria-hidden />상품권 구매하기</> : "상품권 구매 준비 중"}
+            <ShoppingCart size={19} aria-hidden />상품권 구매하기
           </SubmitButton>
         </>}
       </form>
@@ -212,7 +212,7 @@ export function MockCheckout({ paymentId, amount, orderName, ready, deposit, can
                 <input type="hidden" name="payment_id" value={paymentId} />
                 <BankGuide />
                 <SubmitButton disabled={!ready || busy} className="pay-submit" size="lg">
-                  {ready ? "가상계좌 발급" : "가상계좌 발급 준비 중"} <ArrowRight size={17} />
+                  가상계좌 발급 <ArrowRight size={17} />
                 </SubmitButton>
               </form>
             </PayStep>

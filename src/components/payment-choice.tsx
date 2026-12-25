@@ -8,6 +8,7 @@ import { formatKRW } from "@/lib/money";
 import { SubmitButton } from "@/components/form";
 import { ModalShell } from "@/components/modal-shell";
 import { Button, Select } from "@/components/ui";
+import { PaymentDemo } from "./payment-demo";
 import "./payment-choice.css";
 
 export interface PaymentChoice {
@@ -101,7 +102,12 @@ export function GiftKindSelect({ choice, onChange, locked }: {
 }
 
 /** 가상계좌 결제 순서 */
-export function BankGuide() {
+export function BankGuide({ demo = false }: { demo?: boolean }) {
+  if (demo) return <ol className="pay-flow">
+    <li><b>결제 내용 확인</b><span>선택한 항목과 금액을 확인해요.</span></li>
+    <li><b>예시 계좌 확인</b><span>실제 송금 없이 입금 대기 화면을 살펴봐요.</span></li>
+    <li><b>입금 확인 체험</b><span>결제 내역이나 잔액은 달라지지 않아요.</span></li>
+  </ol>;
   return (
     <ol className="pay-flow">
       <li><b>계좌 발급</b><span>이 주문에만 쓰는 계좌를 발급해요.</span></li>
@@ -114,7 +120,8 @@ export function BankGuide() {
 export function PaymentNotice({ ready, blockedReason, notes = [] }: { ready: boolean; blockedReason?: string; notes?: string[] }) {
   return (
     <ul className="pay-notice">
-      <li><b>{blockedReason || (ready ? "실제 금액은 청구되지 않아요." : "온라인 결제를 준비 중입니다.")}</b> 실제 송금이나 상품권 번호 입력은 하지 마세요.</li>
+      <li><b>{ready ? "실제 금액은 청구되지 않아요." : "결제 체험 · 실제 청구 없음"}</b> 실제 송금이나 상품권 번호 입력은 하지 마세요.</li>
+      {blockedReason && <li>{blockedReason}</li>}
       {notes.map(note => <li key={note}>{note}</li>)}
     </ul>
   );
@@ -123,10 +130,11 @@ export function PaymentNotice({ ready, blockedReason, notes = [] }: { ready: boo
 const giftNotes = ["상품권 PIN 번호는 대소문자를 구분하지 않아요.", "사용이 끝난 상품권은 다시 쓸 수 없어요."];
 
 /** 주문을 만들기 전 화면의 결제 방법 단계. 버튼을 누르면 고른 수단으로 주문 화면이 열린다. */
-export function PaymentStart({ choice, onChange, amount, fields, action, ready, valid = true, locked = false, blockedReason, notes }: {
+export function PaymentStart({ choice, onChange, amount, item, fields, action, ready, valid = true, locked = false, blockedReason, notes }: {
   choice: PaymentChoice;
   onChange: (next: PaymentChoice) => void;
   amount: number;
+  item: string;
   fields?: ReactNode;
   action: (data: FormData) => void | Promise<void>;
   ready: boolean;
@@ -135,23 +143,23 @@ export function PaymentStart({ choice, onChange, amount, fields, action, ready, 
   blockedReason?: string;
   notes?: string[];
 }) {
-  const disabled = !ready || !valid || locked;
-  const waitingText = ready ? "결제할 금액을 먼저 선택해 주세요" : "현재 결제할 수 없어요";
-  const start = (giftMode: GiftMode, label: string, icon?: ReactNode) => (
-    <form action={ready ? action : undefined}>
+  const disabled = !valid || locked;
+  const start = (giftMode: GiftMode, label: string, icon?: ReactNode) => !ready
+    ? <PaymentDemo mode={choice.method === "virtual_account" ? "bank" : giftMode}
+        kind={choice.giftKind} item={item} amount={amount} disabled={disabled} />
+    : <form action={action}>
       <ChoiceFields choice={{ ...choice, giftMode }} />
       {fields}
       <SubmitButton size="lg" className="pay-submit" disabled={disabled}>
-        {ready && valid ? <>{icon}{label}{!icon && <ArrowRight size={18} aria-hidden />}</> : waitingText}
+        {valid ? <>{icon}{label}{!icon && <ArrowRight size={18} aria-hidden />}</> : "결제할 금액을 먼저 선택해 주세요"}
       </SubmitButton>
-    </form>
-  );
+    </form>;
 
   if (choice.method === "virtual_account") {
     return (
-      <PayStep step={2} title="가상계좌로 입금하기" text="계좌를 발급받아 입금하면 결제가 끝나요.">
+      <PayStep step={2} title={ready ? "가상계좌로 입금하기" : "가상계좌 결제 체험"} text={ready ? "계좌를 발급받아 입금하면 결제가 끝나요." : "예시 계좌로 입금 확인까지 체험해 보세요."}>
         <div className="pay-box">
-          <BankGuide />
+          <BankGuide demo={!ready} />
           {start("purchase", "가상계좌로 결제하기")}
         </div>
         <PaymentNotice ready={ready} blockedReason={blockedReason} notes={notes} />
@@ -159,25 +167,25 @@ export function PaymentStart({ choice, onChange, amount, fields, action, ready, 
     );
   }
   return <>
-    <PayStep step={2} title="상품권 구매" text="구매할 상품권을 고르면 결제 금액만큼 구매해 바로 사용해요.">
+    <PayStep step={2} title="상품권 구매" text={ready ? "구매할 상품권을 고르면 결제 금액만큼 구매해 바로 사용해요." : "상품권을 고르고 구매부터 사용까지 체험해 보세요."}>
       <div className="pay-box">
         <GiftKindSelect choice={choice} onChange={onChange} locked={locked} />
         <div className="pay-line"><span>구매 금액</span><b>{formatKRW(valid ? amount : 0)}</b></div>
         {start("purchase", "상품권 구매하기", <ShoppingCart size={19} aria-hidden />)}
       </div>
     </PayStep>
-    <PayStep step={3} title="상품권 사용하기" text="이미 가진 상품권은 다음 화면에서 PIN 번호를 입력해 사용해요.">
+    <PayStep step={3} title="상품권 사용하기" text={ready ? "이미 가진 상품권은 다음 화면에서 PIN 번호를 입력해 사용해요." : "예시 PIN으로 상품권 사용 과정을 확인해 보세요."}>
       <div className="pay-box">
         <div className="pay-line"><span>사용할 상품권</span><b>{giftKinds[choice.giftKind]}</b></div>
         {start("pin", "PIN 번호 입력하기", <Ticket size={19} aria-hidden />)}
       </div>
-      <PaymentNotice ready={ready} blockedReason={blockedReason} notes={[...giftNotes, ...(notes ?? [])]} />
+      <PaymentNotice ready={ready} blockedReason={blockedReason} notes={ready ? [...giftNotes, ...(notes ?? [])] : notes} />
     </PayStep>
   </>;
 }
 
 /** 제목 오른쪽의 이용 안내 버튼과 안내 창 */
-export function PaymentGuide() {
+export function PaymentGuide({ demo = false }: { demo?: boolean }) {
   const [open, setOpen] = useState(false);
   return <>
     <Button type="button" variant="outline" onClick={() => setOpen(true)}><CircleHelp size={18} aria-hidden />결제 이용 안내</Button>
@@ -187,7 +195,16 @@ export function PaymentGuide() {
           <h2>결제 이용 안내</h2>
           <button type="button" aria-label="닫기" onClick={() => setOpen(false)}><X size={20} /></button>
         </header>
-        <dl>
+        {demo ? <dl>
+          <dt>결제 체험 · 실제 청구 없음</dt>
+          <dd>결제 과정을 미리 살펴보세요. 체험 후에도 회원 등급과 잔액은 바뀌지 않아요.</dd>
+          <dt>가상계좌</dt>
+          <dd>예시 계좌로 입금 대기와 확인 단계를 체험해요. 송금할 필요가 없어요.</dd>
+          <dt>상품권 구매와 PIN 사용</dt>
+          <dd>상품권 종류를 고르고 예시 상품권을 구매하거나 체험용 PIN을 적용해 보세요.</dd>
+          <dt>다시 선택하기</dt>
+          <dd>체험 창을 닫고 다른 결제 수단을 선택하세요. 이 탭의 체험 내역에서 주문을 이어가거나 취소할 수 있어요.</dd>
+        </dl> : <dl>
           <dt>가상계좌</dt>
           <dd>주문마다 계좌를 하나 발급해요. 발급 후 24시간 안에 표시된 금액을 입금해 주세요.</dd>
           <dt>상품권 구매</dt>
@@ -196,7 +213,7 @@ export function PaymentGuide() {
           <dd>가지고 있는 상품권의 PIN 번호를 주문 화면에 입력해 사용해요.</dd>
           <dt>취소와 변경</dt>
           <dd>결제가 승인되기 전에는 주문 화면에서 취소하거나 결제 수단을 바꿀 수 있어요. 승인된 뒤에는 환불정책을 따라요.</dd>
-        </dl>
+        </dl>}
         <nav aria-label="결제 정책">
           <Link href="/refund" target="_blank">환불정책</Link>
           <Link href="/terms" target="_blank">이용약관</Link>

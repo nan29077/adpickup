@@ -74,18 +74,18 @@ export function CreditCheckout({ products, wonPerCredit, ready, blockedReason, g
               <div className="pay-custom">
                 <label htmlFor="custom_won">직접 입력 (원)</label>
                 <Input type="text" inputMode="numeric" id="custom_won" value={input}
-                  disabled={!ready} autoComplete="off" aria-describedby="pay-amount-help"
+                  autoComplete="off" aria-describedby="pay-amount-help"
                   aria-invalid={!!input && !valid}
                   onChange={event => {
                     const digits = event.target.value.replaceAll(",", "");
                     if (/^\d*$/.test(digits)) selectAmount(digits.replace(/^0+(?=\d)/, ""));
                   }}
-                  maxLength={10} placeholder={ready ? "1,000원부터" : "입력 불가"} />
+                  maxLength={10} placeholder="1,000원부터" />
               </div>
               <div id="pay-amount-help" className="pay-hint">
                 {overLimit || amount > maximum ? <p role="alert" className="text-red-700">100만원을 초과할 수 없어요.</p>
                   : input && !valid ? <p role="alert" className="text-red-700">1,000원 이상, 100원 단위로 입력해 주세요.</p>
-                  : !ready ? "금액 버튼으로 미리 볼 수 있어요. 직접 입력과 결제는 할 수 없어요." : "100원 단위로 한 번에 최대 100만원까지 충전할 수 있어요."}
+                  : "100원 단위로 최대 100만원까지 입력하세요."}
               </div>
             </div>
           </PayStep>
@@ -93,6 +93,7 @@ export function CreditCheckout({ products, wonPerCredit, ready, blockedReason, g
             note={`충전 예정 ${credit.toLocaleString("ko-KR")}크레딧${bonus > 0 ? ` (보너스 ${bonus.toLocaleString("ko-KR")} 포함)` : ""}`} />
         </>}
         right={<PaymentStart choice={choice} onChange={setChoice} amount={amount} action={chargeCreditAction}
+          item={`AI 숏츠 · ${credit.toLocaleString("ko-KR")}크레딧`}
           ready={ready} valid={valid} blockedReason={blockedReason}
           notes={["크레딧은 AI 숏츠 제작에만 쓸 수 있고 현금으로 출금할 수 없어요.", "보너스 크레딧부터 먼저 사용돼요."]}
           fields={product

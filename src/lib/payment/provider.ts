@@ -62,7 +62,7 @@ class MockPaymentProvider implements PaymentProvider {
 
 /**
  * 실제로 결제를 받을 수 있는 상태인지.
- * 운영(production)에서 Mock 프로바이더는 모든 결제를 실패시키므로 결제창 대신 "결제 준비 중" 안내를 보여야 한다.
+ * 운영에서는 모의 승인을 막고 브라우저에서만 진행하는 결제 체험을 제공한다.
  */
 export function paymentProviderReady(): boolean {
   const provider = process.env.PAYMENT_PROVIDER || "mock";
