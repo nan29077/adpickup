@@ -40,9 +40,9 @@ export function defaultSettings(): AppSettings {
       },
       creator: {
         target_role: "creator",
-        // 크리에이터 가입비 990,000원 (결제 시 프로회원). 관리자 정책 설정에서 변경
+        // 크리에이터 가입비 1,000,000원 (결제 시 프로회원). 관리자 정책 설정에서 변경
         signup_fee_enabled: true,
-        signup_fee_amount: 990000,
+        signup_fee_amount: 1000000,
         referral_reward_amount: 5000,
       },
       advertiser: {

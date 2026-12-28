@@ -238,7 +238,19 @@ function migrateCancelledBy(db: Database): void {
   }
 }
 
+/**
+ * 1회성: 저장된 가입비가 예전 기본값(990,000원)이면 1,000,000원으로 올린다.
+ * 관리자가 다른 금액으로 정한 값은 유지하고, 전환 뒤 관리자가 다시 990,000원으로 바꿔도 되돌리지 않는다.
+ */
+function migrateSignupFee(db: Database): void {
+  if (db.signup_fee_migrated_at) return;
+  const fee = db.settings?.fees?.creator;
+  if (fee?.signup_fee_amount === 990_000) fee.signup_fee_amount = 1_000_000;
+  db.signup_fee_migrated_at = new Date().toISOString();
+}
+
 function applyMigrations(db: Database): void {
+  migrateSignupFee(db);
   migrateMembership(db);
   migrateSiteCopy(db);
   migrateCancelledBy(db);

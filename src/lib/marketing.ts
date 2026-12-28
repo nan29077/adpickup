@@ -10,7 +10,7 @@ export function creatorSignupFee(settings: AppSettings): number {
   return fee?.signup_fee_enabled && fee.signup_fee_amount > 0 ? fee.signup_fee_amount : 0;
 }
 
-/** "가입비 0원" / "가입비 990,000원" */
+/** "가입비 0원" / "가입비 1,000,000원" */
 export function signupFeeLabel(settings: AppSettings): string {
   const fee = creatorSignupFee(settings);
   return `가입비 ${fee.toLocaleString("ko-KR")}원`;

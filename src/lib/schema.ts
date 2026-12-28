@@ -1191,6 +1191,7 @@ export interface Database {
 
   profile_character_migration_version?: number;
   membership_migrated_at?: string; // 구독료 제거 · 일반/프로회원 등급 도입 마이그레이션 완료 시각
+  signup_fee_migrated_at?: string; // 기본 가입비 990,000원 → 1,000,000원 전환 완료 시각
 
   profiles: Profile[];
   settings: AppSettings;

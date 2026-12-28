@@ -23,7 +23,7 @@ async function loadPureModule(file) {
 
 test("활성 프로회원은 멘티인 상태에서도 다른 회원의 멘토가 될 수 있다", async () => {
   const { canBeMentor } = await loadPureModule("src/lib/membership.ts");
-  const db = { settings: { fees: { creator: { signup_fee_enabled: true, signup_fee_amount: 990000 } } } };
+  const db = { settings: { fees: { creator: { signup_fee_enabled: true, signup_fee_amount: 1000000 } } } };
   const member = { role: "creator", status: "active", referred_by_user_id: "mentor", pro_member_at: null };
   assert.equal(canBeMentor(db, member), false);
   member.pro_member_at = "2026-12-01T00:00:00Z";
@@ -581,8 +581,31 @@ test("creator campaign list does not ship advertiser spend to the browser", () =
   assert.match(src, /creator_rate_snapshot: undefined/);
 });
 
-test("creator signup fee default is 990,000 won", () => {
-  assert.match(read("src/lib/seed.ts"), /signup_fee_amount: 990000/);
+test("기본 가입비는 1,000,000원이고 저장된 예전 기본값은 한 번만 전환한다", () => {
+  assert.match(read("src/lib/seed.ts"), /signup_fee_amount: 1000000/);
+  const source = read("src/lib/db/json-provider.ts");
+  const start = source.indexOf("function migrateSignupFee");
+  const end = source.indexOf("function applyMigrations");
+  assert.ok(start >= 0 && end > start);
+  assert.match(source.slice(end), /migrateSignupFee\(db\);/);
+  const { outputText } = ts.transpileModule(source.slice(start, end), { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
+  const migrate = new Function(outputText + "; return migrateSignupFee;")();
+  const make = (amount) => ({ settings: { fees: { creator: { signup_fee_enabled: true, signup_fee_amount: amount } } } });
+  const old = make(990000);
+  migrate(old);
+  assert.equal(old.settings.fees.creator.signup_fee_amount, 1000000);
+  old.settings.fees.creator.signup_fee_amount = 990000; // 전환 뒤 관리자가 직접 정한 값
+  migrate(old);
+  assert.equal(old.settings.fees.creator.signup_fee_amount, 990000);
+  const custom = make(500000);
+  migrate(custom);
+  assert.equal(custom.settings.fees.creator.signup_fee_amount, 500000);
+});
+
+test("기본 사업자 정보에 문의 메일이 있고 약관 문서에도 표시된다", () => {
+  const legal = read("src/lib/legal.ts");
+  assert.match(legal, /email: "help2queens@gmail\.com"/);
+  assert.match(legal, /문의: \$\{contact\}/);
 });
 
 test("legacy reviewer cancellations are backfilled and pending creators without payment stay general members", () => {

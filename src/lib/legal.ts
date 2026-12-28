@@ -36,7 +36,7 @@ export const DEFAULT_BUSINESS_INFO: BusinessInfo = {
   mail_order_number: "",
   address: "서울특별시 강남구 논현로 85길 35, 3층(역삼동, 세하빌딩)",
   phone: "",
-  email: "",
+  email: "help2queens@gmail.com",
   privacy_officer: "",
 };
 
