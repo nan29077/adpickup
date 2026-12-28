@@ -196,7 +196,7 @@ export async function RevenueGuide({slug}: {slug:Activity}) {
           : <Link className="clip-button primary" href="/#membership">가입 조건 확인하기 <ArrowRight size={17}/></Link>}
       </div>
     </main>
-    <footer className="clip-footer"><div className="wrap"><LegalFooter tone="light"/><p>© AdPickup. All rights reserved.</p></div></footer>
+    <footer className="clip-footer"><div className="wrap"><LegalFooter tone="light"/></div></footer>
     <SupportWidget isAuthenticated={!!user} audience={user?.role === "advertiser" ? "agency" : user?.role === "creator" ? "creator" : undefined}/>
   </div>;
 }

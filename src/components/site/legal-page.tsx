@@ -2,7 +2,7 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { LEGAL_TITLES, legalDocument, legalEffectiveDate, type LegalKind } from "@/lib/legal";
+import { LEGAL_TITLES, businessInfo, legalDocument, legalEffectiveDate, type LegalKind } from "@/lib/legal";
 import { LegalFooter } from "./legal-footer";
 import "@/app/sellerclip.css";
 
@@ -24,6 +24,7 @@ export async function LegalPage({ kind }: { kind: LegalKind }) {
         </nav>
         <header>
           <h1>{LEGAL_TITLES[kind]}</h1>
+          <p>운영 회사 {businessInfo(settings).company_name}</p>
           <p>시행일 <time dateTime={effective}>{effective}</time></p>
         </header>
         <article>

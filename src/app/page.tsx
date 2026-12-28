@@ -132,7 +132,6 @@ export default async function HomePage({searchParams}: { searchParams: Promise<{
     <footer className="clip-footer">
       <div className="wrap">
         <LegalFooter tone="light"/>
-        <p>© AdPickup. All rights reserved.</p>
       </div>
     </footer>
   </div>;

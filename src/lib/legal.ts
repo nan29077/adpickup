@@ -26,7 +26,7 @@ export interface LegalDocs {
   effective_date?: string;
 }
 
-export const DEFAULT_LEGAL_EFFECTIVE_DATE = "2026-12-23";
+export const DEFAULT_LEGAL_EFFECTIVE_DATE = "2026-12-28";
 
 /** 관리자가 따로 저장하지 않은 항목에 쓰는 기본 사업자 정보 */
 export const DEFAULT_BUSINESS_INFO: BusinessInfo = {
@@ -96,7 +96,7 @@ export function legalDocument(settings: Pick<AppSettings, "legal_docs" | "busine
   const info = businessInfo(settings);
   const company = or(info.company_name, "회사");
   const contact = [info.email, info.phone].filter((v) => v.trim()).join(" · ") || "사이트 내 '문의하기'";
-  const officer = or(info.privacy_officer, "회사 개인정보 보호 담당자 (사이트 내 '문의하기')");
+  const officer = or(info.privacy_officer, `${company} 개인정보 보호 담당자 (사이트 내 '문의하기')`);
   const fee = settings.fees?.creator?.signup_fee_enabled ? settings.fees.creator.signup_fee_amount : 0;
   const feeText = fee > 0 ? `${fee.toLocaleString("ko-KR")}원` : "관리자가 정한 금액";
   const minPayout = (settings.min_payout_amount ?? 10_000).toLocaleString("ko-KR");
@@ -201,9 +201,9 @@ function privacyText(company: string, contact: string, officer: string): string 
 
 4. 처리 위탁과 국외 이전
 - 인증 메일 발송: Resend, Inc.(미국) — 이메일 주소, 인증번호 / 발송 시 전송, 발송 목적 달성 후 파기
-- 서버·파일 보관: 회사가 이용하는 클라우드 사업자 — 서비스 데이터 전체
-- 결제 처리: 회사가 계약한 전자결제대행사(PG) — 결제 정보
-- AI 숏츠 제작(이용 시): 회사가 연결한 AI 사업자(예: Google, fal.ai, 미국) — 회원이 입력한 주제·문구와 생성 이미지·음성
+- 서버·파일 보관: ${company}가 이용하는 클라우드 사업자 — 서비스 데이터 전체
+- 결제 처리: ${company}가 계약한 전자결제대행사(PG) — 결제 정보
+- AI 숏츠 제작(이용 시): ${company}가 연결한 AI 사업자(예: Google, fal.ai, 미국) — 회원이 입력한 주제·문구와 생성 이미지·음성
 회원은 국외 이전을 거부할 수 있으나, 이 경우 해당 기능(이메일 인증·AI 숏츠)을 이용할 수 없습니다.
 
 5. 파기 절차와 방법

@@ -24,7 +24,8 @@ function ServiceLinks() {
 
 /** 공개 페이지의 서비스 안내와 공통 약관·사업자 정보 */
 export function LegalFooter({ tone = "dark", className = "" }: { tone?: "dark" | "light"; className?: string }) {
-  const lines = businessInfoLines(businessInfo(getDb().settings));
+  const info = businessInfo(getDb().settings);
+  const lines = businessInfoLines(info);
   const muted = tone === "dark" ? "text-gray-300" : "text-[var(--muted)]";
   const strong = tone === "dark" ? "text-white" : "text-[var(--ink)]";
   return (
@@ -47,6 +48,7 @@ export function LegalFooter({ tone = "dark", className = "" }: { tone?: "dark" |
           ))}
         </dl>
       </div>
+      <p>© {info.company_name}. All rights reserved.</p>
     </div>
   );
 }
