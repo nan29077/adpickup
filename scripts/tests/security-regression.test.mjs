@@ -697,6 +697,8 @@ test("legal: terms/privacy/refund pages, business info in footer, signup consent
   assert.match(read("src/app/signup/page.tsx"), /name=\{name\}[\s\S]*required/);
   assert.match(read("src/app/page.tsx"), /<LegalFooter/);
   assert.match(read("src/components/marketing/revenue-guide.tsx"), /<LegalFooter/);
+  const legal = read("src/lib/legal.ts");
+  for (const v of ["(주)퀸즈컴퍼니", "이정만", "711-87-03582", "논현로 85길 35"]) assert.ok(legal.includes(v), v);
   assert.match(read("src/lib/actions/site-actions.ts"), /export async function updateLegalSettingsAction[\s\S]*requireAdmin/);
 });
 

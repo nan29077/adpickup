@@ -24,8 +24,7 @@ function ServiceLinks() {
 
 /** 공개 페이지의 서비스 안내와 공통 약관·사업자 정보 */
 export function LegalFooter({ tone = "dark", className = "" }: { tone?: "dark" | "light"; className?: string }) {
-  const info = businessInfo(getDb().settings);
-  const lines = businessInfoLines(info).filter((l) => l.label !== "개인정보 보호책임자");
+  const lines = businessInfoLines(businessInfo(getDb().settings));
   const muted = tone === "dark" ? "text-gray-300" : "text-[var(--muted)]";
   const strong = tone === "dark" ? "text-white" : "text-[var(--ink)]";
   return (
@@ -37,15 +36,17 @@ export function LegalFooter({ tone = "dark", className = "" }: { tone?: "dark" |
         <Link href="/refund" className={`font-semibold ${strong}`}>환불정책</Link>
         <Link href="/contact" className={`font-semibold ${strong}`}>문의하기</Link>
       </nav>
-      {lines.length > 0 && (
-        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 break-keep [overflow-wrap:anywhere]">
+      <div className="mt-2 break-keep [overflow-wrap:anywhere]">
+        <strong className={`font-bold ${strong}`}>애드픽업</strong>
+        <dl className="mt-1 flex flex-col gap-x-5 gap-y-1 sm:flex-row sm:flex-wrap">
           {lines.map((l) => (
-            <span key={l.label}>
-              {l.label} {l.value}
-            </span>
+            <div key={l.label} className="flex gap-1.5">
+              <dt className="shrink-0">{l.label} :</dt>
+              <dd>{l.value}</dd>
+            </div>
           ))}
-        </p>
-      )}
+        </dl>
+      </div>
     </div>
   );
 }

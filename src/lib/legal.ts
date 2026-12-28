@@ -28,12 +28,13 @@ export interface LegalDocs {
 
 export const DEFAULT_LEGAL_EFFECTIVE_DATE = "2026-12-23";
 
-export const EMPTY_BUSINESS_INFO: BusinessInfo = {
-  company_name: "",
-  ceo_name: "",
-  business_number: "",
+/** 관리자가 따로 저장하지 않은 항목에 쓰는 기본 사업자 정보 */
+export const DEFAULT_BUSINESS_INFO: BusinessInfo = {
+  company_name: "(주)퀸즈컴퍼니",
+  ceo_name: "이정만",
+  business_number: "711-87-03582",
   mail_order_number: "",
-  address: "",
+  address: "서울특별시 강남구 논현로 85길 35, 3층(역삼동, 세하빌딩)",
   phone: "",
   email: "",
   privacy_officer: "",
@@ -51,7 +52,12 @@ export const BUSINESS_INFO_FIELDS: Array<{ key: keyof BusinessInfo; label: strin
 ];
 
 export function businessInfo(settings: Pick<AppSettings, "business_info">): BusinessInfo {
-  return { ...EMPTY_BUSINESS_INFO, ...(settings.business_info ?? {}) };
+  const info = { ...DEFAULT_BUSINESS_INFO };
+  for (const { key } of BUSINESS_INFO_FIELDS) {
+    const saved = settings.business_info?.[key]?.trim();
+    if (saved) info[key] = saved;
+  }
+  return info;
 }
 
 export function legalEffectiveDate(settings: Pick<AppSettings, "legal_docs">): string {
@@ -59,9 +65,18 @@ export function legalEffectiveDate(settings: Pick<AppSettings, "legal_docs">): s
   return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : DEFAULT_LEGAL_EFFECTIVE_DATE;
 }
 
-/** 사업자 정보 중 입력된 항목만 "라벨: 값" 목록으로 */
+/** 푸터에 보여 줄 사업자 정보 목록. 메일과 고객센터는 비어 있어도 자리를 남긴다 */
 export function businessInfoLines(info: BusinessInfo): Array<{ label: string; value: string }> {
-  return BUSINESS_INFO_FIELDS.filter((f) => info[f.key].trim()).map((f) => ({ label: f.label, value: info[f.key].trim() }));
+  return [
+    { label: "사업자", value: info.company_name },
+    { label: "사업자등록번호", value: info.business_number },
+    // 신고번호는 입력한 뒤에만 보여 준다
+    ...(info.mail_order_number ? [{ label: "통신판매업 신고번호", value: info.mail_order_number }] : []),
+    { label: "사업장", value: info.address },
+    { label: "대표자", value: info.ceo_name },
+    { label: "메일", value: info.email },
+    { label: "고객센터", value: info.phone },
+  ];
 }
 
 const or = (v: string, fallback: string) => (v.trim() ? v.trim() : fallback);
