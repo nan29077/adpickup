@@ -11,7 +11,8 @@ import "./campaign-deadlines.mjs";
 import "./account-links.mjs";
 
 const root = process.cwd();
-const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
+// Windows 에서 받은 파일은 줄바꿈이 CRLF 이므로 LF 로 맞춰 비교한다
+const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n");
 
 // 형식 전용 import를 사용하는 순수 모듈은 Next.js 없이 실제 구현을 실행한다.
 async function loadPureModule(file) {
