@@ -1083,3 +1083,22 @@ test("저장에 성공한 폼은 앱 전체의 초기화 방지를 잠시 풀고
     assert.match(read(`src/components/${file}.tsx`), /useResetOnSuccess\(/);
   }
 });
+
+// --- 2026-12-31 전체 점검 수정 회귀 테스트 -----------------------------------------
+
+test("AI 숏츠 대본을 다시 만들면 이전 완성본 파일까지 정리한다", () => {
+  const engine = read("src/lib/ai/engine.ts");
+  const script = engine.slice(engine.indexOf('if (job.kind === "script") {', engine.indexOf("async function settleSuccess")), engine.indexOf("// 미디어: 파일 받기"));
+  assert.match(script, /s\.video_file_id\]\), p\.output_file_id\]\.filter\(Boolean\)/);
+  assert.ok(script.indexOf("p.output_file_id = null;") < script.indexOf("markFilesForCleanup(db, replacedFiles)"), "완성본 연결을 끊은 뒤 정리해야 지워진다");
+  assert.match(script, /await flushCleanup\(\);\s*return;/);
+});
+
+test("AI 공급사 추천 모델에 종료된 모델이 없고, 추론 토큰 때문에 대본이 잘리지 않는다", () => {
+  const providers = read("src/lib/ai/providers.ts");
+  const presets = providers.slice(providers.indexOf("export const PRESETS"), providers.indexOf("export const KIND_LABELS"));
+  for (const id of ["gemini-2.5-flash-preview-tts", "veo-3.1", "sora-2", '"gpt-5', '"gpt-image-1"', "gpt-4o-mini-tts"]) assert.ok(!presets.includes(id), `${id} 는 종료된 모델`);
+  assert.match(providers, /thinkingConfig: \{ thinkingBudget: 0 \}/);
+  assert.match(providers, /max_completion_tokens: \(input\.maxTokens \|\| 4000\) \+ REASONING_HEADROOM/);
+  assert.match(providers, /thoughtsTokenCount/);
+});

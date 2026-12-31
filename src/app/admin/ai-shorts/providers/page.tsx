@@ -25,7 +25,7 @@ export default async function AdminAiProvidersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="AI 공급사·모델" description="숏츠 제작에 꼭 필요한 공급사만 연결합니다. 추천: Google Gemini 키 1개로 대본·이미지·음성·영상까지 가능하며, 저가 영상은 fal.ai를 추가하세요." />
+      <PageHeader title="AI 공급사·모델" description="숏츠 제작에 꼭 필요한 공급사만 연결합니다. 추천: Google Gemini 키 1개로 대본·이미지·음성을 만들고, 영상 클립과 배경음악은 fal.ai를 추가하세요." />
 
       <Card>
         <h2 className="mb-3 text-base font-bold">공급사 추가</h2>

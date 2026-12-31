@@ -5,7 +5,7 @@ import { Heart } from "lucide-react";
 import { Button, EmptyState, LinkButton } from "@/components/ui";
 import { ModalShell } from "@/components/modal-shell";
 import { blocksReapply } from "@/lib/participation-rules";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import type { AdCampaign, CampaignParticipation, CampaignDirectMessage, CampaignSubmission, SocialPlatform } from "@/lib/schema";
 import { formatKRW } from "@/lib/money";
 import { CAMPAIGN_TYPE_LABELS } from "@/lib/labels";
@@ -283,10 +283,13 @@ export function CreatorCampaignsUI({
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [disputeReason, setDisputeReason] = useState("");
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3000);
-  };
+  const showToast = (msg: string) => setToast(msg);
+  useEffect(() => {
+    // 새 알림이 뜨면 앞선 타이머를 지워, 새 알림이 일찍 사라지지 않게 한다
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 3000);
+    return () => window.clearTimeout(id);
+  }, [toast]);
 
   /** 상세 열기 — 다른 캠페인에서 쓰다 만 제출 입력값이 따라오지 않도록 비운다 */
   const openEntry = (campaignId: string, participationType: ParticipationType) => {
@@ -973,12 +976,14 @@ export function CreatorCampaignsUI({
                   </a>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (typeof navigator !== "undefined" && navigator.clipboard) {
-                        navigator.clipboard.writeText(new URL(videoSrc, window.location.origin).href);
-                        markDownloaded();
-                        showToast("영상 링크를 복사했습니다");
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(new URL(videoSrc, window.location.origin).href);
+                      } catch {
+                        return showToast("링크를 복사하지 못했습니다. 영상 다운로드를 이용해 주세요.");
                       }
+                      markDownloaded();
+                      showToast("영상 링크를 복사했습니다");
                     }}
                     className="rounded-lg border border-violet-400 px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-100"
                   >

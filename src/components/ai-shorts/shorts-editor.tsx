@@ -397,7 +397,7 @@ export function ShortsEditor({
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
               onClick={() => {
-                if (hasShots && !window.confirm("대본을 다시 만들면 지금 컷과 컷에서 만든 이미지·음성·영상이 모두 새 대본으로 바뀝니다. 계속할까요?")) return;
+                if (hasShots && !window.confirm("대본을 다시 만들면 지금 컷과 컷에서 만든 이미지·음성·영상, 완성된 숏츠가 모두 지워지고 새 대본으로 바뀝니다. 필요한 영상은 먼저 내려받아 주세요. 계속할까요?")) return;
                 void ask("script", hasShots ? "대본 다시 만들기" : "대본 만들기");
               }}
               disabled={busy || !caps.text.ready || !!(view.scriptJob && ["queued", "running"].includes(view.scriptJob.status))}
@@ -628,7 +628,9 @@ export function ShortsEditor({
                   variant="outline"
                   onClick={() => {
                     const text = `${draft.title || p.topic}\n\n${draft.description}\n\n${draft.hashtags.split(/[\s,]+/).filter(Boolean).map((h) => "#" + h.replace(/^#/, "")).join(" ")}`;
-                    void navigator.clipboard?.writeText(text).then(() => setNotice({ ok: true, text: "제목·설명·해시태그를 복사했습니다." }));
+                    const failed = () => setNotice({ ok: false, text: "복사하지 못했습니다. 위 내용을 직접 선택해 복사해 주세요." });
+                    if (!navigator.clipboard) return failed();
+                    navigator.clipboard.writeText(text).then(() => setNotice({ ok: true, text: "제목·설명·해시태그를 복사했습니다." }), failed);
                   }}
                 >
                   제목·설명·해시태그 복사

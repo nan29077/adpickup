@@ -58,6 +58,9 @@ const ok = (result: AiResult): RunOutcome => ({ status: "done", result });
 const pending = (ref: string): RunOutcome => ({ status: "pending", ref });
 const aspectSize: Record<string, string> = { "9:16": "1024x1536", "1:1": "1024x1024", "16:9": "1536x1024" };
 
+/** 추론형 모델은 생각하는 데 쓴 토큰도 출력 한도에 들어간다 → 대본이 잘리거나 비지 않게 여유를 준다 */
+const REASONING_HEADROOM = 4000;
+
 /** 모델마다 만들 수 있는 영상 길이가 정해져 있다 → 요청 길이 이상 중 가장 짧은 값 (과금도 이 길이로) */
 export function videoSeconds(modelId: string, seconds: number | undefined): number {
   const id = String(modelId || "").toLowerCase();
@@ -73,7 +76,7 @@ export function videoSeconds(modelId: string, seconds: number | undefined): numb
 
 // ── OpenAI ────────────────────────────────────────────────────────────────
 const openai: Adapter = {
-  label: "OpenAI (대본 · 이미지 · 음성)",
+  label: "OpenAI (대본 · 이미지)",
   capabilities: ["text", "image", "tts", "video"],
   base: "https://api.openai.com/v1",
   async run({ provider, model, capability, input, key }) {
@@ -85,7 +88,9 @@ const openai: Adapter = {
         json: {
           model: model.model_id,
           messages: [...(input.system ? [{ role: "system", content: input.system }] : []), { role: "user", content: input.prompt }],
-          max_completion_tokens: input.maxTokens || 4000,
+          ...(/^(gpt-[5-9]|o\d)/.test(model.model_id)
+            ? { max_completion_tokens: (input.maxTokens || 4000) + REASONING_HEADROOM, reasoning_effort: "low" }
+            : { max_completion_tokens: input.maxTokens || 4000 }),
           ...(input.json ? { response_format: { type: "json_object" } } : {}),
         },
       });
@@ -102,7 +107,7 @@ const openai: Adapter = {
       const data = await call(`${base}/images/generations`, {
         headers: bearer(key),
         timeout: 180_000,
-        json: { model: model.model_id, prompt: input.prompt, size: aspectSize[input.aspect || "9:16"] || "1024x1536", n: 1 },
+        json: { model: model.model_id, prompt: input.prompt, size: aspectSize[input.aspect || "9:16"] || "1024x1536", n: 1, ...(/^gpt-image/.test(model.model_id) ? { quality: "medium" } : {}) },
       });
       const item = data.data?.[0];
       if (item?.b64_json) return ok({ data: Buffer.from(item.b64_json, "base64"), mime: "image/png" });
@@ -154,7 +159,7 @@ const geminiHeaders = (key: string) => ({ "x-goog-api-key": key });
 /** Gemini 키(x-goog-api-key)를 실어 보내도 되는 Google 도메인 */
 const GOOGLE_DOMAINS = ["googleapis.com", "google.com", "googleusercontent.com"];
 const gemini: Adapter = {
-  label: "Google Gemini · Veo (대본 · 이미지 · 음성 · 영상 — 키 1개로 전 과정)",
+  label: "Google Gemini (대본 · 이미지 · 음성)",
   capabilities: ["text", "image", "tts", "video"],
   base: "https://generativelanguage.googleapis.com/v1beta",
   async run({ provider, model, capability, input, key }) {
@@ -176,7 +181,13 @@ const gemini: Adapter = {
         ? { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: input.aspect || "9:16" } }
         : capability === "tts"
           ? { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: input.voice || "Kore" } } } }
-          : { maxOutputTokens: input.maxTokens || 4000, ...(input.json ? { responseMimeType: "application/json" } : {}) };
+          : {
+              // 2.5 Flash 계열은 생각 기능을 끌 수 있고, 그 밖의 모델은 생각에 쓰는 만큼 한도를 늘린다
+              ...(/^gemini-2\.5-flash/.test(model.model_id)
+                ? { maxOutputTokens: input.maxTokens || 4000, thinkingConfig: { thinkingBudget: 0 } }
+                : { maxOutputTokens: (input.maxTokens || 4000) + REASONING_HEADROOM }),
+              ...(input.json ? { responseMimeType: "application/json" } : {}),
+            };
     const data = await call(`${base}/models/${model.model_id}:generateContent`, {
       headers,
       timeout: 240_000,
@@ -193,14 +204,14 @@ const gemini: Adapter = {
         const blocked = !!data.promptFeedback?.blockReason || /SAFETY|PROHIBITED|BLOCKLIST|RECITATION/.test(String(data.candidates?.[0]?.finishReason || ""));
         throw new VendorError(blocked ? "AI가 안전 정책으로 요청을 거절했습니다. 주제나 요청을 바꿔 다시 시도해 주세요." : "AI가 빈 응답을 돌려줬습니다.", { contentIssue: true });
       }
-      return ok({ text, usage: { input: data.usageMetadata?.promptTokenCount || 0, output: data.usageMetadata?.candidatesTokenCount || 0 } });
+      return ok({ text, usage: { input: data.usageMetadata?.promptTokenCount || 0, output: (data.usageMetadata?.candidatesTokenCount || 0) + (data.usageMetadata?.thoughtsTokenCount || 0) } });
     }
     const inline = parts.find((p) => p.inlineData)?.inlineData;
     if (!inline) throw new VendorError(capability === "tts" ? "음성 결과가 없습니다." : "이미지 결과가 없습니다(안전 정책으로 걸러졌을 수 있습니다).", { contentIssue: true });
     const buffer = Buffer.from(inline.data, "base64");
     if (capability === "tts") {
       const rate = Number(/rate=(\d+)/.exec(inline.mimeType || "")?.[1] || 24000);
-      return ok({ data: /wav/.test(inline.mimeType || "") ? buffer : pcmToWav(buffer, rate), mime: "audio/wav" });
+      return ok({ data: buffer.subarray(0, 4).toString("latin1") === "RIFF" ? buffer : pcmToWav(buffer, rate), mime: "audio/wav" });
     }
     return ok({ data: buffer, mime: inline.mimeType || "image/png" });
   },
@@ -334,30 +345,26 @@ export function mockAllowed(): boolean {
   return process.env.NODE_ENV !== "production" || process.env.AI_ALLOW_MOCK === "1";
 }
 
-// ── 공급사·모델 프리셋 (2026년 7월 공개 가격 참고값, 관리자 화면에서 수정 가능) ──
+// ── 공급사·모델 프리셋 (2026년 12월 공개 가격 참고값, 관리자 화면에서 수정 가능) ──
 type PresetModel = { capability: AiCapability; model_id: string; label: string; cost_usd: number; max_seconds?: number; active?: boolean };
 export const PRESETS: Record<AiProviderKind, { name: string; base_url: string; models: PresetModel[] }> = {
   gemini: {
-    name: "Google Gemini · Veo",
+    name: "Google Gemini",
     base_url: gemini.base,
     models: [
       { capability: "text", model_id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (대본, 저렴)", cost_usd: 0.0012 },
       { capability: "text", model_id: "gemini-2.5-pro", label: "Gemini 2.5 Pro (대본, 고품질)", cost_usd: 0.006, active: false },
       { capability: "image", model_id: "gemini-2.5-flash-image", label: "Gemini 이미지", cost_usd: 0.039 },
-      { capability: "tts", model_id: "gemini-2.5-flash-preview-tts", label: "Gemini 음성", cost_usd: 0.01 },
-      { capability: "video", model_id: "veo-3.1-fast-generate-preview", label: "Veo 3.1 Fast (영상)", cost_usd: 0.15, max_seconds: 8 },
-      { capability: "video", model_id: "veo-3.1-generate-preview", label: "Veo 3.1 (영상, 고가)", cost_usd: 0.75, max_seconds: 8, active: false },
+      { capability: "tts", model_id: "gemini-3.8-flash-lite-tts", label: "Gemini 3.8 음성 (저렴)", cost_usd: 0.05 },
+      { capability: "tts", model_id: "gemini-3.8-flash-tts", label: "Gemini 3.8 음성 (고품질)", cost_usd: 0.07, active: false },
     ],
   },
   openai: {
     name: "OpenAI",
     base_url: openai.base,
     models: [
-      { capability: "text", model_id: "gpt-5-mini", label: "GPT-5 mini (대본)", cost_usd: 0.0012 },
-      { capability: "text", model_id: "gpt-5", label: "GPT-5 (대본, 고품질)", cost_usd: 0.006, active: false },
-      { capability: "image", model_id: "gpt-image-1", label: "GPT Image", cost_usd: 0.04 },
-      { capability: "tts", model_id: "gpt-4o-mini-tts", label: "OpenAI 음성", cost_usd: 0.015 },
-      { capability: "video", model_id: "sora-2", label: "Sora 2 (영상, 공급 여부 확인 필요)", cost_usd: 0.1, max_seconds: 12, active: false },
+      { capability: "text", model_id: "gpt-6.1-terra", label: "GPT-6.1 Terra (대본)", cost_usd: 0.004 },
+      { capability: "image", model_id: "gpt-image-2.5-flare", label: "GPT Image 2.5", cost_usd: 0.05 },
     ],
   },
   fal: {

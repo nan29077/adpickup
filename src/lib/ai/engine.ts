@@ -878,7 +878,8 @@ async function settleSuccess(job: AiJob, model: AiModel, provider: AiProvider, r
       markProviderHealthy(db, provider.id);
       const p = (db.shorts_projects ?? []).find((x) => x.id === j.project_id);
       if (p) {
-        const replacedFiles = p.shots.flatMap((s) => [s.image_file_id, s.audio_file_id, s.video_file_id]).filter(Boolean) as string[];
+        // 이전 대본으로 만든 컷 결과물과 완성본
+        const replacedFiles = [...p.shots.flatMap((s) => [s.image_file_id, s.audio_file_id, s.video_file_id]), p.output_file_id].filter(Boolean) as string[];
         p.title = p.title?.trim() ? p.title : parsed.title || p.topic.slice(0, 40);
         p.hook = parsed.hook;
         p.description = parsed.description;
@@ -887,11 +888,13 @@ async function settleSuccess(job: AiJob, model: AiModel, provider: AiProvider, r
         p.shots = parsed.shots.map((s) => ({ id: genId(), ...s, use_video: false, image_file_id: null, audio_file_id: null, audio_seconds: null, audio_text: null, video_file_id: null }));
         p.status = "scripted";
         p.output_file_id = null;
+        p.output_seconds = null;
         p.updated_at = iso();
-        // 이전 컷 결과물은 더 이상 쓰지 않으므로 정리 대상
+        // 더 이상 쓰지 않으므로 정리 대상 (output_file_id 를 비운 뒤에 불러야 완성본도 정리된다)
         markFilesForCleanup(db, replacedFiles);
       }
     });
+    await flushCleanup();
     return;
   }
 
