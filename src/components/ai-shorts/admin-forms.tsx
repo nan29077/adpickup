@@ -75,12 +75,12 @@ export function AiShortsSettingsForm({
         <h3 className="mb-2 text-sm font-bold text-gray-800">가격 · 한도</h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="1크레딧" hint="고정"><Input value="10원" disabled /></Field>
-          <Field label="환율 (원/USD)" htmlFor="ai-usd"><Input id="ai-usd" name="usd_krw_rate" type="number" min={500} max={5000} defaultValue={settings.usd_krw_rate} /></Field>
-          <Field label="마진율 (%)" htmlFor="ai-margin" hint="판매가 = 원가 × 마진율 (100 이상)"><Input id="ai-margin" name="margin_rate" type="number" min={100} max={1000} defaultValue={settings.margin_rate} /></Field>
-          <Field label="월 AI 원가 한도 (원)" htmlFor="ai-budget" hint="넘으면 새 작업 자동 차단 · 0 = 제한 없음"><Input id="ai-budget" name="monthly_budget_won" type="number" min={0} defaultValue={settings.monthly_budget_won} /></Field>
-          <Field label="1인 하루 사용 한도 (크레딧)" htmlFor="ai-daily" hint="0 = 제한 없음"><Input id="ai-daily" name="daily_limit_credit" type="number" min={0} defaultValue={settings.daily_limit_credit} /></Field>
-          <Field label="1인 동시 작업 수" htmlFor="ai-active"><Input id="ai-active" name="max_active_jobs_per_user" type="number" min={1} max={100} defaultValue={settings.max_active_jobs_per_user} /></Field>
-          <Field label="서버 동시 AI 작업 수" htmlFor="ai-conc"><Input id="ai-conc" name="concurrency" type="number" min={1} max={10} defaultValue={settings.concurrency} /></Field>
+          <Field label="환율 (원/USD)" htmlFor="ai-usd"><Input id="ai-usd" name="usd_krw_rate" type="number" required min={500} max={5000} defaultValue={settings.usd_krw_rate} /></Field>
+          <Field label="마진율 (%)" htmlFor="ai-margin" hint="판매가 = 원가 × 마진율 (100 이상)"><Input id="ai-margin" name="margin_rate" type="number" required min={100} max={1000} defaultValue={settings.margin_rate} /></Field>
+          <Field label="월 AI 원가 한도 (원)" htmlFor="ai-budget" hint="넘으면 새 작업 자동 차단 · 0 = 제한 없음"><Input id="ai-budget" name="monthly_budget_won" type="number" required min={0} defaultValue={settings.monthly_budget_won} /></Field>
+          <Field label="1인 하루 사용 한도 (크레딧)" htmlFor="ai-daily" hint="0 = 제한 없음"><Input id="ai-daily" name="daily_limit_credit" type="number" required min={0} defaultValue={settings.daily_limit_credit} /></Field>
+          <Field label="1인 동시 작업 수" htmlFor="ai-active"><Input id="ai-active" name="max_active_jobs_per_user" type="number" required min={1} max={100} defaultValue={settings.max_active_jobs_per_user} /></Field>
+          <Field label="서버 동시 AI 작업 수" htmlFor="ai-conc"><Input id="ai-conc" name="concurrency" type="number" required min={1} max={10} defaultValue={settings.concurrency} /></Field>
         </div>
       </section>
 

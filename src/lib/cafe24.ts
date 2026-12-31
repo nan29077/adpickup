@@ -1,6 +1,10 @@
+import { readFile, stat } from "fs/promises";
+import path from "path";
 import type { Cafe24Settings, Product } from "./schema";
 import { dataUri, download } from "./ai/http";
+import { CAFE24_DEFAULT_API_VERSION } from "./cafe24-version";
 import { decryptSensitive } from "./crypto";
+import { isInternalPath } from "./url";
 
 // ===========================================================================
 // 카페24 Open API 연동 어댑터 (mock / real)
@@ -100,7 +104,7 @@ function createApi(s: Cafe24Settings, renewToken: (staleToken: string) => Promis
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
-        "X-Cafe24-Api-Version": s.api_version || "2024-06-01",
+        "X-Cafe24-Api-Version": s.api_version || CAFE24_DEFAULT_API_VERSION,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
@@ -155,8 +159,25 @@ function imageMime(b: Buffer): string | null {
   return null;
 }
 
+/** 사이트에 포함된 이미지("/images/...")는 외부로 요청하지 않고 public 폴더에서 바로 읽는다 */
+async function readSiteImage(url: string): Promise<Buffer> {
+  const root = path.join(process.cwd(), "public", "images");
+  const missing = new Error("사이트 이미지 파일을 찾을 수 없습니다. /images/ 로 시작하는 주소나 https 주소를 입력해 주세요.");
+  let file: string;
+  try {
+    file = path.join(/* turbopackIgnore: true */ process.cwd(), "public", decodeURIComponent(url.split(/[?#]/)[0]));
+  } catch {
+    throw missing;
+  }
+  if (!file.startsWith(root + path.sep)) throw missing;
+  const info = await stat(file).catch(() => null);
+  if (!info?.isFile()) throw missing;
+  if (info.size > MAX_IMAGE_BYTES) throw new Error("이미지 크기가 5MB를 넘습니다.");
+  return readFile(file);
+}
+
 async function loadImage(url: string): Promise<{ uri: string; size: number }> {
-  const file = await download(url, {}, { maxBytes: MAX_IMAGE_BYTES, timeout: TIMEOUT_MS });
+  const file = isInternalPath(url) ? await readSiteImage(url) : await download(url, {}, { maxBytes: MAX_IMAGE_BYTES, timeout: TIMEOUT_MS });
   const mime = imageMime(file);
   if (!mime) throw new Error("카페24는 JPG, PNG, GIF 이미지만 받습니다.");
   return { uri: dataUri(file, mime), size: file.length };

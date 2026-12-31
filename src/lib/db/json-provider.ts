@@ -9,6 +9,7 @@ import fs from "fs";
 import path from "path";
 import { DATA_DIR } from "../runtime-path.mjs";
 import type { Database } from "../schema";
+import { CAFE24_DEFAULT_API_VERSION, CAFE24_EXPIRED_DEFAULT_API_VERSION } from "../cafe24-version";
 import { DEFAULT_BANNER_TITLE, seedDatabase, createProductionDatabase, seedProductCategories, seedDemoProducts, seedDemoOrders, defaultCafe24Settings, facebookCategories } from "../seed";
 import { syncAllCampaignVideos } from "../distribution";
 import { profileAvatarForSeed } from "../profile-avatars";
@@ -249,7 +250,14 @@ function migrateSignupFee(db: Database): void {
   db.signup_fee_migrated_at = new Date().toISOString();
 }
 
+/** 저장된 카페24 API 버전이 지원이 끝난 예전 기본값이면 현재 기본값으로 바꾼다 */
+function migrateCafe24Version(db: Database): void {
+  const cafe24 = db.settings?.cafe24;
+  if (cafe24?.api_version === CAFE24_EXPIRED_DEFAULT_API_VERSION) cafe24.api_version = CAFE24_DEFAULT_API_VERSION;
+}
+
 function applyMigrations(db: Database): void {
+  migrateCafe24Version(db);
   migrateSignupFee(db);
   migrateMembership(db);
   migrateSiteCopy(db);

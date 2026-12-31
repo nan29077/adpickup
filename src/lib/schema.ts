@@ -271,7 +271,7 @@ export interface Cafe24Settings {
   client_secret: string;     // 앱 Client Secret
   access_token: string;      // OAuth Access Token
   refresh_token: string;     // OAuth Refresh Token
-  api_version: string;       // API 버전 (예: "2024-06-01")
+  api_version: string;       // API 버전 (예: "2026-12-01")
   shop_no: number;           // 멀티쇼핑몰 번호 (기본 1)
   /** 서버가 마지막으로 토큰을 갱신한 시각 (직접 입력한 토큰은 null — 발급 시각을 알 수 없음) */
   token_refreshed_at?: string | null;

@@ -927,6 +927,43 @@ test("상품과 배너, 주문 등록은 최고관리자만 하고 카페24 재�
   assert.match(read("src/lib/cafe24-sync.ts"), /encryptSensitive\(/);
 });
 
+test("카페24 API 버전은 날짜 형식만 받고 만료된 예전 기본값은 새 기본값으로 바꾼다", async () => {
+  const { CAFE24_DEFAULT_API_VERSION, CAFE24_EXPIRED_DEFAULT_API_VERSION, isCafe24ApiVersion } = await loadPureModule("src/lib/cafe24-version.ts");
+  assert.equal(isCafe24ApiVersion(CAFE24_DEFAULT_API_VERSION), true);
+  assert.ok(CAFE24_DEFAULT_API_VERSION > CAFE24_EXPIRED_DEFAULT_API_VERSION);
+  for (const bad of ["", "abc", "2026-13-01", "2026-12-32", "2026-12-01\r\nX: 1", "20261201"]) assert.equal(isCafe24ApiVersion(bad), false, bad);
+  for (const file of ["src/lib/cafe24.ts", "src/lib/seed.ts", "src/lib/actions/commerce-actions.ts", "src/components/commerce/cafe24-settings-form.tsx"]) {
+    assert.doesNotMatch(read(file), /"20\d{2}-\d{2}-01"/, file);
+  }
+  const provider = read("src/lib/db/json-provider.ts");
+  const start = provider.indexOf("function migrateCafe24Version");
+  const source = ts.transpileModule(provider.slice(start, provider.indexOf("\n}\n", start) + 2), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  const migrate = compileFunction(`${source}; return migrateCafe24Version;`, ["CAFE24_DEFAULT_API_VERSION", "CAFE24_EXPIRED_DEFAULT_API_VERSION"])(CAFE24_DEFAULT_API_VERSION, CAFE24_EXPIRED_DEFAULT_API_VERSION);
+  const db = (api_version) => ({ settings: { cafe24: { api_version, mall_id: "myshop" } } });
+  const old = db(CAFE24_EXPIRED_DEFAULT_API_VERSION); migrate(old);
+  assert.deepEqual(old, db(CAFE24_DEFAULT_API_VERSION));
+  const chosen = db("2026-06-01"); migrate(chosen);
+  assert.deepEqual(chosen, db("2026-06-01"));
+  migrate({ settings: {} });
+});
+
+test("카페24로 보내는 사이트 이미지는 public/images 폴더 안의 파일만 읽는다", async () => {
+  const source = read("src/lib/cafe24.ts");
+  const start = source.indexOf("async function readSiteImage");
+  const code = ts.transpileModule(source.slice(start, source.indexOf("\n}\n", start) + 2), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  const readSiteImage = compileFunction(`${code}; return readSiteImage;`, ["path", "stat", "readFile", "MAX_IMAGE_BYTES"])(path, fs.promises.stat, fs.promises.readFile, 5 * 1024 * 1024);
+  assert.ok((await readSiteImage("/images/site-presets/banner-creative-team.jpg?v=1")).length > 1000);
+  for (const bad of ["/images/../../package.json", "/images/%2e%2e/%2e%2e/package.json", "/favicon.ico", "/images", "/images/none.jpg", "/images/%zz"]) {
+    await assert.rejects(readSiteImage(bad), /사이트 이미지 파일을 찾을 수 없습니다/, bad);
+  }
+});
+
+test("상품을 삭제해 연동 상품이 없어진 쇼츠는 미연동으로 바꾼다", () => {
+  const commerce = read("src/lib/actions/commerce-actions.ts");
+  const body = commerce.slice(commerce.indexOf("export async function deleteProductAction"));
+  assert.match(body.slice(0, 900), /linked_product_ids\.length === 0\) s\.status = "draft"/);
+});
+
 test("오픈 준비 화면은 비밀값을 돌려주지 않는다", () => {
   const src = read("src/lib/launch-readiness.ts");
   assert.doesNotMatch(src, /\$\{env\./);

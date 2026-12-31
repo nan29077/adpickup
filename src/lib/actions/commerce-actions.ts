@@ -10,6 +10,7 @@ import { requireRole } from "../auth";
 import { genId } from "../crypto";
 import { addWalletTxOnce, audit, notifyUser } from "../services";
 import { syncProduct } from "../cafe24-sync";
+import { CAFE24_DEFAULT_API_VERSION, isCafe24ApiVersion } from "../cafe24-version";
 import { isSellable } from "../commerce";
 import type {
   Product,
@@ -92,6 +93,10 @@ export async function saveCafe24SettingsAction(
   if (mallId && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(mallId)) {
     return { ok: false, message: "쇼핑몰 ID는 영문 소문자·숫자·하이픈만 입력하세요. (예: myshop)" };
   }
+  const apiVersion = String(fd.get("api_version") || "").trim() || CAFE24_DEFAULT_API_VERSION;
+  if (!isCafe24ApiVersion(apiVersion)) {
+    return { ok: false, message: `API 버전은 날짜 형식으로 입력하세요. (예: ${CAFE24_DEFAULT_API_VERSION})` };
+  }
   tx((db) => {
     const prev = db.settings.cafe24;
     const tokensChanged = ["client_secret", "access_token", "refresh_token"].some((k) => !!String(fd.get(k) || "").trim() || fd.get(`clear_${k}`) === "on");
@@ -103,7 +108,7 @@ export async function saveCafe24SettingsAction(
       client_secret: keepOrReplaceSecret(fd, "client_secret", prev?.client_secret),
       access_token: keepOrReplaceSecret(fd, "access_token", prev?.access_token),
       refresh_token: keepOrReplaceSecret(fd, "refresh_token", prev?.refresh_token),
-      api_version: String(fd.get("api_version") || "2024-06-01").trim(),
+      api_version: apiVersion,
       shop_no: Math.max(1, Math.floor(Number(fd.get("shop_no"))) || 1),
       // 토큰을 새로 입력하거나 지우면 갱신 기록도 초기화한다
       token_refreshed_at: tokensChanged ? null : prev?.token_refreshed_at ?? null,
@@ -296,7 +301,10 @@ export async function deleteProductAction(fd: FormData): Promise<void> {
     db.products = db.products.filter((p) => p.id !== id);
     // 연동된 쇼츠에서도 제거
     for (const s of db.creator_shorts_links) {
+      if (!s.linked_product_ids.includes(id)) continue;
       s.linked_product_ids = s.linked_product_ids.filter((pid) => pid !== id);
+      if (s.linked_product_ids.length === 0) s.status = "draft";
+      s.updated_at = now();
     }
     audit(db, { actorId: admin.id, action: "delete_product", targetTable: "products", targetId: id });
   });

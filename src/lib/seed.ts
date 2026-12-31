@@ -20,6 +20,7 @@ import type {
   Wallet,
   WalletTransaction,
 } from "./schema";
+import { CAFE24_DEFAULT_API_VERSION } from "./cafe24-version";
 import { genId, genReferralCode, hashPassword } from "./crypto";
 
 // ===========================================================================
@@ -138,7 +139,7 @@ export function defaultCafe24Settings() {
     client_secret: "",
     access_token: "",
     refresh_token: "",
-    api_version: "2024-06-01",
+    api_version: CAFE24_DEFAULT_API_VERSION,
     shop_no: 1,
   };
 }

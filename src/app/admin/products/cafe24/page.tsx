@@ -30,7 +30,7 @@ export default async function AdminCafe24Page() {
       <Card className="border-blue-200 bg-blue-50">
         <p className="text-sm text-gray-700">
           카페24 개발자센터에서 앱을 만들고 OAuth 인증을 거쳐 Access Token을 발급받아야 합니다.
-          (필요 권한 스코프: <code>mall.write_product</code>) 키가 없으면 미리보기로 안전하게 동작합니다.
+          (필요 권한 스코프: <code>mall.read_product, mall.write_product</code>) 키가 없으면 미리보기로 안전하게 동작합니다.
         </p>
       </Card>
       <Cafe24SettingsForm settings={settings} secretHints={secretHints} defaultCommission={defaultCommission} />

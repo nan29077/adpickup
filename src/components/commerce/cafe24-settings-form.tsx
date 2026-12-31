@@ -6,6 +6,7 @@ import { SubmitButton, FormMessage, initialActionState } from "@/components/form
 import { saveCafe24SettingsAction } from "@/lib/actions/commerce-actions";
 import type { Cafe24Settings } from "@/lib/schema";
 import { formatDateTime } from "@/lib/date";
+import { CAFE24_DEFAULT_API_VERSION } from "@/lib/cafe24-version";
 
 export function Cafe24SettingsForm({
   settings,
@@ -43,8 +44,8 @@ export function Cafe24SettingsForm({
           <Field label="몰 아이디 (mall_id)" hint="예: myshop → myshop.cafe24.com">
             <Input name="mall_id" defaultValue={settings.mall_id} placeholder="myshop" />
           </Field>
-          <Field label="API 버전">
-            <Input name="api_version" defaultValue={settings.api_version || "2024-06-01"} />
+          <Field label="API 버전" hint="카페24 개발자센터에 표시된 버전 날짜 (예: 2026-12-01)">
+            <Input name="api_version" defaultValue={settings.api_version || CAFE24_DEFAULT_API_VERSION} placeholder={CAFE24_DEFAULT_API_VERSION} />
           </Field>
           <Field label="Client ID">
             <Input name="client_id" defaultValue={settings.client_id} placeholder="앱 Client ID" />
