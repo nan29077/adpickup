@@ -8,6 +8,7 @@ import {
   addModelAction,
   addProviderAction,
   adjustCreditAction,
+  deleteProviderAction,
   saveAiShortsSettingsAction,
   testModelAction,
   testProviderAction,
@@ -159,6 +160,18 @@ export function ProviderForms({ provider }: { provider: { id: string; name: stri
         <FormMessage state={testState} />
       </form>
     </div>
+  );
+}
+
+/** 진행 중인 작업이 있으면 삭제되지 않으므로 이유를 보여 준다 */
+export function DeleteProviderForm({ providerId }: { providerId: string }) {
+  const [state, action] = useFormActionState(deleteProviderAction, initialActionState);
+  return (
+    <form action={action} className="mt-4 flex flex-wrap items-center justify-end gap-2">
+      <input type="hidden" name="provider_id" value={providerId} />
+      <FormMessage state={state} />
+      <SubmitButton size="sm" variant="ghost" confirmMessage="이 공급사를 삭제할까요? 연결된 모델 설정도 함께 사용할 수 없게 됩니다.">공급사 삭제 (진행 중 작업이 없을 때만)</SubmitButton>
+    </form>
   );
 }
 

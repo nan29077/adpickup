@@ -156,7 +156,8 @@ body[data-sc-modal] .sc-support { display: none; }
 
 /* 상세와 확인 창은 브라우저의 최상위 레이어에서 열어 테이블이나 사이드바에 잘리지 않게 한다. */
 dialog.ui-modal {
-  margin: auto;
+  /* space-y-* 안에 놓여도 위쪽으로 붙지 않게 한다 */
+  margin: auto !important;
   max-width: none;
   max-height: none;
   width: min(512px, calc(100vw - 32px));
@@ -180,7 +181,7 @@ dialog.ui-confirm { max-width: 384px; }
 }
 .ui-modal-panel button[aria-label="닫기"] { display: grid; place-items: center; min-width: 42px; min-height: 42px; }
 @media (max-width: 540px) {
-  dialog.ui-modal:not(.ui-confirm) { width: 100%; margin-bottom: 0; }
+  dialog.ui-modal:not(.ui-confirm) { width: 100%; margin-bottom: 0 !important; }
   .ui-modal:not(.ui-confirm) .ui-modal-panel {
     max-height: calc(100dvh - max(16px, env(safe-area-inset-top)));
     padding-bottom: env(safe-area-inset-bottom);

@@ -214,14 +214,14 @@ export async function updateProviderAction(_prev: ActionState, fd: FormData): Pr
   return { ok: true, message };
 }
 
-export async function deleteProviderAction(fd: FormData): Promise<void> {
+export async function deleteProviderAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
   const id = String(fd.get("provider_id") || "");
-  tx((db) => {
+  const deleted = tx((db) => {
     const { providers, models, jobs } = aiTables(db);
     const modelIds = new Set(models.filter((m) => m.provider_id === id).map((m) => m.id));
     // 진행 중 작업이 있으면 삭제하지 않는다 (끄기만 가능)
-    if (jobs.some((j) => j.model_ref && modelIds.has(j.model_ref) && (j.status === "queued" || j.status === "running"))) return;
+    if (jobs.some((j) => j.model_ref && modelIds.has(j.model_ref) && (j.status === "queued" || j.status === "running"))) return false;
     db.ai_providers = providers.filter((p) => p.id !== id);
     db.ai_models = models.filter((m) => m.provider_id !== id);
     const s = getAiShortsSettings(db);
@@ -229,8 +229,11 @@ export async function deleteProviderAction(fd: FormData): Promise<void> {
     for (const cap of AI_CAPABILITIES) if (defaults[cap] && modelIds.has(defaults[cap]!)) delete defaults[cap];
     db.settings.ai_shorts = { ...s, default_models: defaults, updated_at: now() };
     audit(db, { actorId: admin.id, action: "ai_provider_delete", targetTable: "ai_providers", targetId: id });
+    return true;
   });
+  if (!deleted) return { ok: false, message: "이 공급사로 진행 중인 작업이 있어 삭제하지 않았습니다. 작업이 끝난 뒤 다시 삭제하거나 사용을 꺼 주세요." };
   revalidateAll();
+  return { ok: true, message: "공급사를 삭제했습니다." };
 }
 
 /** 연결 테스트 (비용이 들지 않는 요청) */

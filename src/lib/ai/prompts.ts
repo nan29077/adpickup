@@ -99,7 +99,8 @@ export function parseScript(text: string, targetSeconds: number): ParsedScript {
   out.title = out.title.trim().slice(0, 80);
   out.hook = out.hook.trim().slice(0, 200);
   out.description = out.description.trim().slice(0, 1000);
-  out.hashtags = out.hashtags.map((h) => h.replace(/^#/, "").trim()).filter(Boolean).slice(0, 10);
+  // 편집기는 해시태그를 띄어쓰기로 나누므로 태그 안의 공백을 없앤다
+  out.hashtags = [...new Set(out.hashtags.map((h) => h.replace(/[\s,#]+/g, "").slice(0, 40)))].filter(Boolean).slice(0, 10);
   out.bgm_prompt = out.bgm_prompt.trim().slice(0, 300);
   return out;
 }

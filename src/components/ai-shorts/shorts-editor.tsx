@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
 import type { ProjectView } from "@/lib/ai/projects";
+import { errorText, OFFLINE_MESSAGE } from "@/lib/client-request";
 import { newClipShotIds } from "@/lib/ai/draft-sync";
 import type { AiCapability, ShortsShot } from "@/lib/schema";
 
@@ -84,6 +85,13 @@ export function ShortsEditor({
   const [authExpired, setAuthExpired] = useState(false);
   const dirtyRef = useRef(false);
   dirtyRef.current = dirty;
+  /** 편집할 때마다 1씩 는다. 저장 요청 중에 더 고친 내용이 있는지 확인하는 데 쓴다 */
+  const editSeq = useRef(0);
+  function markDirty() {
+    editSeq.current += 1;
+    dirtyRef.current = true;
+    setDirty(true);
+  }
   const readOnly = !view.access.open;
   const p = view.project;
 
@@ -156,15 +164,19 @@ export function ShortsEditor({
   }, []);
 
   const shotById = useMemo(() => new Map(p.shots.map((s) => [s.id, s])), [p.shots]);
-  const totalSeconds = draft.shots.reduce((a, s) => a + (Number(s.seconds) || 0), 0);
+  // 내레이션 음성이 컷보다 길면 합성할 때 컷이 늘어나므로 그만큼 더한다 (compose.ts 와 같은 기준)
+  const totalSeconds = Math.round(draft.shots.reduce((a, s) => {
+    const voice = (s.id && shotById.get(s.id)?.audio_seconds) || 0;
+    return a + Math.max(Number(s.seconds) || 0, voice ? voice + 0.3 : 0);
+  }, 0));
 
   function edit<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((d) => ({ ...d, [key]: value }));
-    setDirty(true);
+    markDirty();
   }
   function editShot(i: number, patch: Partial<DraftShot>) {
     setDraft((d) => ({ ...d, shots: d.shots.map((s, k) => (k === i ? { ...s, ...patch } : s)) }));
-    setDirty(true);
+    markDirty();
   }
   function moveShot(i: number, dir: -1 | 1) {
     setDraft((d) => {
@@ -174,24 +186,25 @@ export function ShortsEditor({
       [shots[i], shots[j]] = [shots[j], shots[i]];
       return { ...d, shots };
     });
-    setDirty(true);
+    markDirty();
   }
   function removeShot(i: number) {
     const s = draft.shots[i];
     const server = s.id ? shotById.get(s.id) : undefined;
     if (server && (server.image_file_id || server.audio_file_id || server.video_file_id) && !window.confirm("이 컷과 컷에서 만든 이미지·음성·영상을 삭제할까요? (사용한 크레딧은 돌아오지 않습니다)")) return;
     setDraft((d) => ({ ...d, shots: d.shots.filter((_, k) => k !== i) }));
-    setDirty(true);
+    markDirty();
   }
   function addShot() {
     if (draft.shots.length >= 12) return;
     setDraft((d) => ({ ...d, shots: [...d.shots, { id: "", narration: "", caption: "", visual: "", camera_move: cameraMoves[0], seconds: 4, use_video: false }] }));
-    setDirty(true);
+    markDirty();
   }
 
   async function save(silent = false): Promise<boolean> {
     if (!dirty) return true;
     setSaving(true);
+    const seq = editSeq.current;
     try {
       const res = await fetch(`/api/ai-shorts/projects/${p.id}`, {
         method: "PATCH",
@@ -214,13 +227,16 @@ export function ShortsEditor({
       if (expired(res)) return false;
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "저장하지 못했습니다.");
-      setDirty(false);
-      dirtyRef.current = false;
+      // 저장하는 사이 더 고친 내용이 있으면 화면에 그대로 두고 '저장하지 않은 변경'으로 남긴다
+      if (editSeq.current === seq) {
+        setDirty(false);
+        dirtyRef.current = false;
+      }
       await refresh();
       if (!silent) setNotice({ ok: true, text: "저장했습니다." });
       return true;
     } catch (err) {
-      setNotice({ ok: false, text: (err as Error).message });
+      setNotice({ ok: false, text: errorText(err) });
       return false;
     } finally {
       setSaving(false);
@@ -242,7 +258,7 @@ export function ShortsEditor({
       if (!res.ok) throw new Error(data.error || "견적을 계산하지 못했습니다.");
       setConfirm({ action, shotIds, title, estimate: data as Estimate, key: `${action}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}` });
     } catch (err) {
-      const text = (err as Error).message;
+      const text = errorText(err);
       setNotice({ ok: false, text });
       shotError(shotIds, text);
     } finally {
@@ -270,7 +286,7 @@ export function ShortsEditor({
       setNotice({ ok: true, text: data.held > 0 ? `${credit(data.held)}을 예약하고 시작했습니다. 완료되면 실제 사용량만 차감됩니다.` : "시작했습니다." });
       await refresh();
     } catch (err) {
-      const text = (err as Error).message;
+      const text = errorText(err);
       setNotice({ ok: false, text });
       shotError(confirm.shotIds, text);
       setConfirm(null);
@@ -280,7 +296,8 @@ export function ShortsEditor({
   }
 
   async function cancelJob(jobId: string) {
-    const res = await fetch(`/api/ai-shorts/jobs/${jobId}/cancel`, { method: "POST" });
+    const res = await fetch(`/api/ai-shorts/jobs/${jobId}/cancel`, { method: "POST" }).catch(() => null);
+    if (!res) return setNotice({ ok: false, text: OFFLINE_MESSAGE });
     if (expired(res)) return;
     const data = await res.json().catch(() => ({}));
     setNotice(res.ok ? { ok: true, text: "작업을 취소하고 크레딧을 돌려드렸습니다." } : { ok: false, text: data.error || "취소하지 못했습니다." });
@@ -289,7 +306,9 @@ export function ShortsEditor({
 
   async function removeProject() {
     if (!window.confirm("이 숏츠와 만든 결과물을 모두 삭제할까요? 되돌릴 수 없습니다.")) return;
-    const res = await fetch(`/api/ai-shorts/projects/${p.id}`, { method: "DELETE" });
+    const res = await fetch(`/api/ai-shorts/projects/${p.id}`, { method: "DELETE" }).catch(() => null);
+    if (!res) return setNotice({ ok: false, text: OFFLINE_MESSAGE });
+    if (expired(res)) return;
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return setNotice({ ok: false, text: data.error || "삭제하지 못했습니다." });
     dirtyRef.current = false;
@@ -452,7 +471,7 @@ export function ShortsEditor({
                     <div className="w-full shrink-0 sm:w-36">
                       <div className="relative aspect-[9/16] w-full max-w-[160px] overflow-hidden rounded-xl bg-gray-100">
                         {server?.use_video && server.video_file_id ? (
-                          <video src={media(server.video_file_id)} className="h-full w-full object-cover" muted loop playsInline controls preload="metadata" />
+                          <video src={media(server.video_file_id)} poster={media(server.image_file_id) || undefined} className="h-full w-full object-cover" muted loop playsInline controls preload="metadata" />
                         ) : server?.image_file_id ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={media(server.image_file_id)} alt={`${i + 1}번 컷 이미지`} className="h-full w-full object-cover" />
@@ -477,7 +496,7 @@ export function ShortsEditor({
                         </label>
                         <label>
                           <span className="text-xs font-medium text-gray-600">길이(초)</span>
-                          <Input type="number" min={2} max={10} value={s.seconds} onChange={(e) => editShot(i, { seconds: Math.max(2, Math.min(10, Number(e.target.value) || 2)) })} disabled={readOnly} />
+                          <SecondsInput value={s.seconds} onChange={(seconds) => editShot(i, { seconds })} disabled={readOnly} />
                         </label>
                       </div>
                       <label className="block">
@@ -676,7 +695,8 @@ export function ShortsEditor({
 
       {/* 크레딧 확인 창 */}
       {confirm && (
-        <ModalShell label={confirm.title} onClose={() => { if (!busy) setConfirm(null); }} panelClassName="rounded-2xl bg-white p-5 shadow-xl">
+        <ModalShell label={confirm.title} onClose={() => { if (!busy) setConfirm(null); }} panelClassName="rounded-2xl bg-white shadow-xl">
+          <div className="p-5">
             <h3 id="credit-confirm-title" className="text-lg font-bold">{confirm.title}</h3>
             {confirm.estimate.total === 0 ? (
               <p className="mt-2 text-sm text-gray-600">이 작업은 크레딧이 들지 않습니다.</p>
@@ -703,9 +723,34 @@ export function ShortsEditor({
                 <Button className="flex-1" onClick={() => void run()} disabled={busy}>{busy ? "시작 중..." : confirm.estimate.total ? `${credit(confirm.estimate.total)} 사용하기` : "시작하기"}</Button>
               </div>
             )}
+          </div>
         </ModalShell>
       )}
     </div>
+  );
+}
+
+/** 컷 길이 입력. 지우고 새로 쓰는 동안에는 그대로 두고, 칸을 벗어날 때 2~10초로 맞춘다 */
+function SecondsInput({ value, onChange, disabled }: { value: number; onChange: (seconds: number) => void; disabled?: boolean }) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <Input
+      type="number"
+      min={2}
+      max={10}
+      value={text ?? value}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = Number(e.target.value);
+        if (Number.isInteger(n) && n >= 2 && n <= 10) onChange(n);
+      }}
+      onBlur={() => {
+        const n = Number(text);
+        if (text) onChange(Math.max(2, Math.min(10, Math.round(n) || 2)));
+        setText(null);
+      }}
+      disabled={disabled}
+    />
   );
 }
 

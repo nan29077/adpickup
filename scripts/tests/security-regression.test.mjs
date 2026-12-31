@@ -1140,3 +1140,31 @@ test("AI 공급사 추천 모델에 종료된 모델이 없고, 추론 토큰 �
   assert.match(providers, /max_completion_tokens: \(input\.maxTokens \|\| 4000\) \+ REASONING_HEADROOM/);
   assert.match(providers, /thoughtsTokenCount/);
 });
+
+test("AI 숏츠 자막은 긴 내레이션을 한 화면 분량씩 나누고 붙여 쓴 긴 글도 줄바꿈한다", async () => {
+  const { buildAss, captionCues } = await loadPureModule("src/lib/ai/subtitles.ts");
+  const long = "오늘은 집에서 간단하게 만드는 여름철 별미를 소개해 드리려고 합니다 ".repeat(5).trim();
+  const cues = captionCues(long, 1, 21);
+  assert.ok(cues.length > 3);
+  assert.equal(cues.map((c) => c.text).join(" "), long, "빠지는 글자가 없어야 한다");
+  assert.equal(cues[0].start, 1);
+  assert.equal(cues.at(-1).end, 21);
+  cues.slice(1).forEach((c, i) => assert.equal(c.start, cues[i].end));
+  assert.deepEqual(captionCues("짧은 자막", 0, 3), [{ start: 0, end: 3, text: "짧은 자막" }]);
+  assert.deepEqual(captionCues("  ", 0, 3), []);
+  const glued = buildAss([{ start: 0, end: 2, text: "가".repeat(30) }]).split("\n").find((l) => l.startsWith("Dialogue"));
+  assert.ok(glued.includes("\\N"));
+  // 내레이션이 길면 컷도 그만큼 길어져야 말이 중간에 끊기지 않는다
+  assert.match(read("src/lib/ai/compose.ts"), /MAX_SHOT_SECONDS = 60/);
+});
+
+test("AI가 만든 해시태그는 편집기에서 그대로 저장할 수 있는 형태로 정리된다", async () => {
+  const src = ts.transpileModule(read("src/lib/ai/prompts.ts"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const mod = { exports: {} };
+  const { createRequire } = await import("node:module");
+  const nodeRequire = createRequire(path.join(root, "package.json"));
+  compileFunction(src, ["module", "exports", "require"])(mod, mod.exports, (id) => (id.startsWith(".") || id.startsWith("@/") ? {} : nodeRequire(id)));
+  const shots = [{ narration: "안녕", caption: "", visual: "x", camera_move: "고정", seconds: 4 }];
+  const { hashtags } = mod.exports.parseScript(JSON.stringify({ title: "t", shots, hashtags: ["#여름 별미 추천", "여름별미추천", "a".repeat(60), " ", "꿀팁"] }), 15);
+  assert.deepEqual(hashtags, ["여름별미추천", "a".repeat(40), "꿀팁"]);
+});

@@ -4,6 +4,7 @@ import { existsSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
 import { fontDir, probeMedia, runFfmpeg, MediaError } from "./media";
+import { buildAss, captionCues, OUT_H, OUT_W } from "./subtitles";
 
 // ===========================================================================
 // 숏츠 합성 (AI 미사용 · 무료) — 숏핑 compose.mjs 를 숏츠용으로 단순화
@@ -40,8 +41,8 @@ export async function cleanupStaleAiTemp(maxAgeMs = 60 * 60_000): Promise<void> 
   }
 }
 
-export const OUT_W = 720;
-export const OUT_H = 1280;
+/** 내레이션에 맞춰 늘어나는 컷 하나의 최대 길이 */
+const MAX_SHOT_SECONDS = 60;
 
 export interface ComposeShot {
   seconds: number;
@@ -79,44 +80,6 @@ export function stillMotion(move: string, W: number, H: number, N: number): stri
     default:
       return zp(`min(1+0.2*on/${N},1.2)`, cx, cy);
   }
-}
-
-const assTime = (t: number) => {
-  const cs = Math.max(0, Math.round(t * 100));
-  const h = Math.floor(cs / 360000);
-  const m = Math.floor((cs % 360000) / 6000);
-  const s = Math.floor((cs % 6000) / 100);
-  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`;
-};
-const assText = (s: string) =>
-  String(s || "")
-    .replace(/[{}\\]/g, "")
-    .replace(/\s*\r?\n\s*/g, " ")
-    .trim();
-
-/** 자막 ASS 파일 (한글 굵은 글씨 + 검은 외곽선, 쇼츠 UI 를 피해 아래쪽 여백 확보) */
-export function buildAss(cues: Array<{ start: number; end: number; text: string }>, position: "bottom" | "middle" | "top" = "bottom"): string {
-  const align = position === "top" ? 8 : position === "middle" ? 5 : 2;
-  const marginV = position === "bottom" ? 300 : position === "top" ? 180 : 0;
-  const header = [
-    "[Script Info]",
-    "ScriptType: v4.00+",
-    `PlayResX: ${OUT_W}`,
-    `PlayResY: ${OUT_H}`,
-    "WrapStyle: 0",
-    "ScaledBorderAndShadow: yes",
-    "",
-    "[V4+ Styles]",
-    "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    `Style: Default,Noto Sans KR,58,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,5,2,${align},60,60,${marginV},1`,
-    "",
-    "[Events]",
-    "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-  ];
-  const events = cues
-    .filter((c) => assText(c.text))
-    .map((c) => `Dialogue: 0,${assTime(c.start)},${assTime(c.end)},Default,,0,0,0,,${assText(c.text)}`);
-  return [...header, ...events, ""].join("\n");
 }
 
 export async function composeShorts(opts: {
@@ -162,8 +125,8 @@ export async function composeShorts(opts: {
         await writeFile(voice, shot.audio);
         voiceLen = (await probeMedia(voice)).duration;
       }
-      // 내레이션이 컷보다 길면 컷을 늘려 말이 잘리지 않게 한다 (최대 15초)
-      const d = Math.max(1.5, Math.min(15, Math.max(Number(shot.seconds) || 4, voiceLen ? voiceLen + 0.3 : 0)));
+      // 내레이션이 컷보다 길면 컷을 늘려 말이 잘리지 않게 한다 (내레이션은 최대 200자라 60초면 충분하다)
+      const d = Math.max(1.5, Math.min(MAX_SHOT_SECONDS, Math.max(Number(shot.seconds) || 4, voiceLen ? voiceLen + 0.3 : 0)));
       const base = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}`;
       const fade = i === 0 ? "" : ",fade=t=in:st=0:d=0.2";
       const vf = clip
@@ -184,7 +147,7 @@ export async function composeShorts(opts: {
       await runFfmpeg([...inputs, ...extra, "-filter_complex", `[0:v]${vf}[v];${af}`, "-map", "[v]", "-map", "[a]", ...encodeV, ...encodeA, "-t", String(d), out], 240_000);
       parts.push(out);
       const text = shot.caption?.trim() ? shot.caption : shot.narration;
-      if (text?.trim()) cues.push({ start: t + 0.05, end: t + d - 0.05, text });
+      if (text?.trim()) cues.push(...captionCues(text, t + 0.05, t + d - 0.05));
       t += d;
       tick();
     }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
+import { errorText } from "@/lib/client-request";
 
 export function NewShortsForm({
   templates,
@@ -41,7 +42,7 @@ export function NewShortsForm({
       if (!res.ok) throw new Error(data.error || "만들지 못했습니다.");
       router.push(`/creator/ai-shorts/${data.id}`);
     } catch (err) {
-      setError((err as Error).message);
+      setError(errorText(err));
       setBusy(false);
     }
   }

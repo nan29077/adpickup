@@ -1,9 +1,7 @@
 import { requireAdmin } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { Card, PageHeader, Badge } from "@/components/ui";
-import { SubmitButton } from "@/components/form";
-import { deleteProviderAction } from "@/lib/actions/ai-admin-actions";
-import { AddModelForm, AddProviderForm, ModelRowForm, ProviderForms } from "@/components/ai-shorts/admin-forms";
+import { AddModelForm, AddProviderForm, DeleteProviderForm, ModelRowForm, ProviderForms } from "@/components/ai-shorts/admin-forms";
 import { getAiShortsSettings, UNIT_LABELS } from "@/lib/ai/settings";
 import { adapterFor, modelUsable } from "@/lib/ai/engine";
 import { KIND_LABELS, mockAllowed } from "@/lib/ai/providers";
@@ -30,7 +28,7 @@ export default async function AdminAiProvidersPage() {
       <Card>
         <h2 className="mb-3 text-base font-bold">공급사 추가</h2>
         <AddProviderForm kinds={kinds} />
-        <p className="mt-3 text-xs text-gray-500">모델 ID·가격은 2026년 7월 공개 가격 참고값입니다. 공급사 문서를 확인해 아래에서 바로 고칠 수 있습니다. API 키는 암호화(AES-256-GCM)되어 저장되고 화면에는 끝 4자리만 보입니다.</p>
+        <p className="mt-3 text-xs text-gray-500">모델 ID·가격은 2026년 12월 공개 가격 참고값입니다. 공급사 문서를 확인해 아래에서 바로 고칠 수 있습니다. API 키는 암호화(AES-256-GCM)되어 저장되고 화면에는 끝 4자리만 보입니다.</p>
       </Card>
 
       {providers.length === 0 && <Card className="text-sm text-gray-500">아직 연결된 공급사가 없습니다.</Card>}
@@ -70,10 +68,7 @@ export default async function AdminAiProvidersPage() {
                 <AddModelForm providerId={p.id} capabilities={adapter.capabilities} />
               </div>
             )}
-            <form action={deleteProviderAction} className="mt-4 text-right">
-              <input type="hidden" name="provider_id" value={p.id} />
-              <SubmitButton size="sm" variant="ghost" confirmMessage="이 공급사를 삭제할까요? 연결된 모델 설정도 함께 사용할 수 없게 됩니다.">공급사 삭제 (진행 중 작업이 없을 때만)</SubmitButton>
-            </form>
+            <DeleteProviderForm providerId={p.id} />
           </Card>
         );
       })}

@@ -41,7 +41,7 @@ export const patchSchema = z.object({
   target_seconds: z.coerce.number().refine((v) => [15, 30, 45, 60].includes(v)).optional(),
   voice: z.string().max(80).optional(),
   description: z.string().max(1000).optional(),
-  hashtags: z.array(z.string().max(40)).max(15).optional(),
+  hashtags: z.array(z.string().max(40, "해시태그는 하나에 40자까지 쓸 수 있습니다.")).max(15, "해시태그는 최대 15개까지 쓸 수 있습니다.").optional(),
   bgm_prompt: z.string().max(300).optional(),
   bgm_volume: z.coerce.number().min(0).max(1).optional(),
   subtitle_position: z.enum(["bottom", "middle", "top"]).optional(),
